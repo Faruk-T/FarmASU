@@ -455,6 +455,35 @@ namespace FarmASU.Editor
             Debug.Log("[GrassCalibration] SUCCESS: Calibrated grass/flower heights to human scale and cleared farmstead yard & pathways!");
         }
 
+        [MenuItem("FarmASU/Clear Grass & Flowers (Keep Ground)", false, 2)]
+        public static void ClearGrassAndFlowersKeepGround()
+        {
+            Terrain terrain = Object.FindAnyObjectByType<Terrain>();
+            TerrainData td = terrain != null ? terrain.terrainData : null;
+
+            if (td == null)
+            {
+                td = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataAssetPath);
+            }
+
+            if (td == null)
+            {
+                Debug.LogWarning("[ClearFoliage] No TerrainData found in active scene or at " + TerrainDataAssetPath);
+                return;
+            }
+
+            td.detailPrototypes = System.Array.Empty<DetailPrototype>();
+            EditorUtility.SetDirty(td);
+            AssetDatabase.SaveAssets();
+
+            if (terrain != null)
+            {
+                terrain.Flush();
+            }
+
+            Debug.Log("[ClearFoliage] All grass and flowers removed; ground terrain kept intact.");
+        }
+
         private static void ConfigureValleyAtmosphere()
         {
             GameObject sunObj = GameObject.Find("Directional Light");
