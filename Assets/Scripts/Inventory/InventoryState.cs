@@ -11,7 +11,7 @@ namespace FarmASU.Inventory
     [Serializable]
     public class InventoryState
     {
-        public const int DefaultCapacity = 20;
+        public const int DefaultCapacity = 32;
 
         [SerializeField] private InventorySlot[] _slots;
 
@@ -26,6 +26,33 @@ namespace FarmASU.Inventory
         }
 
         public int SlotCount => _slots != null ? _slots.Length : 0;
+
+        /// <summary>
+        /// Ensures the underlying slot array has at least minCapacity slots, preserving existing items.
+        /// </summary>
+        public void EnsureCapacity(int minCapacity)
+        {
+            if (minCapacity <= 0) return;
+
+            if (_slots == null)
+            {
+                _slots = new InventorySlot[minCapacity];
+                for (int i = 0; i < minCapacity; i++)
+                {
+                    _slots[i] = new InventorySlot(string.Empty, 0);
+                }
+                return;
+            }
+
+            if (_slots.Length >= minCapacity) return;
+
+            InventorySlot[] resized = new InventorySlot[minCapacity];
+            for (int i = 0; i < minCapacity; i++)
+            {
+                resized[i] = i < _slots.Length ? _slots[i] : new InventorySlot(string.Empty, 0);
+            }
+            _slots = resized;
+        }
 
         /// <summary>
         /// Retrieves a copy of the slot at the specified index.

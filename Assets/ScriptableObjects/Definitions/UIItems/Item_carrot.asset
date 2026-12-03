@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1f2a3b4c5d60718293a4b5c6d7e8f16, type: 3}
+  m_Name: Item_carrot
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
+  _id: carrot
+  _displayName: "Havu\xE7"
+  _category: 2
+  _description: "Topraktan yeni \xE7\u0131kar\u0131lm\u0131\u015F besleyici taze havu\xE7."
+  _icon: {fileID: 21300000, guid: 385ce6ce8e4cf604b8b110e8b62373bd, type: 3}
+  _heldPrefab: {fileID: 0}
+  _maxStack: 99
+  _sellPrice: 22
