@@ -66,6 +66,28 @@ namespace FarmASU.Editor
             public Sprite PauseCircleButton;
             public Sprite HourglassIcon;
             public Sprite FloppyDiskIcon;
+
+            // Sleep Summary UI Icons
+            public Sprite MoonCloudIcon;
+            public Sprite MoonFlourishIcon;
+            public Sprite CropGrowthIcon;
+            public Sprite ShoppingBagIcon;
+
+            // Keybindings Modal Icon
+            public Sprite GamepadIcon;
+
+            // Crafting UI Icons & Badges
+            public Sprite HammerWrenchIcon;
+            public Sprite CircleCheckBadge;
+            public Sprite CircleCrossBadge;
+            public Sprite FlourIcon;
+            public Sprite FenceIcon;
+            public Sprite BreadIcon;
+            public Sprite StonePathIcon;
+            public Sprite ChestIcon;
+            public Sprite FertilizerIcon;
+            public Sprite WoodLogIcon;
+            public Sprite StoneRockIcon;
         }
 
         public static ArtBundle GenerateAllAssets()
@@ -122,7 +144,25 @@ namespace FarmASU.Editor
 
                 PauseCircleButton = BuildPauseCircleButton($"{RusticDir}/PauseCircleButton.png", 96),
                 HourglassIcon = BuildHourglassIcon($"{IconsDir}/UI_Hourglass.png", 64),
-                FloppyDiskIcon = BuildFloppyDiskIcon($"{IconsDir}/UI_FloppyDisk.png", 64)
+                FloppyDiskIcon = BuildFloppyDiskIcon($"{IconsDir}/UI_FloppyDisk.png", 64),
+
+                MoonCloudIcon = BuildMoonCloudIcon($"{IconsDir}/UI_MoonCloud.png", 64),
+                MoonFlourishIcon = BuildMoonFlourishIcon($"{RusticDir}/MoonFlourish_Corner.png", 56),
+                CropGrowthIcon = BuildCropGrowthIcon($"{IconsDir}/UI_CropGrowth.png", 64),
+                ShoppingBagIcon = BuildShoppingBagIcon($"{IconsDir}/UI_ShoppingBag.png", 64),
+                GamepadIcon = BuildGamepadIcon($"{IconsDir}/UI_Gamepad.png", 64),
+
+                HammerWrenchIcon = BuildHammerWrenchIcon($"{IconsDir}/UI_HammerWrench.png", 64),
+                CircleCheckBadge = BuildCircleBadge($"{IconsDir}/UI_CircleCheck.png", 48, isCheck: true),
+                CircleCrossBadge = BuildCircleBadge($"{IconsDir}/UI_CircleCross.png", 48, isCheck: false),
+                FlourIcon = BuildFlourIcon($"{IconsDir}/Item_Flour.png", 64),
+                FenceIcon = BuildFenceIcon($"{IconsDir}/Item_Fence.png", 64),
+                BreadIcon = BuildBreadIcon($"{IconsDir}/Item_Bread.png", 64),
+                StonePathIcon = BuildStonePathIcon($"{IconsDir}/Item_StonePath.png", 64),
+                ChestIcon = BuildChestIcon($"{IconsDir}/Item_Chest.png", 64),
+                FertilizerIcon = BuildFertilizerIcon($"{IconsDir}/Item_Fertilizer.png", 64),
+                WoodLogIcon = BuildWoodLogIcon($"{IconsDir}/Item_WoodLog.png", 64),
+                StoneRockIcon = BuildStoneRockIcon($"{IconsDir}/Item_StoneRock.png", 64)
             };
 
             AssetDatabase.Refresh();
@@ -1154,6 +1194,301 @@ namespace FarmASU.Editor
             FillRoundedRect(px, s, 18, 14, 28, 17, 2f, labelTan);
             // Small notch in metal shutter
             FillRoundedRect(px, s, 35, 39, 5, 9, 1f, bodyCream);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildMoonCloudIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(52, 34, 16, 255);
+            Color32 moonGold = new Color32(248, 224, 134, 255);
+            Color32 cloudBlue = new Color32(204, 224, 240, 255);
+            Vector2 c1 = new Vector2(34f, 34f);
+            Vector2 c2 = new Vector2(44f, 39f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    Vector2 p = new Vector2(x, y);
+                    if (Vector2.Distance(p, c1) < 19f && Vector2.Distance(p, c2) > 15f)
+                    {
+                        px[y * s + x] = moonGold;
+                    }
+                }
+            }
+
+            // Little stars
+            DrawCircle(px, s, s, 45f, 44f, 2.6f, moonGold, moonGold);
+            DrawCircle(px, s, s, 50f, 30f, 2.2f, moonGold, moonGold);
+
+            // Soft cloud at bottom-left of moon
+            DrawCircle(px, s, s, 21f, 18f, 6.5f, cloudBlue, cloudBlue);
+            DrawCircle(px, s, s, 28f, 20f, 7.5f, cloudBlue, cloudBlue);
+            DrawCircle(px, s, s, 35f, 18f, 6.0f, cloudBlue, cloudBlue);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildMoonFlourishIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 ink = new Color32(142, 114, 78, 215);
+            Vector2 c1 = new Vector2(24f, 30f);
+            Vector2 c2 = new Vector2(31f, 33f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    Vector2 p = new Vector2(x, y);
+                    if (Vector2.Distance(p, c1) < 13f && Vector2.Distance(p, c2) > 10.5f)
+                    {
+                        px[y * s + x] = ink;
+                    }
+                }
+            }
+
+            DrawCircle(px, s, s, 35f, 40f, 2.2f, ink, ink);
+            DrawCircle(px, s, s, 40f, 31f, 1.8f, ink, ink);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildCropGrowthIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(44, 30, 16, 255);
+            Color32 soilBrown = new Color32(118, 78, 44, 255);
+            Color32 tinBody = new Color32(156, 168, 178, 255);
+            Color32 leafGreen = new Color32(86, 162, 64, 255);
+
+            // Soil mound at bottom
+            FillRoundedRect(px, s, 12, 10, 40, 10, 4f, soilBrown);
+            // Green sprout on right
+            FillCapsule(px, s, new Vector2(40f, 18f), new Vector2(40f, 28f), 2.2f, leafGreen);
+            FillCapsule(px, s, new Vector2(40f, 27f), new Vector2(48f, 31f), 2.8f, leafGreen);
+            FillCapsule(px, s, new Vector2(40f, 27f), new Vector2(33f, 31f), 2.6f, leafGreen);
+
+            // Tilted watering can above-left
+            FillRoundedRect(px, s, 14, 31, 18, 17, 4f, tinBody);
+            FillCapsule(px, s, new Vector2(31f, 36f), new Vector2(41f, 30f), 2.4f, tinBody);
+            DrawArc(px, s, new Vector2(15f, 41f), 7f, 95f, 265f, 2.2f, tinBody);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildShoppingBagIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(58, 28, 18, 255);
+            Color32 bagRed = new Color32(198, 92, 74, 255);
+            Color32 bagDark = new Color32(162, 68, 54, 255);
+            Color32 seedCream = new Color32(238, 212, 158, 255);
+
+            // Top handle loop
+            DrawArc(px, s, new Vector2(32f, 44f), 8f, 0f, 180f, 2.6f, bagDark);
+            // Bag body
+            FillRoundedRect(px, s, 16, 11, 32, 33, 6f, bagRed);
+            FillRoundedRect(px, s, 18, 13, 8, 28, 3f, bagDark);
+            // Seed/coin emblem on bag front
+            FillCapsule(px, s, new Vector2(30f, 22f), new Vector2(35f, 31f), 4.2f, seedCream);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildGamepadIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 28, 12, 255);
+            Color32 bodyCream = new Color32(236, 218, 184, 255);
+            Color32 gripDark = new Color32(188, 162, 122, 255);
+            Color32 btnBrown = new Color32(82, 52, 26, 255);
+
+            // Left & right handles
+            FillCapsule(px, s, new Vector2(18f, 34f), new Vector2(13f, 17f), 7.5f, gripDark);
+            FillCapsule(px, s, new Vector2(46f, 34f), new Vector2(51f, 17f), 7.5f, gripDark);
+            // Center body
+            FillRoundedRect(px, s, 14, 24, 36, 18, 8f, bodyCream);
+            // D-pad cross on left
+            FillRoundedRect(px, s, 19, 31, 9, 4, 1f, btnBrown);
+            FillRoundedRect(px, s, 22, 28, 4, 10, 1f, btnBrown);
+            // Two action dots on right
+            DrawCircle(px, s, s, 43f, 35f, 2.5f, btnBrown, btnBrown);
+            DrawCircle(px, s, s, 39f, 30f, 2.5f, btnBrown, btnBrown);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildHammerWrenchIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(44, 28, 16, 255);
+            Color32 wood = new Color32(154, 102, 56, 255);
+            Color32 steel = new Color32(174, 186, 198, 255);
+
+            // Wrench diagonal (bottom-left to top-right)
+            FillCapsule(px, s, new Vector2(14f, 14f), new Vector2(46f, 46f), 4.0f, steel);
+            DrawCircle(px, s, s, 48f, 48f, 7.5f, steel, steel);
+            // Hammer handle (bottom-right to top-left) + hammer head
+            FillCapsule(px, s, new Vector2(50f, 14f), new Vector2(20f, 44f), 3.6f, wood);
+            FillCapsule(px, s, new Vector2(12f, 36f), new Vector2(28f, 52f), 5.2f, steel);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildCircleBadge(string path, int s, bool isCheck)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(44, 34, 18, 255);
+            Color32 fill = isCheck ? new Color32(118, 164, 72, 255) : new Color32(188, 72, 56, 255);
+            Color32 symbol = new Color32(250, 244, 224, 255);
+            Vector2 c = new Vector2(s * 0.5f, s * 0.5f);
+
+            DrawGradientCircle(px, s, c, s * 0.42f, fill, fill, outline, 2.5f);
+
+            if (isCheck)
+            {
+                FillCapsule(px, s, new Vector2(14f, 24f), new Vector2(21f, 17f), 2.4f, symbol);
+                FillCapsule(px, s, new Vector2(21f, 17f), new Vector2(34f, 31f), 2.4f, symbol);
+            }
+            else
+            {
+                FillCapsule(px, s, new Vector2(16f, 16f), new Vector2(32f, 32f), 2.3f, symbol);
+                FillCapsule(px, s, new Vector2(16f, 32f), new Vector2(32f, 16f), 2.3f, symbol);
+            }
+
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildFlourIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(58, 42, 24, 255);
+            Color32 sack = new Color32(236, 224, 198, 255);
+            Color32 tie = new Color32(158, 114, 68, 255);
+
+            FillRoundedRect(px, s, 16, 11, 32, 31, 10f, sack);
+            FillRoundedRect(px, s, 23, 40, 18, 11, 4f, sack);
+            FillCapsule(px, s, new Vector2(22f, 41f), new Vector2(42f, 41f), 2.4f, tie);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildFenceIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(46, 26, 12, 255);
+            Color32 wood = new Color32(146, 98, 54, 255);
+            Color32 woodLight = new Color32(178, 124, 72, 255);
+
+            // Two vertical posts
+            FillRoundedRect(px, s, 14, 10, 10, 44, 2f, wood);
+            FillRoundedRect(px, s, 40, 10, 10, 44, 2f, wood);
+            // Two horizontal rails
+            FillRoundedRect(px, s, 10, 36, 44, 8, 2f, woodLight);
+            FillRoundedRect(px, s, 10, 19, 44, 8, 2f, woodLight);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildBreadIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(62, 34, 14, 255);
+            Color32 crust = new Color32(204, 140, 62, 255);
+            Color32 topLight = new Color32(232, 178, 92, 255);
+
+            FillRoundedRect(px, s, 11, 18, 42, 26, 12f, crust);
+            FillRoundedRect(px, s, 15, 25, 34, 16, 8f, topLight);
+            // Diagonal score lines
+            FillCapsule(px, s, new Vector2(22f, 30f), new Vector2(27f, 38f), 1.8f, crust);
+            FillCapsule(px, s, new Vector2(31f, 30f), new Vector2(36f, 38f), 1.8f, crust);
+            FillCapsule(px, s, new Vector2(40f, 30f), new Vector2(45f, 38f), 1.8f, crust);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildStonePathIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(42, 46, 52, 255);
+            Color32 stoneA = new Color32(154, 160, 168, 255);
+            Color32 stoneB = new Color32(184, 190, 198, 255);
+
+            FillRoundedRect(px, s, 12, 32, 22, 18, 5f, stoneB);
+            FillRoundedRect(px, s, 36, 30, 16, 18, 5f, stoneA);
+            FillRoundedRect(px, s, 14, 12, 18, 16, 5f, stoneA);
+            FillRoundedRect(px, s, 34, 12, 18, 16, 5f, stoneB);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildChestIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(46, 26, 12, 255);
+            Color32 wood = new Color32(148, 96, 50, 255);
+            Color32 gold = new Color32(232, 184, 68, 255);
+
+            FillRoundedRect(px, s, 12, 14, 40, 34, 5f, wood);
+            FillRoundedRect(px, s, 12, 31, 40, 5, 1f, gold);
+            FillRoundedRect(px, s, 28, 26, 8, 11, 2f, gold);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildFertilizerIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 32, 16, 255);
+            Color32 bag = new Color32(148, 108, 66, 255);
+            Color32 leaf = new Color32(94, 164, 68, 255);
+
+            FillRoundedRect(px, s, 15, 12, 34, 38, 8f, bag);
+            FillCapsule(px, s, new Vector2(26f, 24f), new Vector2(38f, 36f), 4.0f, leaf);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildWoodLogIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(44, 24, 10, 255);
+            Color32 bark = new Color32(132, 82, 42, 255);
+            Color32 cutEnd = new Color32(216, 180, 128, 255);
+
+            FillCapsule(px, s, new Vector2(14f, 16f), new Vector2(44f, 32f), 6.5f, bark);
+            FillCapsule(px, s, new Vector2(18f, 28f), new Vector2(48f, 44f), 6.5f, bark);
+            FillCapsule(px, s, new Vector2(22f, 40f), new Vector2(50f, 52f), 5.5f, bark);
+            DrawCircle(px, s, s, 14f, 16f, 5.2f, cutEnd, outline);
+            DrawCircle(px, s, s, 18f, 28f, 5.2f, cutEnd, outline);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildStoneRockIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(42, 46, 52, 255);
+            Color32 rockDark = new Color32(128, 134, 142, 255);
+            Color32 rockLight = new Color32(174, 180, 188, 255);
+
+            DrawGradientCircle(px, s, new Vector2(32f, 29f), 19f, rockLight, rockDark, rockDark, 0f);
+            DrawCircle(px, s, s, 24f, 35f, 9f, rockLight, rockLight);
 
             ApplyOutlinePass(px, s, outline);
             return SaveSprite(path, s, s, px, Vector4.zero);

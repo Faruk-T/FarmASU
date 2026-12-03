@@ -112,6 +112,17 @@ namespace FarmASU.UI
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button != PointerEventData.InputButton.Left) return;
+            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen) return;
+
+            SleepSummaryUI sleepUI = SleepSummaryUI.Instance != null
+                ? SleepSummaryUI.Instance
+                : FindAnyObjectByType<SleepSummaryUI>(FindObjectsInactive.Include);
+
+            if (sleepUI != null)
+            {
+                sleepUI.TriggerSleepSequence();
+                return;
+            }
 
             if (_timeManager != null)
             {

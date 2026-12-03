@@ -137,6 +137,7 @@ namespace FarmASU.UI
         [Header("Tab 3 — KONTROLLER (Controls)")]
         [SerializeField] private Slider _sensitivitySlider;
         [SerializeField] private TextMeshProUGUI _sensitivityPercentText;
+        [SerializeField] private Button _openKeybindingsButton;
         [SerializeField] private Button _rebindInteractButton;
         [SerializeField] private TextMeshProUGUI _rebindInteractText;
         [SerializeField] private Image _rebindInteractBg;
@@ -189,10 +190,15 @@ namespace FarmASU.UI
             InitializeIfNeeded();
             LoadSavedIntoDraft();
             ApplySettingsToEngine(saveToDisk: false);
+
+            KeybindingsModalUI.OnBindingsChanged -= SyncFromKeybindingsModal;
+            KeybindingsModalUI.OnBindingsChanged += SyncFromKeybindingsModal;
         }
 
         private void OnDestroy()
         {
+            KeybindingsModalUI.OnBindingsChanged -= SyncFromKeybindingsModal;
+
             if (Instance == this)
             {
                 Instance = null;
@@ -330,6 +336,45 @@ namespace FarmASU.UI
             WireButton(_rebindBagButton, () => BeginRebind(RebindAction.Bag));
             WireButton(_rebindBuildButton, () => BeginRebind(RebindAction.Build));
             WireButton(_rebindPauseButton, () => BeginRebind(RebindAction.Pause));
+            WireButton(_openKeybindingsButton, OpenKeybindingsModal);
+        }
+
+        private void OpenKeybindingsModal()
+        {
+            KeybindingsModalUI modal = KeybindingsModalUI.Instance != null
+                ? KeybindingsModalUI.Instance
+                : FindAnyObjectByType<KeybindingsModalUI>(FindObjectsInactive.Include);
+
+            if (modal == null)
+            {
+                ToastNotificationUI.Show("Tuş ayarları penceresi bulunamadı!", ToastType.Warning);
+                return;
+            }
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.OpenModal(modal);
+            }
+            else
+            {
+                modal.Open();
+            }
+        }
+
+        private void SyncFromKeybindingsModal()
+        {
+            _draftKeyInteract = KeybindingsModalUI.GetKeyBinding(KeybindingsModalUI.BindActionId.Interact, Key.E);
+            _draftKeyBag = KeybindingsModalUI.GetKeyBinding(KeybindingsModalUI.BindActionId.Inventory, Key.Tab);
+            _draftKeyBuild = KeybindingsModalUI.GetKeyBinding(KeybindingsModalUI.BindActionId.BuildMode, Key.B);
+            _draftKeyPause = KeybindingsModalUI.GetKeyBinding(KeybindingsModalUI.BindActionId.Pause, Key.Escape);
+
+            InteractKey = _draftKeyInteract;
+            BagKey = _draftKeyBag;
+            BuildKey = _draftKeyBuild;
+            PauseKey = _draftKeyPause;
+
+            RefreshControlsTabUI();
+            OnSettingsApplied?.Invoke();
         }
 
         public void Open()

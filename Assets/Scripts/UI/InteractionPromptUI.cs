@@ -112,7 +112,7 @@ namespace FarmASU.UI
                 if (SettingsUI.Instance == null || !SettingsUI.Instance.IsWaitingForRebind)
                 {
                     Keyboard kb = Keyboard.current;
-                    if (kb != null && kb[SettingsUI.InteractKey].wasPressedThisFrame)
+                    if (kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].wasPressedThisFrame)
                     {
                         TriggerPromptAction();
                     }

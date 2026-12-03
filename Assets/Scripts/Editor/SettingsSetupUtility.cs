@@ -52,6 +52,9 @@ namespace FarmASU.Editor
             GameObject settingsPrefab = BuildSettingsPrefab(art);
             InstantiateOrReplace(settingsPrefab, canvasTransform, "SettingsUI");
 
+            // Also ensure KeybindingsModalUI ("KONTROLLERİ DEĞİŞTİR") is built & wired above SettingsUI
+            KeybindingsSetupUtility.BuildAndInstantiate(art, canvasTransform);
+
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -205,10 +208,27 @@ namespace FarmASU.Editor
             GameObject ctrlDiv = CreateSimpleImage("ControlsDivider", controlsPanel.transform, null, UITheme.ParchmentDivider);
             SetRect(ctrlDiv.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -98f), new Vector2(-108f, 2f));
 
-            BuildKeybindRow(controlsPanel.transform, "Row_Key_Interact", "Etkileşim", "E", 64f, -138f, art, out Button kbInteractBtn, out TextMeshProUGUI kbInteractTxt, out Image kbInteractBg);
-            BuildKeybindRow(controlsPanel.transform, "Row_Key_Bag", "Çanta", "Tab", 82f, -198f, art, out Button kbBagBtn, out TextMeshProUGUI kbBagTxt, out Image kbBagBg);
-            BuildKeybindRow(controlsPanel.transform, "Row_Key_Build", "İnşa Et", "B", 64f, -258f, art, out Button kbBuildBtn, out TextMeshProUGUI kbBuildTxt, out Image kbBuildBg);
-            BuildKeybindRow(controlsPanel.transform, "Row_Key_Pause", "Duraklat", "Esc", 82f, -318f, art, out Button kbPauseBtn, out TextMeshProUGUI kbPauseTxt, out Image kbPauseBg);
+            BuildKeybindRow(controlsPanel.transform, "Row_Key_Interact", "Etkileşim", "E", 64f, -130f, art, out Button kbInteractBtn, out TextMeshProUGUI kbInteractTxt, out Image kbInteractBg);
+            BuildKeybindRow(controlsPanel.transform, "Row_Key_Bag", "Çanta", "Tab", 82f, -178f, art, out Button kbBagBtn, out TextMeshProUGUI kbBagTxt, out Image kbBagBg);
+            BuildKeybindRow(controlsPanel.transform, "Row_Key_Build", "İnşa Et", "B", 64f, -226f, art, out Button kbBuildBtn, out TextMeshProUGUI kbBuildTxt, out Image kbBuildBg);
+            BuildKeybindRow(controlsPanel.transform, "Row_Key_Pause", "Duraklat", "Esc", 82f, -274f, art, out Button kbPauseBtn, out TextMeshProUGUI kbPauseTxt, out Image kbPauseBg);
+
+            // "Kontrolleri Ayarla" Button opening KeybindingsModalUI ("KONTROLLERİ DEĞİŞTİR")
+            GameObject openKbGo = CreateSlicedImage("Btn_OpenKeybindings", controlsPanel.transform, art.WoodPlank, Color.white);
+            SetRect(openKbGo.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -334f), new Vector2(316f, 52f));
+            AddFourCornerBrackets(openKbGo.transform, art.CornerBracketTL, 20f, 2f);
+            Button openKbBtn = openKbGo.AddComponent<Button>();
+            openKbBtn.targetGraphic = openKbGo.GetComponent<Image>();
+
+            TextMeshProUGUI openKbTxt = CreateTMP("Label", openKbGo.transform, "Kontrolleri Ayarla", 22f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Center);
+            SetRect(openKbTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(-16f, 0f), Vector2.zero);
+            AddDarkShadow(openKbTxt.gameObject);
+            openKbTxt.raycastTarget = false;
+
+            GameObject openKbIcon = CreateSimpleImage("GamepadIcon", openKbGo.transform, art.GamepadIcon, Color.white);
+            SetRect(openKbIcon.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-18f, 0f), new Vector2(32f, 32f));
+            openKbIcon.GetComponent<Image>().raycastTarget = false;
+
             controlsPanel.SetActive(false);
 
             // ---------------- BOTTOM DOCKED ACTION BUTTONS (Uygula | Geri) ----------------
@@ -275,6 +295,7 @@ namespace FarmASU.Editor
 
             so.FindProperty("_sensitivitySlider").objectReferenceValue = sensSlider;
             so.FindProperty("_sensitivityPercentText").objectReferenceValue = sensPct;
+            so.FindProperty("_openKeybindingsButton").objectReferenceValue = openKbBtn;
             so.FindProperty("_rebindInteractButton").objectReferenceValue = kbInteractBtn;
             so.FindProperty("_rebindInteractText").objectReferenceValue = kbInteractTxt;
             so.FindProperty("_rebindInteractBg").objectReferenceValue = kbInteractBg;

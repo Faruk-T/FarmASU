@@ -482,7 +482,7 @@ namespace FarmASU.Editor
         {
             GameObject root = new GameObject("ControlsHintHUD", typeof(RectTransform), typeof(VerticalLayoutGroup));
             RectTransform rt = root.GetComponent<RectTransform>();
-            SetRect(rt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 18f), new Vector2(244f, 200f));
+            SetRect(rt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 18f), new Vector2(244f, 268f));
 
             VerticalLayoutGroup vlg = root.GetComponent<VerticalLayoutGroup>();
             vlg.spacing = 10f;
@@ -494,6 +494,7 @@ namespace FarmASU.Editor
 
             CreateHintPlank(root.transform, "Plank_Interact", "<color=#F2BE6B>[E]</color> Etkileşim", art, topCorners: false, out Button btnE, out TextMeshProUGUI txtE, out _);
             CreateHintPlank(root.transform, "Plank_Bag", "<color=#F2BE6B>[Tab]</color> Çanta", art, topCorners: false, out Button btnTab, out TextMeshProUGUI txtTab, out _);
+            CreateHintPlank(root.transform, "Plank_Craft", "<color=#F2BE6B>[C]</color> Üretim", art, topCorners: false, out Button btnCraft, out TextMeshProUGUI txtCraft, out _);
             CreateHintPlank(root.transform, "Plank_Build", "<color=#F2BE6B>[B]</color> İnşa Et", art, topCorners: true, out Button btnB, out TextMeshProUGUI txtB, out Image bgB);
 
             ControlsHintHUD ctrl = root.AddComponent<ControlsHintHUD>();
@@ -502,6 +503,8 @@ namespace FarmASU.Editor
             so.FindProperty("_interactPlankText").objectReferenceValue = txtE;
             so.FindProperty("_bagPlankButton").objectReferenceValue = btnTab;
             so.FindProperty("_bagPlankText").objectReferenceValue = txtTab;
+            so.FindProperty("_craftPlankButton").objectReferenceValue = btnCraft;
+            so.FindProperty("_craftPlankText").objectReferenceValue = txtCraft;
             so.FindProperty("_buildPlankButton").objectReferenceValue = btnB;
             so.FindProperty("_buildPlankText").objectReferenceValue = txtB;
             so.FindProperty("_buildPlankBackground").objectReferenceValue = bgB;
@@ -940,6 +943,8 @@ namespace FarmASU.Editor
             inv.SetSlot(19, new InventorySlot(items.Carrot.Id, 3));
             inv.SetSlot(20, new InventorySlot(items.Wheat.Id, 6));
             inv.SetSlot(21, new InventorySlot(items.Carrot.Id, 5));
+            inv.SetSlot(22, new InventorySlot("wood", 12));
+            inv.SetSlot(23, new InventorySlot("stone", 8));
 
             // Position Main Camera nicely overlooking warm countryside ground + interactive 3D plot
             Camera cam = Camera.main;

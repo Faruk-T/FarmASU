@@ -102,18 +102,16 @@ namespace FarmASU.UI
 
         private void HandleSlotSelectionInput()
         {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                if (keyboard.digit1Key.wasPressedThisFrame) SelectSlot(0);
-                else if (keyboard.digit2Key.wasPressedThisFrame) SelectSlot(1);
-                else if (keyboard.digit3Key.wasPressedThisFrame) SelectSlot(2);
-                else if (keyboard.digit4Key.wasPressedThisFrame) SelectSlot(3);
-                else if (keyboard.digit5Key.wasPressedThisFrame) SelectSlot(4);
-                else if (keyboard.digit6Key.wasPressedThisFrame) SelectSlot(5);
-                else if (keyboard.digit7Key.wasPressedThisFrame) SelectSlot(6);
-                else if (keyboard.digit8Key.wasPressedThisFrame) SelectSlot(7);
-            }
+            if (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind) return;
+
+            if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar1)) SelectSlot(0);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar2)) SelectSlot(1);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar3)) SelectSlot(2);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar4)) SelectSlot(3);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar5)) SelectSlot(4);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar6)) SelectSlot(5);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar7)) SelectSlot(6);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar8)) SelectSlot(7);
 
             Mouse mouse = Mouse.current;
             if (mouse != null)

@@ -24,6 +24,7 @@ namespace FarmASU.UI
         [SerializeField] private HotbarController _hotbarController;
         [SerializeField] private PlayerInteractionDetector _interactionDetector;
         [SerializeField] private InventoryScreenUI _inventoryScreen;
+        [SerializeField] private CraftingUI _craftingUI;
 
         [Header("Plank Buttons & Labels")]
         [SerializeField] private Button _interactPlankButton;
@@ -31,6 +32,9 @@ namespace FarmASU.UI
 
         [SerializeField] private Button _bagPlankButton;
         [SerializeField] private TextMeshProUGUI _bagPlankText;
+
+        [SerializeField] private Button _craftPlankButton;
+        [SerializeField] private TextMeshProUGUI _craftPlankText;
 
         [SerializeField] private Button _buildPlankButton;
         [SerializeField] private TextMeshProUGUI _buildPlankText;
@@ -59,6 +63,11 @@ namespace FarmASU.UI
                 _inventoryScreen = FindAnyObjectByType<InventoryScreenUI>(FindObjectsInactive.Include);
             }
 
+            if (_craftingUI == null)
+            {
+                _craftingUI = FindAnyObjectByType<CraftingUI>(FindObjectsInactive.Include);
+            }
+
             if (_hotbarController != null)
             {
                 _hotbarController.OnSelectedSlotChanged += HandleSelectedSlotChanged;
@@ -79,6 +88,12 @@ namespace FarmASU.UI
             {
                 _bagPlankButton.onClick.RemoveAllListeners();
                 _bagPlankButton.onClick.AddListener(ToggleInventoryAction);
+            }
+
+            if (_craftPlankButton != null)
+            {
+                _craftPlankButton.onClick.RemoveAllListeners();
+                _craftPlankButton.onClick.AddListener(ToggleCraftingAction);
             }
 
             if (_buildPlankButton != null)
@@ -115,14 +130,18 @@ namespace FarmASU.UI
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            bool bagPressed = kb[SettingsUI.BagKey].wasPressedThisFrame ||
+            bool bagPressed = (SettingsUI.BagKey != Key.None && kb[SettingsUI.BagKey].wasPressedThisFrame) ||
                               (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame);
 
             if (bagPressed)
             {
                 ToggleInventoryAction();
             }
-            else if (kb[SettingsUI.BuildKey].wasPressedThisFrame)
+            else if (kb.cKey.wasPressedThisFrame)
+            {
+                ToggleCraftingAction();
+            }
+            else if (SettingsUI.BuildKey != Key.None && kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
                 bool modalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
                 if (!modalOpen)
@@ -164,6 +183,26 @@ namespace FarmASU.UI
             }
         }
 
+        public void ToggleCraftingAction()
+        {
+            if (_craftingUI == null)
+            {
+                _craftingUI = FindAnyObjectByType<CraftingUI>(FindObjectsInactive.Include);
+            }
+
+            if (_craftingUI == null) return;
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.ToggleModal(_craftingUI);
+            }
+            else
+            {
+                if (_craftingUI.IsOpen) _craftingUI.Close();
+                else _craftingUI.Open();
+            }
+        }
+
         public void ToggleBuildModeAction()
         {
             _isBuildModeActive = !_isBuildModeActive;
@@ -200,6 +239,11 @@ namespace FarmASU.UI
             if (_bagPlankText != null)
             {
                 _bagPlankText.text = $"<color={GoldKeyHex}>[{bagKey}]</color> Çanta";
+            }
+
+            if (_craftPlankText != null)
+            {
+                _craftPlankText.text = $"<color={GoldKeyHex}>[C]</color> Üretim";
             }
 
             if (_buildPlankText != null)

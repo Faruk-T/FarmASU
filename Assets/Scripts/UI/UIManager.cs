@@ -61,7 +61,8 @@ namespace FarmASU.UI
 
         private void Update()
         {
-            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind)
+            if ((SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) ||
+                (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind))
             {
                 return;
             }
@@ -70,7 +71,7 @@ namespace FarmASU.UI
             if (keyboard == null) return;
 
             Key pauseKey = SettingsUI.PauseKey;
-            bool pausePressed = keyboard[pauseKey].wasPressedThisFrame ||
+            bool pausePressed = (pauseKey != Key.None && keyboard[pauseKey].wasPressedThisFrame) ||
                                 (pauseKey != Key.Escape && keyboard.escapeKey.wasPressedThisFrame);
 
             if (pausePressed)
