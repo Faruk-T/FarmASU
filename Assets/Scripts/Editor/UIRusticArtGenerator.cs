@@ -88,6 +88,18 @@ namespace FarmASU.Editor
             public Sprite FertilizerIcon;
             public Sprite WoodLogIcon;
             public Sprite StoneRockIcon;
+
+            // Build Menu Structure Icons
+            public Sprite BarnIcon;
+            public Sprite HouseUpgradeIcon;
+            public Sprite WellIcon;
+            public Sprite ScarecrowIcon;
+
+            // Shop UI Item Icons
+            public Sprite ShopTomatoSeedIcon;
+            public Sprite ShopMilkIcon;
+            public Sprite ShopWoolIcon;
+            public Sprite ShopStrawberryIcon;
         }
 
         public static ArtBundle GenerateAllAssets()
@@ -162,7 +174,17 @@ namespace FarmASU.Editor
                 ChestIcon = BuildChestIcon($"{IconsDir}/Item_Chest.png", 64),
                 FertilizerIcon = BuildFertilizerIcon($"{IconsDir}/Item_Fertilizer.png", 64),
                 WoodLogIcon = BuildWoodLogIcon($"{IconsDir}/Item_WoodLog.png", 64),
-                StoneRockIcon = BuildStoneRockIcon($"{IconsDir}/Item_StoneRock.png", 64)
+                StoneRockIcon = BuildStoneRockIcon($"{IconsDir}/Item_StoneRock.png", 64),
+
+                BarnIcon = LoadOrImportExistingSprite($"{IconsDir}/Build_Barn.png") ?? BuildBarnIcon($"{IconsDir}/Build_Barn.png", 128),
+                HouseUpgradeIcon = LoadOrImportExistingSprite($"{IconsDir}/Build_House.png") ?? BuildHouseUpgradeIcon($"{IconsDir}/Build_House.png", 128),
+                WellIcon = LoadOrImportExistingSprite($"{IconsDir}/Build_Well.png") ?? BuildWellIcon($"{IconsDir}/Build_Well.png", 128),
+                ScarecrowIcon = LoadOrImportExistingSprite($"{IconsDir}/Build_Scarecrow.png") ?? BuildScarecrowIcon($"{IconsDir}/Build_Scarecrow.png", 128),
+
+                ShopTomatoSeedIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_TomatoSeed.png"),
+                ShopMilkIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Milk.png"),
+                ShopWoolIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Wool.png"),
+                ShopStrawberryIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Strawberry.png")
             };
 
             AssetDatabase.Refresh();
@@ -1494,6 +1516,154 @@ namespace FarmASU.Editor
             return SaveSprite(path, s, s, px, Vector4.zero);
         }
 
+        private static Sprite BuildBarnIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(42, 22, 12, 255);
+            Color32 redFront = new Color32(186, 62, 50, 255);
+            Color32 redSide = new Color32(142, 44, 36, 255);
+            Color32 roofFront = new Color32(106, 98, 94, 255);
+            Color32 roofSide = new Color32(82, 74, 72, 255);
+            Color32 trimCream = new Color32(236, 224, 198, 255);
+            Color32 doorDark = new Color32(118, 42, 34, 255);
+
+            // 3/4 Isometric Right Side Wall (darker shaded red)
+            FillQuad(px, s, new Vector2(64, 20), new Vector2(110, 36), new Vector2(110, 74), new Vector2(64, 62), redSide);
+            // 3/4 Isometric Front Wall (brighter barn red)
+            FillQuad(px, s, new Vector2(18, 34), new Vector2(64, 20), new Vector2(64, 76), new Vector2(18, 72), redFront);
+            // Gable front peak
+            FillTriangle(px, s, new Vector2(18, 72), new Vector2(41, 102), new Vector2(64, 76), redFront);
+
+            // Side Roof Plane (dark charcoal-brown gambrel roof)
+            FillQuad(px, s, new Vector2(62, 72), new Vector2(116, 70), new Vector2(92, 108), new Vector2(41, 104), roofSide);
+            // Front Gambrel Roof Overhang
+            FillCapsule(px, s, new Vector2(14, 70), new Vector2(26, 92), 4.5f, roofFront);
+            FillCapsule(px, s, new Vector2(26, 92), new Vector2(41, 104), 4.5f, roofFront);
+            FillCapsule(px, s, new Vector2(41, 104), new Vector2(56, 92), 4.5f, roofFront);
+            FillCapsule(px, s, new Vector2(56, 92), new Vector2(66, 72), 4.5f, roofFront);
+
+            // White Roof Trim & Front Double Barn Door with X-brace
+            FillQuad(px, s, new Vector2(28, 30), new Vector2(54, 23), new Vector2(54, 54), new Vector2(28, 59), trimCream);
+            FillQuad(px, s, new Vector2(31, 30), new Vector2(51, 25), new Vector2(51, 51), new Vector2(31, 55), doorDark);
+            FillCapsule(px, s, new Vector2(32, 31), new Vector2(50, 50), 1.6f, trimCream);
+            FillCapsule(px, s, new Vector2(32, 54), new Vector2(50, 26), 1.6f, trimCream);
+            // Upper hayloft window
+            FillRoundedRect(px, s, 36, 72, 11, 11, 1.5f, trimCream);
+            FillRoundedRect(px, s, 38, 74, 7, 7, 1f, doorDark);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildHouseUpgradeIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(46, 26, 12, 255);
+            Color32 wallCream = new Color32(236, 218, 182, 255);
+            Color32 wallShade = new Color32(204, 182, 144, 255);
+            Color32 roofMain = new Color32(196, 104, 54, 255);
+            Color32 roofDark = new Color32(162, 82, 42, 255);
+            Color32 wood = new Color32(132, 84, 44, 255);
+            Color32 winGlow = new Color32(252, 214, 104, 255);
+            Color32 bushGreen = new Color32(96, 152, 62, 255);
+
+            // 3/4 House Walls
+            FillQuad(px, s, new Vector2(62, 22), new Vector2(106, 38), new Vector2(106, 70), new Vector2(62, 62), wallShade);
+            FillQuad(px, s, new Vector2(20, 36), new Vector2(62, 22), new Vector2(62, 74), new Vector2(20, 68), wallCream);
+            FillTriangle(px, s, new Vector2(20, 68), new Vector2(41, 96), new Vector2(62, 74), wallCream);
+
+            // Stone Chimney on right
+            FillRoundedRect(px, s, 82, 76, 12, 26, 2f, new Color32(158, 122, 98, 255));
+            // Shingled Roof
+            FillQuad(px, s, new Vector2(60, 70), new Vector2(114, 66), new Vector2(88, 104), new Vector2(41, 98), roofDark);
+            FillCapsule(px, s, new Vector2(14, 66), new Vector2(41, 98), 5f, roofMain);
+            FillCapsule(px, s, new Vector2(41, 98), new Vector2(66, 68), 5f, roofMain);
+
+            // Front wooden door & warm glowing side window
+            FillQuad(px, s, new Vector2(34, 31), new Vector2(48, 27), new Vector2(48, 52), new Vector2(34, 56), wood);
+            FillQuad(px, s, new Vector2(74, 40), new Vector2(92, 46), new Vector2(92, 60), new Vector2(74, 56), winGlow);
+            // Cozy green bushes
+            DrawCircle(px, s, s, 24f, 32f, 8f, bushGreen, bushGreen);
+            DrawCircle(px, s, s, 60f, 24f, 7f, bushGreen, bushGreen);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildWellIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(42, 32, 22, 255);
+            Color32 stoneLight = new Color32(168, 174, 182, 255);
+            Color32 stoneDark = new Color32(124, 130, 138, 255);
+            Color32 waterDeep = new Color32(46, 118, 168, 255);
+            Color32 wood = new Color32(142, 90, 48, 255);
+            Color32 roofMain = new Color32(166, 112, 64, 255);
+            Color32 roofDark = new Color32(126, 82, 44, 255);
+
+            // Stone cylinder base with curved rim & water inside
+            FillRoundedRect(px, s, 32, 16, 64, 34, 12f, stoneDark);
+            DrawGradientCircle(px, s, new Vector2(64f, 48f), 28f, stoneLight, stoneDark, stoneDark, 0f);
+            DrawGradientCircle(px, s, new Vector2(64f, 48f), 20f, waterDeep, waterDeep, waterDeep, 0f);
+
+            // Stone block mortar accents
+            FillCapsule(px, s, new Vector2(36, 30), new Vector2(92, 30), 1.4f, stoneLight);
+            FillCapsule(px, s, new Vector2(40, 22), new Vector2(88, 22), 1.4f, stoneLight);
+
+            // Two wooden support posts + crossbeam
+            FillRoundedRect(px, s, 36, 46, 8, 38, 2f, wood);
+            FillRoundedRect(px, s, 84, 46, 8, 38, 2f, wood);
+            FillRoundedRect(px, s, 42, 64, 44, 7, 2f, wood);
+
+            // 3/4 Sloped Roof
+            FillQuad(px, s, new Vector2(64, 76), new Vector2(106, 76), new Vector2(92, 108), new Vector2(64, 112), roofDark);
+            FillTriangle(px, s, new Vector2(22, 76), new Vector2(64, 112), new Vector2(64, 76), roofMain);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildScarecrowIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(46, 26, 12, 255);
+            Color32 wood = new Color32(138, 88, 46, 255);
+            Color32 shirtRed = new Color32(192, 76, 56, 255);
+            Color32 patchTan = new Color32(218, 178, 112, 255);
+            Color32 strawGold = new Color32(236, 192, 78, 255);
+            Color32 hatBrown = new Color32(198, 146, 62, 255);
+
+            // Vertical & horizontal wooden cross post
+            FillRoundedRect(px, s, 60, 14, 8, 74, 2f, wood);
+            FillRoundedRect(px, s, 26, 60, 76, 8, 2f, wood);
+
+            // Straw tufts at sleeves & hem
+            FillCapsule(px, s, new Vector2(20, 62), new Vector2(30, 66), 4f, strawGold);
+            FillCapsule(px, s, new Vector2(98, 66), new Vector2(108, 62), 4f, strawGold);
+            FillCapsule(px, s, new Vector2(54, 34), new Vector2(74, 34), 4f, strawGold);
+
+            // Red tunic + sleeves + tan patch
+            FillRoundedRect(px, s, 46, 38, 36, 34, 6f, shirtRed);
+            FillRoundedRect(px, s, 28, 56, 72, 14, 5f, shirtRed);
+            FillRoundedRect(px, s, 52, 44, 12, 12, 2f, patchTan);
+
+            // Straw Head + Cute Eyes + Brimmed Hat
+            DrawGradientCircle(px, s, new Vector2(64f, 84f), 14f, strawGold, hatBrown, hatBrown, 0f);
+            DrawCircle(px, s, s, 59f, 85f, 2.0f, outline, outline);
+            DrawCircle(px, s, s, 69f, 85f, 2.0f, outline, outline);
+            FillRoundedRect(px, s, 40, 92, 48, 8, 3f, hatBrown);
+            FillTriangle(px, s, new Vector2(49, 98), new Vector2(64, 116), new Vector2(79, 98), hatBrown);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static void FillQuad(Color32[] px, int s, Vector2 a, Vector2 b, Vector2 c, Vector2 d, Color32 col)
+        {
+            FillTriangle(px, s, a, b, c, col);
+            FillTriangle(px, s, a, c, d, col);
+        }
+
         #endregion
 
         #region Drawing Primitives & Import Helper
@@ -1656,6 +1826,25 @@ namespace FarmASU.Editor
         private static Color32 LerpColor(Color32 a, Color32 b, float t)
         {
             return Color32.Lerp(a, b, Mathf.Clamp01(t));
+        }
+
+        private static Sprite LoadOrImportExistingSprite(string assetPath)
+        {
+            if (!File.Exists(assetPath)) return null;
+
+            AssetDatabase.ImportAsset(assetPath, ImportAssetOptions.ForceUpdate);
+            TextureImporter imp = AssetImporter.GetAtPath(assetPath) as TextureImporter;
+            if (imp != null)
+            {
+                imp.textureType = TextureImporterType.Sprite;
+                imp.spriteImportMode = SpriteImportMode.Single;
+                imp.alphaIsTransparency = true;
+                imp.mipmapEnabled = false;
+                imp.filterMode = FilterMode.Bilinear;
+                imp.SaveAndReimport();
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Sprite>(assetPath);
         }
 
         private static Sprite SaveSprite(string assetPath, int w, int h, Color32[] pixels, Vector4 border)

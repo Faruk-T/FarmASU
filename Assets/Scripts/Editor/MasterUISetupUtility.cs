@@ -28,6 +28,8 @@ namespace FarmASU.Editor
             PauseMenuSetupUtility.SetupPauseButtonAndMenu();
             SleepSummarySetupUtility.SetupSleepSummaryAndPrefab();
             CraftingSetupUtility.SetupCraftingMenuAndPrefab();
+            BuildMenuSetupUtility.SetupBuildMenuAndPrefab();
+            ShopSetupUtility.SetupShopAndPrefab();
 
             // 2. Gather everything under a single "UI_System" Hierarchy root
             GameObject uiRoot = GameObject.Find("UI_System");
@@ -53,10 +55,12 @@ namespace FarmASU.Editor
                     "ToastNotificationUI",
                     "ControlsHintHUD",
                     "HotbarHUD",
+                    "BuildMenuUI",
                     "InteractionPromptUI",
                     "PauseButtonHUD",
                     "InventoryScreenUI",
                     "CraftingUI",
+                    "ShopUI",
                     "PauseMenuUI",
                     "SettingsUI",
                     "KeybindingsModalUI",

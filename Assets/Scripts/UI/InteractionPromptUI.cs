@@ -87,7 +87,8 @@ namespace FarmASU.UI
         private void Update()
         {
             bool modalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
-            bool shouldShow = !modalOpen && (_isShowing || !string.IsNullOrEmpty(_overridePrompt));
+            bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
+            bool shouldShow = !modalOpen && !buildOpen && (_isShowing || !string.IsNullOrEmpty(_overridePrompt));
 
             if (_canvasGroup != null)
             {

@@ -205,13 +205,25 @@ namespace FarmASU.UI
 
         public void ToggleBuildModeAction()
         {
-            _isBuildModeActive = !_isBuildModeActive;
+            BuildMenuUI buildMenu = BuildMenuUI.Instance != null
+                ? BuildMenuUI.Instance
+                : FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);
+
+            if (buildMenu != null)
+            {
+                buildMenu.Toggle();
+                _isBuildModeActive = buildMenu.IsOpen;
+            }
+            else
+            {
+                _isBuildModeActive = !_isBuildModeActive;
+                ToastNotificationUI.Show(
+                    _isBuildModeActive ? "İnşa Modu Açıldı" : "İnşa Modu Kapatıldı",
+                    ToastType.Info);
+            }
+
             RefreshHints();
             OnBuildModeToggled?.Invoke(_isBuildModeActive);
-
-            ToastNotificationUI.Show(
-                _isBuildModeActive ? "İnşa Modu Açıldı" : "İnşa Modu Kapatıldı",
-                ToastType.Info);
         }
 
         private void HandleSelectedSlotChanged(int slotIndex, InventorySlot slot, ItemDefinition itemDef)

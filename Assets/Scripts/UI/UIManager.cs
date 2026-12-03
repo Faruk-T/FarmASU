@@ -185,6 +185,11 @@ namespace FarmASU.UI
                 return;
             }
 
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.HandleEscape())
+            {
+                return;
+            }
+
             if (_pauseMenuModal != null)
             {
                 OpenModal(_pauseMenuModal);
