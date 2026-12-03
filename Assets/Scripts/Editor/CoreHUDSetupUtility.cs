@@ -244,7 +244,7 @@ namespace FarmASU.Editor
         {
             GameObject root = CreateSlicedImage("ClockAndGoldHUD", null, art.WoodFrame, Color.white);
             RectTransform rt = root.GetComponent<RectTransform>();
-            SetRect(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -24f), new Vector2(304f, 212f));
+            SetRect(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(304f, 212f));
 
             // Upper Parchment Card
             GameObject upperCard = CreateSlicedImage("UpperParchment", root.transform, art.ParchmentCard, Color.white);
@@ -296,7 +296,7 @@ namespace FarmASU.Editor
         {
             GameObject root = new GameObject("ToastNotificationUI", typeof(RectTransform));
             RectTransform rt = root.GetComponent<RectTransform>();
-            SetRect(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -24f), new Vector2(410f, 240f));
+            SetRect(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(24f, -252f), new Vector2(410f, 240f));
 
             VerticalLayoutGroup vlg = root.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 12f;

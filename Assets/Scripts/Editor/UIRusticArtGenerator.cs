@@ -44,6 +44,28 @@ namespace FarmASU.Editor
             public Sprite SproutSeedIcon;
             public Sprite WheatIcon;
             public Sprite CarrotIcon;
+
+            // Settings UI Art & Icons
+            public Sprite TabActiveParchment;
+            public Sprite TabInactiveTan;
+            public Sprite SliderTrack;
+            public Sprite SliderFillGold;
+            public Sprite SliderKnob;
+            public Sprite DarkKeycap;
+            public Sprite ParchmentFlourishTL;
+            public Sprite GearIcon;
+            public Sprite MusicNoteIcon;
+            public Sprite SpeakerIcon;
+            public Sprite AmbientTreeIcon;
+            public Sprite MouseIcon;
+            public Sprite ArrowLeftIcon;
+            public Sprite ArrowDownIcon;
+            public Sprite CheckmarkGreenIcon;
+
+            // Pause UI Art & Icons
+            public Sprite PauseCircleButton;
+            public Sprite HourglassIcon;
+            public Sprite FloppyDiskIcon;
         }
 
         public static ArtBundle GenerateAllAssets()
@@ -80,7 +102,27 @@ namespace FarmASU.Editor
                 LooseSeedsIcon = BuildLooseSeedsIcon($"{IconsDir}/Item_SeedsLoose.png", 64),
                 SproutSeedIcon = BuildSproutSeedIcon($"{IconsDir}/Item_SproutSeed.png", 64),
                 WheatIcon = BuildWheatIcon($"{IconsDir}/Item_Wheat.png", 64),
-                CarrotIcon = BuildCarrotIcon($"{IconsDir}/Item_Carrot.png", 64)
+                CarrotIcon = BuildCarrotIcon($"{IconsDir}/Item_Carrot.png", 64),
+
+                TabActiveParchment = BuildTabActiveParchment($"{RusticDir}/TabActiveParchment_9Slice.png", 84, 56, new Vector4(16, 4, 16, 16)),
+                TabInactiveTan = BuildTabInactiveTan($"{RusticDir}/TabInactiveTan_9Slice.png", 84, 52, new Vector4(16, 6, 16, 16)),
+                SliderTrack = BuildSliderTrack($"{RusticDir}/SliderTrack_9Slice.png", 64, 26, new Vector4(12, 8, 12, 8)),
+                SliderFillGold = BuildSliderFillGold($"{RusticDir}/SliderFillGold_9Slice.png", 64, 26, new Vector4(10, 8, 10, 8)),
+                SliderKnob = BuildSliderKnob($"{RusticDir}/SliderKnob_9Slice.png", 36, 48, new Vector4(10, 12, 10, 12)),
+                DarkKeycap = BuildDarkKeycap($"{RusticDir}/DarkKeycap_9Slice.png", 64, 56, new Vector4(14, 14, 14, 14)),
+                ParchmentFlourishTL = BuildParchmentFlourishTL($"{RusticDir}/ParchmentFlourish_TL.png", 56),
+                GearIcon = BuildGearIcon($"{IconsDir}/UI_Gear.png", 64),
+                MusicNoteIcon = BuildMusicNoteIcon($"{IconsDir}/UI_MusicNote.png", 64),
+                SpeakerIcon = BuildSpeakerIcon($"{IconsDir}/UI_Speaker.png", 64),
+                AmbientTreeIcon = BuildAmbientTreeIcon($"{IconsDir}/UI_AmbientTree.png", 64),
+                MouseIcon = BuildMouseIcon($"{IconsDir}/UI_Mouse.png", 64),
+                ArrowLeftIcon = BuildArrowLeftIcon($"{IconsDir}/UI_ArrowLeft.png", 36),
+                ArrowDownIcon = BuildArrowDownIcon($"{IconsDir}/UI_ArrowDown.png", 36),
+                CheckmarkGreenIcon = BuildCheckmarkGreenIcon($"{IconsDir}/UI_CheckmarkGreen.png", 56),
+
+                PauseCircleButton = BuildPauseCircleButton($"{RusticDir}/PauseCircleButton.png", 96),
+                HourglassIcon = BuildHourglassIcon($"{IconsDir}/UI_Hourglass.png", 64),
+                FloppyDiskIcon = BuildFloppyDiskIcon($"{IconsDir}/UI_FloppyDisk.png", 64)
             };
 
             AssetDatabase.Refresh();
@@ -694,6 +736,424 @@ namespace FarmASU.Editor
             // Tapered orange root pointing bottom-left
             FillTriangle(px, s, new Vector2(12f, 12f), new Vector2(36f, 45f), new Vector2(45f, 36f), carrotOrange);
             DrawCircle(px, s, s, 39f, 39f, 6.2f, carrotOrange, carrotOrange);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildTabActiveParchment(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 darkRim = new Color32(74, 44, 14, 255);
+            Color32 goldOuter = new Color32(236, 178, 44, 255);
+            Color32 goldBright = new Color32(255, 232, 126, 255);
+            Color32 parchment = new Color32(244, 232, 208, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y + 12, w, h + 12, 10f);
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+
+                    if (y < 4 && x > 5 && x < w - 6)
+                    {
+                        px[y * w + x] = parchment;
+                        continue;
+                    }
+
+                    if (dist > -1.8f) { px[y * w + x] = darkRim; continue; }
+                    if (dist > -4.6f) { px[y * w + x] = goldBright; continue; }
+                    if (dist > -6.6f) { px[y * w + x] = goldOuter; continue; }
+                    px[y * w + x] = parchment;
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildTabInactiveTan(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(52, 31, 14, 255);
+            Color32 tanTop = new Color32(182, 152, 114, 255);
+            Color32 tanBottom = new Color32(150, 122, 88, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y + 10, w, h + 10, 9f);
+                    if ((Mathf.Abs(y - 26) < 2 && (x < 4 || x > w - 5))) dist += 2.0f;
+
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+                    if (dist > -2.2f) { px[y * w + x] = outline; continue; }
+
+                    px[y * w + x] = LerpColor(tanBottom, tanTop, y / (float)h);
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildSliderTrack(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(62, 38, 18, 255);
+            Color32 trackFill = new Color32(162, 134, 98, 255);
+            Color32 topShadow = new Color32(134, 108, 76, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y, w, h, h * 0.45f);
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+                    if (dist > -2.2f) { px[y * w + x] = outline; continue; }
+                    px[y * w + x] = y > h * 0.6f ? topShadow : trackFill;
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildSliderFillGold(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(72, 44, 16, 255);
+            Color32 goldTop = new Color32(238, 196, 102, 255);
+            Color32 goldBot = new Color32(214, 160, 62, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y, w, h, h * 0.45f);
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+                    if (dist > -2.0f) { px[y * w + x] = outline; continue; }
+                    px[y * w + x] = LerpColor(goldBot, goldTop, y / (float)h);
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildSliderKnob(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(58, 36, 18, 255);
+            Color32 knobTop = new Color32(226, 204, 166, 255);
+            Color32 knobMid = new Color32(198, 172, 132, 255);
+            Color32 knobSkirt = new Color32(158, 132, 96, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y, w, h, 9f);
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+                    if (dist > -2.3f) { px[y * w + x] = outline; continue; }
+                    if (y < 8) px[y * w + x] = knobSkirt;
+                    else if (y > h - 8) px[y * w + x] = knobTop;
+                    else px[y * w + x] = knobMid;
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildDarkKeycap(string path, int w, int h, Vector4 border)
+        {
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(38, 21, 9, 255);
+            Color32 skirt = new Color32(74, 48, 26, 255);
+            Color32 topFace = new Color32(110, 78, 46, 255);
+            Color32 rimLight = new Color32(138, 102, 64, 255);
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dist = SdfRoundedBox(x, y, w, h, 9f);
+                    if (dist > 0.6f) { px[y * w + x] = default; continue; }
+                    if (dist > -2.3f) { px[y * w + x] = outline; continue; }
+                    if (y < 9) px[y * w + x] = skirt;
+                    else if (y > h - 7) px[y * w + x] = rimLight;
+                    else px[y * w + x] = topFace;
+                }
+            }
+
+            return SaveSprite(path, w, h, px, border);
+        }
+
+        private static Sprite BuildParchmentFlourishTL(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 ink = new Color32(174, 148, 110, 210);
+
+            FillCapsule(px, s, new Vector2(8f, s - 8f), new Vector2(22f, s - 22f), 1.8f, ink);
+            FillCapsule(px, s, new Vector2(8f, s - 8f), new Vector2(26f, s - 12f), 1.4f, ink);
+            FillCapsule(px, s, new Vector2(8f, s - 8f), new Vector2(12f, s - 26f), 1.4f, ink);
+            DrawArc(px, s, new Vector2(28f, s - 16f), 8f, 90f, 260f, 1.2f, ink);
+            DrawArc(px, s, new Vector2(16f, s - 28f), 8f, 190f, 360f, 1.2f, ink);
+
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildGearIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(54, 30, 12, 255);
+            Color32 gearGold = new Color32(218, 160, 74, 255);
+            Color32 gearLight = new Color32(242, 192, 108, 255);
+            Vector2 c = new Vector2(s * 0.5f, s * 0.5f);
+
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 0.25f;
+                Vector2 dir = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                FillCapsule(px, s, c + dir * 13f, c + dir * 24f, 4.8f, gearGold);
+            }
+
+            DrawGradientCircle(px, s, c, 19f, gearLight, gearGold, gearGold, 0f);
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    if (Vector2.Distance(new Vector2(x, y), c) < 7.5f)
+                    {
+                        px[y * s + x] = default;
+                    }
+                }
+            }
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildMusicNoteIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(62, 36, 14, 255);
+            Color32 gold = new Color32(226, 170, 76, 255);
+
+            DrawCircle(px, s, s, 18f, 16f, 7.5f, gold, gold);
+            DrawCircle(px, s, s, 40f, 20f, 7.5f, gold, gold);
+            FillCapsule(px, s, new Vector2(23f, 17f), new Vector2(23f, 46f), 2.8f, gold);
+            FillCapsule(px, s, new Vector2(45f, 21f), new Vector2(45f, 51f), 2.8f, gold);
+            FillCapsule(px, s, new Vector2(23f, 46f), new Vector2(45f, 51f), 4.0f, gold);
+            FillCapsule(px, s, new Vector2(23f, 38f), new Vector2(45f, 43f), 2.4f, gold);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildSpeakerIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(62, 36, 14, 255);
+            Color32 gold = new Color32(226, 170, 76, 255);
+            Color32 goldLight = new Color32(246, 198, 108, 255);
+
+            FillRoundedRect(px, s, 10, 23, 12, 18, 3f, gold);
+            FillTriangle(px, s, new Vector2(18f, 32f), new Vector2(36f, 50f), new Vector2(36f, 14f), goldLight);
+            DrawArc(px, s, new Vector2(34f, 32f), 11f, -45f, 45f, 2.2f, gold);
+            DrawArc(px, s, new Vector2(34f, 32f), 18f, -48f, 48f, 2.2f, gold);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildAmbientTreeIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(42, 32, 16, 255);
+            Color32 trunk = new Color32(138, 88, 44, 255);
+            Color32 pineDark = new Color32(72, 138, 56, 255);
+            Color32 pineLight = new Color32(102, 172, 74, 255);
+            Color32 windBlue = new Color32(168, 212, 224, 255);
+
+            FillRoundedRect(px, s, 21, 10, 8, 12, 2f, trunk);
+            FillTriangle(px, s, new Vector2(25f, 42f), new Vector2(9f, 19f), new Vector2(41f, 19f), pineDark);
+            FillTriangle(px, s, new Vector2(25f, 54f), new Vector2(12f, 32f), new Vector2(38f, 32f), pineLight);
+
+            FillCapsule(px, s, new Vector2(34f, 34f), new Vector2(52f, 34f), 2.0f, windBlue);
+            DrawArc(px, s, new Vector2(52f, 38f), 4f, -90f, 150f, 1.8f, windBlue);
+            FillCapsule(px, s, new Vector2(32f, 25f), new Vector2(49f, 25f), 2.0f, windBlue);
+            DrawArc(px, s, new Vector2(49f, 21f), 4f, -150f, 90f, 1.8f, windBlue);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildMouseIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(58, 34, 14, 255);
+            Color32 bodyTan = new Color32(204, 162, 104, 255);
+            Color32 leftBtnDark = new Color32(142, 98, 52, 255);
+
+            FillRoundedRect(px, s, 17, 9, 30, 46, 14f, bodyTan);
+
+            for (int y = 34; y < 54; y++)
+            {
+                for (int x = 18; x < 32; x++)
+                {
+                    if (px[y * s + x].a > 128)
+                    {
+                        px[y * s + x] = leftBtnDark;
+                    }
+                }
+            }
+
+            FillCapsule(px, s, new Vector2(18f, 34f), new Vector2(46f, 34f), 1.3f, outline);
+            FillCapsule(px, s, new Vector2(32f, 34f), new Vector2(32f, 53f), 1.3f, outline);
+            FillCapsule(px, s, new Vector2(32f, 39f), new Vector2(32f, 46f), 2.4f, outline);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildArrowLeftIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 26, 10, 255);
+            Color32 gold = new Color32(232, 182, 92, 255);
+
+            FillTriangle(px, s, new Vector2(9f, s * 0.5f), new Vector2(26f, s - 8f), new Vector2(26f, 8f), gold);
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildArrowDownIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 26, 10, 255);
+            Color32 gold = new Color32(232, 182, 92, 255);
+
+            FillTriangle(px, s, new Vector2(s * 0.5f, 9f), new Vector2(7f, s - 10f), new Vector2(s - 7f, s - 10f), gold);
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildCheckmarkGreenIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(34, 62, 18, 255);
+            Color32 greenMain = new Color32(104, 188, 62, 255);
+            Color32 greenBright = new Color32(142, 224, 88, 255);
+
+            FillCapsule(px, s, new Vector2(11f, 26f), new Vector2(24f, 13f), 5.2f, greenMain);
+            FillCapsule(px, s, new Vector2(24f, 13f), new Vector2(47f, 43f), 5.2f, greenBright);
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildPauseCircleButton(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(41, 23, 10, 255);
+            Color32 woodDark = new Color32(72, 46, 25, 255);
+            Color32 woodLight = new Color32(108, 74, 42, 255);
+            Color32 parchmentInner = new Color32(244, 232, 208, 255);
+            Color32 parchmentRim = new Color32(218, 196, 158, 255);
+            Color32 barFill = new Color32(94, 62, 34, 255);
+
+            Vector2 c = new Vector2((s - 1) * 0.5f, (s - 1) * 0.5f);
+            float outerR = s * 0.48f;
+            float innerR = s * 0.34f;
+
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float d = Vector2.Distance(new Vector2(x, y), c);
+                    if (d > outerR) { px[y * s + x] = default; continue; }
+
+                    if (d >= outerR - 2.8f || (d <= innerR + 2.4f && d >= innerR - 1.8f))
+                    {
+                        px[y * s + x] = outline;
+                        continue;
+                    }
+
+                    if (d > innerR)
+                    {
+                        float grain = Mathf.Sin(d * 0.9f + Mathf.Atan2(y - c.y, x - c.x) * 2.5f) * 0.5f + 0.5f;
+                        px[y * s + x] = LerpColor(woodDark, woodLight, grain);
+                    }
+                    else
+                    {
+                        float rimFactor = Mathf.Clamp01((innerR - d) / 10f);
+                        px[y * s + x] = LerpColor(parchmentRim, parchmentInner, rimFactor);
+                    }
+                }
+            }
+
+            // Two vertical pause bars ('II') with crisp dark outlines
+            int barW = Mathf.RoundToInt(s * 0.11f);
+            int barH = Mathf.RoundToInt(s * 0.34f);
+            int gap = Mathf.RoundToInt(s * 0.09f);
+            int barY = Mathf.RoundToInt(c.y - barH * 0.5f);
+            int leftX = Mathf.RoundToInt(c.x - gap * 0.5f - barW);
+            int rightX = Mathf.RoundToInt(c.x + gap * 0.5f);
+
+            DrawOutlinedBar(px, s, leftX, barY, barW, barH, barFill, outline);
+            DrawOutlinedBar(px, s, rightX, barY, barW, barH, barFill, outline);
+
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static void DrawOutlinedBar(Color32[] px, int s, int rx, int ry, int rw, int rh, Color32 fill, Color32 border)
+        {
+            for (int y = ry; y < ry + rh; y++)
+            {
+                for (int x = rx; x < rx + rw; x++)
+                {
+                    if (x < 0 || x >= s || y < 0 || y >= s) continue;
+                    bool isBorder = (x <= rx + 1 || x >= rx + rw - 2 || y <= ry + 1 || y >= ry + rh - 2);
+                    px[y * s + x] = isBorder ? border : fill;
+                }
+            }
+        }
+
+        private static Sprite BuildHourglassIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 28, 12, 255);
+            Color32 woodCap = new Color32(142, 92, 48, 255);
+            Color32 glassTint = new Color32(218, 234, 240, 255);
+            Color32 sandGold = new Color32(236, 192, 102, 255);
+
+            // Glass bulbs
+            FillTriangle(px, s, new Vector2(18f, 48f), new Vector2(46f, 48f), new Vector2(32f, 32f), glassTint);
+            FillTriangle(px, s, new Vector2(18f, 16f), new Vector2(46f, 16f), new Vector2(32f, 32f), glassTint);
+            // Sand inside bulbs
+            FillTriangle(px, s, new Vector2(23f, 41f), new Vector2(41f, 41f), new Vector2(32f, 32f), sandGold);
+            FillTriangle(px, s, new Vector2(21f, 16f), new Vector2(43f, 16f), new Vector2(32f, 25f), sandGold);
+            // Wooden top & bottom caps + side posts
+            FillRoundedRect(px, s, 16, 48, 32, 7, 2f, woodCap);
+            FillRoundedRect(px, s, 16, 9, 32, 7, 2f, woodCap);
+            FillCapsule(px, s, new Vector2(20f, 14f), new Vector2(20f, 50f), 1.8f, woodCap);
+            FillCapsule(px, s, new Vector2(44f, 14f), new Vector2(44f, 50f), 1.8f, woodCap);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildFloppyDiskIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 outline = new Color32(48, 28, 12, 255);
+            Color32 bodyCream = new Color32(232, 214, 178, 255);
+            Color32 shutterDark = new Color32(98, 66, 36, 255);
+            Color32 labelTan = new Color32(246, 238, 218, 255);
+
+            FillRoundedRect(px, s, 12, 12, 40, 40, 4f, bodyCream);
+            FillRoundedRect(px, s, 21, 36, 22, 15, 2f, shutterDark);
+            FillRoundedRect(px, s, 18, 14, 28, 17, 2f, labelTan);
+            // Small notch in metal shutter
+            FillRoundedRect(px, s, 35, 39, 5, 9, 1f, bodyCream);
 
             ApplyOutlinePass(px, s, outline);
             return SaveSprite(path, s, s, px, Vector4.zero);

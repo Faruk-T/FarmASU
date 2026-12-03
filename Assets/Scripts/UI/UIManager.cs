@@ -61,8 +61,19 @@ namespace FarmASU.UI
 
         private void Update()
         {
+            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind)
+            {
+                return;
+            }
+
             Keyboard keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+            if (keyboard == null) return;
+
+            Key pauseKey = SettingsUI.PauseKey;
+            bool pausePressed = keyboard[pauseKey].wasPressedThisFrame ||
+                                (pauseKey != Key.Escape && keyboard.escapeKey.wasPressedThisFrame);
+
+            if (pausePressed)
             {
                 HandleEscapePressed();
             }
@@ -176,6 +187,10 @@ namespace FarmASU.UI
             if (_pauseMenuModal != null)
             {
                 OpenModal(_pauseMenuModal);
+            }
+            else if (SettingsUI.Instance != null)
+            {
+                OpenModal(SettingsUI.Instance);
             }
             else
             {

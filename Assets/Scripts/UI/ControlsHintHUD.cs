@@ -87,11 +87,16 @@ namespace FarmASU.UI
                 _buildPlankButton.onClick.AddListener(ToggleBuildModeAction);
             }
 
+            SettingsUI.OnSettingsApplied -= RefreshHints;
+            SettingsUI.OnSettingsApplied += RefreshHints;
+
             RefreshHints();
         }
 
         private void OnDestroy()
         {
+            SettingsUI.OnSettingsApplied -= RefreshHints;
+
             if (_hotbarController != null)
             {
                 _hotbarController.OnSelectedSlotChanged -= HandleSelectedSlotChanged;
@@ -105,14 +110,19 @@ namespace FarmASU.UI
 
         private void Update()
         {
+            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) return;
+
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            if (kb.tabKey.wasPressedThisFrame || kb.iKey.wasPressedThisFrame)
+            bool bagPressed = kb[SettingsUI.BagKey].wasPressedThisFrame ||
+                              (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame);
+
+            if (bagPressed)
             {
                 ToggleInventoryAction();
             }
-            else if (kb.bKey.wasPressedThisFrame)
+            else if (kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
                 bool modalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
                 if (!modalOpen)
@@ -178,21 +188,25 @@ namespace FarmASU.UI
 
         private void RefreshHints()
         {
+            string eKey = SettingsUI.FormatKeyDisplayName(SettingsUI.InteractKey);
+            string bagKey = SettingsUI.FormatKeyDisplayName(SettingsUI.BagKey);
+            string buildKey = SettingsUI.FormatKeyDisplayName(SettingsUI.BuildKey);
+
             if (_interactPlankText != null)
             {
-                _interactPlankText.text = $"<color={GoldKeyHex}>[E]</color> Etkileşim";
+                _interactPlankText.text = $"<color={GoldKeyHex}>[{eKey}]</color> Etkileşim";
             }
 
             if (_bagPlankText != null)
             {
-                _bagPlankText.text = $"<color={GoldKeyHex}>[Tab]</color> Çanta";
+                _bagPlankText.text = $"<color={GoldKeyHex}>[{bagKey}]</color> Çanta";
             }
 
             if (_buildPlankText != null)
             {
                 _buildPlankText.text = _isBuildModeActive
-                    ? $"<color={GoldKeyHex}>[B]</color> İnşa: Açık"
-                    : $"<color={GoldKeyHex}>[B]</color> İnşa Et";
+                    ? $"<color={GoldKeyHex}>[{buildKey}]</color> İnşa: Açık"
+                    : $"<color={GoldKeyHex}>[{buildKey}]</color> İnşa Et";
             }
 
             if (_buildPlankBackground != null)

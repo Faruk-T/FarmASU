@@ -36,7 +36,13 @@ namespace FarmASU.Player
 
         private float _yaw;
         private float _pitch = 15.0f; // Default pleasant downward viewing angle
+        private float _sensitivityMultiplier = 1.0f;
         private Transform _targetToFollow;
+
+        public void SetSensitivityMultiplier(float multiplier)
+        {
+            _sensitivityMultiplier = Mathf.Clamp(multiplier, 0.1f, 3.0f);
+        }
 
         public void SetTarget(Transform target)
         {
@@ -117,7 +123,7 @@ namespace FarmASU.Player
                 return;
             }
 
-            float multiplier = isGamepad ? (_gamepadMultiplier * Time.deltaTime) : 1.0f;
+            float multiplier = (isGamepad ? (_gamepadMultiplier * Time.deltaTime) : 1.0f) * _sensitivityMultiplier;
             float inputX = lookInput.x * _mouseSensitivityX * multiplier;
             float inputY = lookInput.y * _mouseSensitivityY * multiplier;
 

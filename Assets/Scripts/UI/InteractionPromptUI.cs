@@ -56,10 +56,23 @@ namespace FarmASU.UI
             {
                 _canvasGroup.alpha = 0f;
             }
+
+            SettingsUI.OnSettingsApplied -= RefreshKeyBadgeLabel;
+            SettingsUI.OnSettingsApplied += RefreshKeyBadgeLabel;
+        }
+
+        private void RefreshKeyBadgeLabel()
+        {
+            if (_keyBadgeText != null)
+            {
+                _keyBadgeText.text = SettingsUI.FormatKeyDisplayName(SettingsUI.InteractKey);
+            }
         }
 
         private void OnDestroy()
         {
+            SettingsUI.OnSettingsApplied -= RefreshKeyBadgeLabel;
+
             if (Instance == this)
             {
                 Instance = null;
@@ -96,10 +109,13 @@ namespace FarmASU.UI
 
             if (shouldShow && _overrideAction != null && _detector == null)
             {
-                Keyboard kb = Keyboard.current;
-                if (kb != null && kb.eKey.wasPressedThisFrame)
+                if (SettingsUI.Instance == null || !SettingsUI.Instance.IsWaitingForRebind)
                 {
-                    TriggerPromptAction();
+                    Keyboard kb = Keyboard.current;
+                    if (kb != null && kb[SettingsUI.InteractKey].wasPressedThisFrame)
+                    {
+                        TriggerPromptAction();
+                    }
                 }
             }
         }
@@ -170,7 +186,7 @@ namespace FarmASU.UI
 
             if (_keyBadgeText != null)
             {
-                _keyBadgeText.text = "E";
+                _keyBadgeText.text = SettingsUI.FormatKeyDisplayName(SettingsUI.InteractKey);
             }
         }
     }
