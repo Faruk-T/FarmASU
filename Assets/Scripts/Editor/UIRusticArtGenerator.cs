@@ -104,6 +104,10 @@ namespace FarmASU.Editor
             // Bottom-Left Compact Controls Bar Icons
             public Sprite HandIcon;
             public Sprite HammerIcon;
+
+            // Main Menu Assets
+            public Sprite MainMenuLogo;
+            public Sprite MainMenuBackdrop;
         }
 
         public static ArtBundle GenerateAllAssets()
@@ -191,7 +195,10 @@ namespace FarmASU.Editor
                 ShopStrawberryIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Strawberry.png"),
 
                 HandIcon = BuildHandIcon($"{IconsDir}/UI_Hand.png", 64),
-                HammerIcon = BuildHammerIcon($"{IconsDir}/UI_Hammer.png", 64)
+                HammerIcon = BuildHammerIcon($"{IconsDir}/UI_Hammer.png", 64),
+
+                MainMenuLogo = LoadOrImportExistingSprite("Assets/Art/UI/MainMenu_FarmASU_Logo.png"),
+                MainMenuBackdrop = LoadOrImportExistingSprite("Assets/Art/UI/MainMenu_Backdrop.png")
             };
 
             AssetDatabase.Refresh();
