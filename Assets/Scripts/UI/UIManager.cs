@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FarmASU.Player;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace FarmASU.UI
@@ -77,6 +78,28 @@ namespace FarmASU.UI
             if (pausePressed)
             {
                 HandleEscapePressed();
+                return;
+            }
+
+            // PC gameplay cursor enforcement: keep cursor hidden & locked during active gameplay
+            if (!IsAnyModalOpen && _playerController != null && Cursor.lockState != CursorLockMode.Locked)
+            {
+                Mouse mouse = Mouse.current;
+                if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                {
+                    if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+                    {
+                        ApplyGameplayOrModalState();
+                    }
+                }
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus)
+            {
+                ApplyGameplayOrModalState();
             }
         }
 
@@ -180,6 +203,13 @@ namespace FarmASU.UI
 
         private void HandleEscapePressed()
         {
+            // If BuildMenu is actively placing a 3D ghost, cancel placement first before closing the menu
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen && BuildMenuUI.Instance.IsPlacing)
+            {
+                BuildMenuUI.Instance.HandleEscape();
+                return;
+            }
+
             if (CloseTopModal())
             {
                 return;

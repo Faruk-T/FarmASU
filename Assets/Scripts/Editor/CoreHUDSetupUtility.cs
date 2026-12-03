@@ -478,24 +478,28 @@ namespace FarmASU.Editor
         /// Image 2: 3 stacked carved wood planks on bottom-right:
         /// [E] Etkileşim, [Tab] Çanta, and [B] İnşa Et (with 2 top golden corner brackets).
         /// </summary>
+        /// <summary>
+        /// Bottom-left 4-tile compact horizontal rustic icon bar:
+        /// [E] Hand (Interact), [Tab] Backpack (Inventory), [C] Hammer (Crafting), [B] Fence (Build).
+        /// </summary>
         private static GameObject BuildControlsHintPrefab(UIRusticArtGenerator.ArtBundle art)
         {
-            GameObject root = new GameObject("ControlsHintHUD", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            GameObject root = new GameObject("ControlsHintHUD", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             RectTransform rt = root.GetComponent<RectTransform>();
-            SetRect(rt, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-24f, 18f), new Vector2(244f, 268f));
+            SetRect(rt, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(24f, 22f), new Vector2(332f, 76f));
 
-            VerticalLayoutGroup vlg = root.GetComponent<VerticalLayoutGroup>();
-            vlg.spacing = 10f;
-            vlg.childAlignment = TextAnchor.LowerRight;
-            vlg.childControlWidth = false;
-            vlg.childControlHeight = false;
-            vlg.childForceExpandWidth = false;
-            vlg.childForceExpandHeight = false;
+            HorizontalLayoutGroup hlg = root.GetComponent<HorizontalLayoutGroup>();
+            hlg.spacing = 12f;
+            hlg.childAlignment = TextAnchor.LowerLeft;
+            hlg.childControlWidth = false;
+            hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
-            CreateHintPlank(root.transform, "Plank_Interact", "<color=#F2BE6B>[E]</color> Etkileşim", art, topCorners: false, out Button btnE, out TextMeshProUGUI txtE, out _);
-            CreateHintPlank(root.transform, "Plank_Bag", "<color=#F2BE6B>[Tab]</color> Çanta", art, topCorners: false, out Button btnTab, out TextMeshProUGUI txtTab, out _);
-            CreateHintPlank(root.transform, "Plank_Craft", "<color=#F2BE6B>[C]</color> Üretim", art, topCorners: false, out Button btnCraft, out TextMeshProUGUI txtCraft, out _);
-            CreateHintPlank(root.transform, "Plank_Build", "<color=#F2BE6B>[B]</color> İnşa Et", art, topCorners: true, out Button btnB, out TextMeshProUGUI txtB, out Image bgB);
+            CreateHintIconTile(root.transform, "Tile_Interact", "E", 28f, art.HandIcon, art, out Button btnE, out TextMeshProUGUI txtE, out _);
+            CreateHintIconTile(root.transform, "Tile_Bag", "Tab", 42f, art.BackpackIcon, art, out Button btnTab, out TextMeshProUGUI txtTab, out _);
+            CreateHintIconTile(root.transform, "Tile_Craft", "C", 28f, art.HammerIcon != null ? art.HammerIcon : art.HammerWrenchIcon, art, out Button btnCraft, out TextMeshProUGUI txtCraft, out _);
+            CreateHintIconTile(root.transform, "Tile_Build", "B", 28f, art.FenceIcon, art, out Button btnB, out TextMeshProUGUI txtB, out Image bgB);
 
             ControlsHintHUD ctrl = root.AddComponent<ControlsHintHUD>();
             SerializedObject so = new SerializedObject(ctrl);
@@ -513,38 +517,59 @@ namespace FarmASU.Editor
             return SavePrefab(root, $"{PrefabsFolder}/ControlsHintHUD.prefab");
         }
 
-        private static void CreateHintPlank(
+        private static void CreateHintIconTile(
             Transform parent,
             string name,
-            string label,
+            string keyLabel,
+            float keyBadgeWidth,
+            Sprite iconSprite,
             UIRusticArtGenerator.ArtBundle art,
-            bool topCorners,
             out Button button,
-            out TextMeshProUGUI text,
-            out Image bgImage)
+            out TextMeshProUGUI keyText,
+            out Image frameImage)
         {
-            GameObject plank = CreateSlicedImage(name, parent, art.WoodPlank, Color.white);
-            plank.GetComponent<RectTransform>().sizeDelta = new Vector2(244f, 58f);
-            bgImage = plank.GetComponent<Image>();
+            // Outer rustic dark wooden square frame (74x74)
+            GameObject tile = CreateSlicedImage(name, parent, art.WoodFrame, Color.white);
+            tile.GetComponent<RectTransform>().sizeDelta = new Vector2(74f, 74f);
+            frameImage = tile.GetComponent<Image>();
 
-            button = plank.AddComponent<Button>();
-            button.targetGraphic = bgImage;
+            button = tile.AddComponent<Button>();
+            button.targetGraphic = frameImage;
             ColorBlock cb = button.colors;
             cb.normalColor = Color.white;
             cb.highlightedColor = new Color32(255, 242, 214, 255);
             cb.pressedColor = new Color32(215, 195, 168, 255);
             button.colors = cb;
 
-            text = CreateTMP("Label", plank.transform, label, 23f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Center);
-            SetRect(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-16f, -6f));
-            AddTextOutlineShadow(text.gameObject);
-            text.raycastTarget = false;
+            // Inner recessed warm-brown slot backing
+            GameObject inner = CreateSlicedImage("InnerSlot", tile.transform, art.SlotNormal, UITheme.SlotNormalBg);
+            SetRect(inner.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-12f, -12f));
+            inner.GetComponent<Image>().raycastTarget = false;
 
-            if (topCorners)
-            {
-                AddSingleCornerBracket(plank.transform, "Bracket_TL", art.CornerBracketTL, new Vector2(0f, 1f), new Vector2(2f, -2f), new Vector3(1f, 1f, 1f), 22f);
-                AddSingleCornerBracket(plank.transform, "Bracket_TR", art.CornerBracketTL, new Vector2(1f, 1f), new Vector2(-2f, -2f), new Vector3(-1f, 1f, 1f), 22f);
-            }
+            // 4 brass corner brackets matching Hotbar aesthetic
+            AddSingleCornerBracket(tile.transform, "Bracket_TL", art.CornerBracketTL, new Vector2(0f, 1f), new Vector2(1f, -1f), new Vector3(1f, 1f, 1f), 16f);
+            AddSingleCornerBracket(tile.transform, "Bracket_TR", art.CornerBracketTL, new Vector2(1f, 1f), new Vector2(-1f, -1f), new Vector3(-1f, 1f, 1f), 16f);
+            AddSingleCornerBracket(tile.transform, "Bracket_BL", art.CornerBracketTL, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector3(1f, -1f, 1f), 16f);
+            AddSingleCornerBracket(tile.transform, "Bracket_BR", art.CornerBracketTL, new Vector2(1f, 0f), new Vector2(-1f, 1f), new Vector3(-1f, -1f, 1f), 16f);
+
+            // Centered illustrated icon
+            GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(tile.transform, false);
+            Image iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = iconSprite;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            SetRect(iconObj.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -2f), new Vector2(44f, 44f));
+
+            // Overlapping top-left golden parchment keycap badge
+            GameObject keyBadge = CreateSlicedImage("KeyBadge", tile.transform, art.KeycapBg, Color.white);
+            RectTransform keyRt = keyBadge.GetComponent<RectTransform>();
+            SetRect(keyRt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(-4f, 5f), new Vector2(keyBadgeWidth, 24f));
+            keyBadge.GetComponent<Image>().raycastTarget = false;
+
+            keyText = CreateTMP("KeyText", keyBadge.transform, keyLabel, keyLabel.Length > 1 ? 13f : 15f, FontStyles.Bold, UITheme.TextOnParchment, TextAlignmentOptions.Center);
+            SetRect(keyText.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0f, 1f), new Vector2(-4f, -2f));
+            keyText.raycastTarget = false;
         }
 
         /// <summary>

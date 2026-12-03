@@ -48,7 +48,13 @@ namespace FarmASU.Editor
                 mainCanvas.gameObject.name = "Canvas_UI";
                 Undo.SetTransformParent(mainCanvas.transform, uiRoot.transform, "Group Canvas_UI");
 
-                // Clean render order: HUD elements first, then modals on top
+                // Clean render order: HUD elements first, then modals on top (PC UX: no mobile PauseButtonHUD)
+                Transform legacyPauseBtn = mainCanvas.transform.Find("PauseButtonHUD");
+                if (legacyPauseBtn != null)
+                {
+                    Object.DestroyImmediate(legacyPauseBtn.gameObject);
+                }
+
                 string[] orderedChildren =
                 {
                     "ClockAndGoldHUD",
@@ -57,7 +63,6 @@ namespace FarmASU.Editor
                     "HotbarHUD",
                     "BuildMenuUI",
                     "InteractionPromptUI",
-                    "PauseButtonHUD",
                     "InventoryScreenUI",
                     "CraftingUI",
                     "ShopUI",

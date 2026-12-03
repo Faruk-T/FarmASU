@@ -50,8 +50,12 @@ namespace FarmASU.Editor
                 }
             }
 
-            GameObject pauseBtnPrefab = BuildPauseButtonPrefab(art);
-            InstantiateOrReplace(pauseBtnPrefab, canvasTransform, "PauseButtonHUD");
+            // PC game UX: Pause menu opens with [Esc], so remove any on-screen mobile PauseButtonHUD
+            GameObject existingPauseBtn = GameObject.Find("PauseButtonHUD");
+            if (existingPauseBtn != null)
+            {
+                Object.DestroyImmediate(existingPauseBtn);
+            }
 
             GameObject pauseMenuPrefab = BuildPauseMenuPrefab(art);
             GameObject pauseMenuInst = InstantiateOrReplace(pauseMenuPrefab, canvasTransform, "PauseMenuUI");

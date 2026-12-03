@@ -143,8 +143,9 @@ namespace FarmASU.UI
             }
             else if (SettingsUI.BuildKey != Key.None && kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
-                bool modalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
-                if (!modalOpen)
+                bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
+                bool otherModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen && !buildOpen;
+                if (!otherModalOpen)
                 {
                     ToggleBuildModeAction();
                 }
@@ -245,30 +246,28 @@ namespace FarmASU.UI
 
             if (_interactPlankText != null)
             {
-                _interactPlankText.text = $"<color={GoldKeyHex}>[{eKey}]</color> Etkileşim";
+                _interactPlankText.text = eKey;
             }
 
             if (_bagPlankText != null)
             {
-                _bagPlankText.text = $"<color={GoldKeyHex}>[{bagKey}]</color> Çanta";
+                _bagPlankText.text = bagKey;
             }
 
             if (_craftPlankText != null)
             {
-                _craftPlankText.text = $"<color={GoldKeyHex}>[C]</color> Üretim";
+                _craftPlankText.text = "C";
             }
 
             if (_buildPlankText != null)
             {
-                _buildPlankText.text = _isBuildModeActive
-                    ? $"<color={GoldKeyHex}>[{buildKey}]</color> İnşa: Açık"
-                    : $"<color={GoldKeyHex}>[{buildKey}]</color> İnşa Et";
+                _buildPlankText.text = buildKey;
             }
 
             if (_buildPlankBackground != null)
             {
                 _buildPlankBackground.color = _isBuildModeActive
-                    ? new Color32(255, 232, 180, 255)
+                    ? new Color32(255, 224, 140, 255)
                     : Color.white;
             }
         }

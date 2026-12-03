@@ -14,9 +14,11 @@ namespace FarmASU.UI
     /// (ÇİTLER, TARLA, YAPILAR, DEKOR, HAYVANLAR), 4 cost-checked build cards,
     /// top floating "Yerleştirme Modu Etkin" hint bar, and live 3D ghost placement ([R] 90° rotate, Left-Click place).
     /// </summary>
-    public class BuildMenuUI : MonoBehaviour
+    public class BuildMenuUI : MonoBehaviour, IModalUI
     {
         public static BuildMenuUI Instance { get; private set; }
+
+        public string WindowId => "BuildMenu";
 
         public enum BuildCategory
         {
@@ -150,7 +152,6 @@ namespace FarmASU.UI
                 {
                     _ghostPreview.transform.rotation = Quaternion.Euler(0f, _placementRotationY, 0f);
                 }
-                ToastNotificationUI.Show($"Döndürüldü: {_placementRotationY:0}°", ToastType.Info, duration: 1.0f);
             }
 
             Mouse mouse = Mouse.current;
@@ -241,8 +242,15 @@ namespace FarmASU.UI
 
         public void Toggle()
         {
-            if (IsOpen) Close();
-            else Open();
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.ToggleModal(this);
+            }
+            else
+            {
+                if (IsOpen) Close();
+                else Open();
+            }
         }
 
         /// <summary>

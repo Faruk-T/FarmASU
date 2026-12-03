@@ -100,6 +100,10 @@ namespace FarmASU.Editor
             public Sprite ShopMilkIcon;
             public Sprite ShopWoolIcon;
             public Sprite ShopStrawberryIcon;
+
+            // Bottom-Left Compact Controls Bar Icons
+            public Sprite HandIcon;
+            public Sprite HammerIcon;
         }
 
         public static ArtBundle GenerateAllAssets()
@@ -184,7 +188,10 @@ namespace FarmASU.Editor
                 ShopTomatoSeedIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_TomatoSeed.png"),
                 ShopMilkIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Milk.png"),
                 ShopWoolIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Wool.png"),
-                ShopStrawberryIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Strawberry.png")
+                ShopStrawberryIcon = LoadOrImportExistingSprite($"{IconsDir}/Shop_Strawberry.png"),
+
+                HandIcon = BuildHandIcon($"{IconsDir}/UI_Hand.png", 64),
+                HammerIcon = BuildHammerIcon($"{IconsDir}/UI_Hammer.png", 64)
             };
 
             AssetDatabase.Refresh();
@@ -1794,6 +1801,45 @@ namespace FarmASU.Editor
                     }
                 }
             }
+        }
+
+        private static Sprite BuildHandIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 goldLight = new Color32(246, 212, 134, 255);
+            Color32 goldMid = new Color32(226, 178, 86, 255);
+            Color32 outline = new Color32(46, 26, 11, 255);
+
+            // Palm center
+            DrawGradientCircle(px, s, new Vector2(s * 0.52f, s * 0.36f), s * 0.21f, goldLight, goldMid, outline, 0f);
+            // Wrist base
+            FillCapsule(px, s, new Vector2(s * 0.44f, s * 0.16f), new Vector2(s * 0.60f, s * 0.16f), s * 0.08f, goldMid);
+            // Thumb (left)
+            FillCapsule(px, s, new Vector2(s * 0.34f, s * 0.34f), new Vector2(s * 0.20f, s * 0.50f), s * 0.055f, goldLight);
+            // 4 fingers (index, middle, ring, pinky)
+            FillCapsule(px, s, new Vector2(s * 0.40f, s * 0.46f), new Vector2(s * 0.36f, s * 0.78f), s * 0.052f, goldLight);
+            FillCapsule(px, s, new Vector2(s * 0.50f, s * 0.48f), new Vector2(s * 0.50f, s * 0.84f), s * 0.054f, goldLight);
+            FillCapsule(px, s, new Vector2(s * 0.60f, s * 0.46f), new Vector2(s * 0.64f, s * 0.80f), s * 0.052f, goldLight);
+            FillCapsule(px, s, new Vector2(s * 0.68f, s * 0.42f), new Vector2(s * 0.76f, s * 0.68f), s * 0.046f, goldMid);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
+        }
+
+        private static Sprite BuildHammerIcon(string path, int s)
+        {
+            Color32[] px = new Color32[s * s];
+            Color32 handleWood = new Color32(204, 152, 86, 255);
+            Color32 headGold = new Color32(244, 212, 138, 255);
+            Color32 outline = new Color32(46, 26, 11, 255);
+
+            // Diagonal wooden handle (bottom-left to top-right)
+            FillCapsule(px, s, new Vector2(s * 0.24f, s * 0.20f), new Vector2(s * 0.64f, s * 0.62f), s * 0.065f, handleWood);
+            // Heavy hammer head perpendicular to handle (top-left to right)
+            FillCapsule(px, s, new Vector2(s * 0.44f, s * 0.78f), new Vector2(s * 0.76f, s * 0.46f), s * 0.105f, headGold);
+
+            ApplyOutlinePass(px, s, outline);
+            return SaveSprite(path, s, s, px, Vector4.zero);
         }
 
         private static void ApplyOutlinePass(Color32[] px, int s, Color32 outline)
