@@ -2,6 +2,14 @@ using UnityEngine;
 
 namespace FarmASU.Inventory
 {
+    public enum ItemCategory
+    {
+        Tool,
+        Seed,
+        Crop,
+        Resource
+    }
+
     /// <summary>
     /// Static definition asset for items in FarmASU.
     /// ScriptableObject containing immutable design properties.
@@ -17,6 +25,13 @@ namespace FarmASU.Inventory
         [Tooltip("User-facing display name of the item.")]
         [SerializeField] private string _displayName;
 
+        [Tooltip("Item classification shown in UI badges (Alet, Tohum, Mahsul, Malzeme).")]
+        [SerializeField] private ItemCategory _category = ItemCategory.Resource;
+
+        [Tooltip("Localized Turkish flavor/usage description shown in the Inventory detail card.")]
+        [TextArea(2, 4)]
+        [SerializeField] private string _description = string.Empty;
+
         [Header("Visuals")]
         [Tooltip("2D Icon shown in the Inventory / Hotbar UI.")]
         [SerializeField] private Sprite _icon;
@@ -24,27 +39,59 @@ namespace FarmASU.Inventory
         [Tooltip("3D Prefab model instantiated in the character's hand when selected.")]
         [SerializeField] private GameObject _heldPrefab;
 
-        [Header("Inventory Properties")]
+        [Header("Inventory & Economy")]
         [Tooltip("Maximum quantity of this item that can stack in a single inventory slot.")]
         [Range(1, 999)]
         [SerializeField] private int _maxStack = 99;
 
+        [Tooltip("Gold value per unit when sold (0 = unsellable / tool).")]
+        [Min(0)]
+        [SerializeField] private int _sellPrice = 0;
+
         public string Id => _id;
         public string DisplayName => string.IsNullOrEmpty(_displayName) ? _id : _displayName;
+        public ItemCategory Category => _category;
+        public string Description => _description;
         public Sprite Icon => _icon;
         public GameObject HeldPrefab => _heldPrefab;
         public int MaxStack => Mathf.Max(1, _maxStack);
+        public int SellPrice => Mathf.Max(0, _sellPrice);
+
+        public string CategoryDisplayName
+        {
+            get
+            {
+                switch (_category)
+                {
+                    case ItemCategory.Tool: return "Alet";
+                    case ItemCategory.Seed: return "Tohum";
+                    case ItemCategory.Crop: return "Mahsul";
+                    default: return "Malzeme";
+                }
+            }
+        }
 
         /// <summary>
-        /// Editor helper or runtime initializer for unit tests.
+        /// Editor helper or runtime initializer for unit tests and asset setup.
         /// </summary>
-        public void Initialize(string id, string displayName, int maxStack, Sprite icon = null, GameObject heldPrefab = null)
+        public void Initialize(
+            string id,
+            string displayName,
+            int maxStack,
+            Sprite icon = null,
+            GameObject heldPrefab = null,
+            ItemCategory category = ItemCategory.Resource,
+            string description = "",
+            int sellPrice = 0)
         {
             _id = id;
             _displayName = displayName;
             _maxStack = Mathf.Max(1, maxStack);
             _icon = icon;
             _heldPrefab = heldPrefab;
+            _category = category;
+            _description = description ?? string.Empty;
+            _sellPrice = Mathf.Max(0, sellPrice);
         }
     }
 }

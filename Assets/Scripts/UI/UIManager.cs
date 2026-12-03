@@ -1,0 +1,264 @@
+using System;
+using System.Collections.Generic;
+using FarmASU.Player;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+
+namespace FarmASU.UI
+{
+    /// <summary>
+    /// Central UI coordinator for FarmASU.
+    /// Prevents overlapping modal windows, locks player movement/camera while modals are open,
+    /// manages cursor visibility/lock state, and handles [Esc] top-window closing or Pause Menu fallback.
+    /// </summary>
+    public class UIManager : MonoBehaviour
+    {
+        public static UIManager Instance { get; private set; }
+
+        [Header("Player Reference")]
+        [SerializeField] private PlayerController _playerController;
+
+        private readonly List<IModalUI> _openModals = new List<IModalUI>();
+        private IModalUI _pauseMenuModal;
+
+        public bool IsAnyModalOpen => _openModals.Count > 0;
+
+        /// <summary>
+        /// Fired when [Esc] is pressed while no modal window is open (and no pause modal is registered).
+        /// </summary>
+        public event Action OnPauseRequested;
+
+        /// <summary>
+        /// Fired whenever the modal-open state changes (true = at least one modal open).
+        /// </summary>
+        public event Action<bool> OnModalStateChanged;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogWarning($"[UIManager] Duplicate instance on {gameObject.name}. Destroying duplicate component.");
+                Destroy(this);
+                return;
+            }
+
+            Instance = this;
+        }
+
+        private void Start()
+        {
+            ResolvePlayer();
+            ApplyGameplayOrModalState();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+            {
+                Instance = null;
+            }
+        }
+
+        private void Update()
+        {
+            if ((SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) ||
+                (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind))
+            {
+                return;
+            }
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            Key pauseKey = SettingsUI.PauseKey;
+            bool pausePressed = (pauseKey != Key.None && keyboard[pauseKey].wasPressedThisFrame) ||
+                                (pauseKey != Key.Escape && keyboard.escapeKey.wasPressedThisFrame);
+
+            if (pausePressed)
+            {
+                HandleEscapePressed();
+                return;
+            }
+
+            // PC gameplay cursor enforcement: keep cursor hidden & locked during active gameplay
+            if (!IsAnyModalOpen && _playerController != null && Cursor.lockState != CursorLockMode.Locked)
+            {
+                Mouse mouse = Mouse.current;
+                if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+                {
+                    if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+                    {
+                        ApplyGameplayOrModalState();
+                    }
+                }
+            }
+        }
+
+        private void OnApplicationFocus(bool hasFocus)
+        {
+            if (hasFocus)
+            {
+                ApplyGameplayOrModalState();
+            }
+        }
+
+        /// <summary>
+        /// Registers the PauseMenuUI modal so [Esc] opens it when no other modal is active.
+        /// </summary>
+        public void RegisterPauseMenu(IModalUI pauseMenu)
+        {
+            _pauseMenuModal = pauseMenu;
+        }
+
+        /// <summary>
+        /// Opens a modal window and pushes it onto the active modal stack.
+        /// </summary>
+        public void OpenModal(IModalUI modal)
+        {
+            if (modal == null) return;
+
+            if (!_openModals.Contains(modal))
+            {
+                _openModals.Add(modal);
+            }
+
+            if (!modal.IsOpen)
+            {
+                modal.Open();
+            }
+
+            ApplyGameplayOrModalState();
+            OnModalStateChanged?.Invoke(IsAnyModalOpen);
+        }
+
+        /// <summary>
+        /// Closes a specific modal window and removes it from the active modal stack.
+        /// </summary>
+        public void CloseModal(IModalUI modal)
+        {
+            if (modal == null) return;
+
+            _openModals.Remove(modal);
+
+            if (modal.IsOpen)
+            {
+                modal.Close();
+            }
+
+            ApplyGameplayOrModalState();
+            OnModalStateChanged?.Invoke(IsAnyModalOpen);
+        }
+
+        /// <summary>
+        /// Toggles a modal window open or closed.
+        /// </summary>
+        public void ToggleModal(IModalUI modal)
+        {
+            if (modal == null) return;
+
+            if (modal.IsOpen || _openModals.Contains(modal))
+            {
+                CloseModal(modal);
+            }
+            else
+            {
+                OpenModal(modal);
+            }
+        }
+
+        /// <summary>
+        /// Closes the top-most open modal window. Returns true if one was closed.
+        /// </summary>
+        public bool CloseTopModal()
+        {
+            if (_openModals.Count == 0)
+            {
+                return false;
+            }
+
+            IModalUI top = _openModals[_openModals.Count - 1];
+            CloseModal(top);
+            return true;
+        }
+
+        /// <summary>
+        /// Closes all currently open modal windows and restores gameplay input.
+        /// </summary>
+        public void CloseAllModals()
+        {
+            for (int i = _openModals.Count - 1; i >= 0; i--)
+            {
+                IModalUI modal = _openModals[i];
+                if (modal != null && modal.IsOpen)
+                {
+                    modal.Close();
+                }
+            }
+
+            _openModals.Clear();
+            ApplyGameplayOrModalState();
+            OnModalStateChanged?.Invoke(false);
+        }
+
+        private void HandleEscapePressed()
+        {
+            // If BuildMenu is actively placing a 3D ghost, cancel placement first before closing the menu
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen && BuildMenuUI.Instance.IsPlacing)
+            {
+                BuildMenuUI.Instance.HandleEscape();
+                return;
+            }
+
+            if (CloseTopModal())
+            {
+                return;
+            }
+
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.HandleEscape())
+            {
+                return;
+            }
+
+            if (_pauseMenuModal != null)
+            {
+                OpenModal(_pauseMenuModal);
+            }
+            else if (SettingsUI.Instance != null)
+            {
+                OpenModal(SettingsUI.Instance);
+            }
+            else
+            {
+                OnPauseRequested?.Invoke();
+            }
+        }
+
+        private void ResolvePlayer()
+        {
+            if (_playerController == null)
+            {
+                _playerController = FindAnyObjectByType<PlayerController>();
+            }
+        }
+
+        private void ApplyGameplayOrModalState()
+        {
+            ResolvePlayer();
+            bool modalOpen = IsAnyModalOpen;
+
+            if (_playerController != null)
+            {
+                _playerController.SetInputLocked(modalOpen);
+                Cursor.lockState = modalOpen ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = modalOpen;
+            }
+            else
+            {
+                // In UI-only test scenes without a PlayerController, keep cursor free
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+        }
+    }
+}

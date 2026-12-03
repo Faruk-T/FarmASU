@@ -65,8 +65,24 @@ namespace FarmASU.Player
         private float _pickUpTimer;
         private Transform _spineBone;
         private Transform _rightUpperArmBone;
+        private bool _isInputLocked;
 
         public bool IsPickingUp => _pickUpTimer > 0.0f;
+        public bool IsInputLocked => _isInputLocked;
+
+        /// <summary>
+        /// Locks or unlocks player movement and camera look input (used by UIManager when modal windows open).
+        /// </summary>
+        public void SetInputLocked(bool locked)
+        {
+            _isInputLocked = locked;
+            if (locked)
+            {
+                _moveInput = Vector2.zero;
+                _lookInput = Vector2.zero;
+                _currentSpeed = 0.0f;
+            }
+        }
 
         public void PlayPickUpAnimation()
         {
@@ -120,9 +136,17 @@ namespace FarmASU.Player
 
         private void Update()
         {
-            ReadInput();
-            HandleLook();
-            HandleMovement();
+            if (!_isInputLocked)
+            {
+                ReadInput();
+                HandleLook();
+                HandleMovement();
+            }
+            else
+            {
+                HandleMovement();
+            }
+
             UpdateAnimation();
         }
 

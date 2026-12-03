@@ -6,9 +6,9 @@ using UnityEngine.InputSystem;
 namespace FarmASU.UI
 {
     /// <summary>
-    /// Controls the on-screen Hotbar UI.
-    /// Bridges InventoryController data to the visual HotbarSlotUI slots.
-    /// Manages slot selection via number keys (1-8) and mouse scroll wheel.
+    /// Controls the on-screen 8-slot Hotbar UI.
+    /// Bridges InventoryController data to HotbarSlotUI views.
+    /// Supports number keys (1-8), mouse scroll wheel, and direct slot clicking.
     /// </summary>
     public class HotbarController : MonoBehaviour
     {
@@ -24,6 +24,8 @@ namespace FarmASU.UI
         private int _selectedSlotIndex = 0;
 
         public int SelectedSlotIndex => _selectedSlotIndex;
+        public int HotbarSize => _hotbarSize;
+        public ItemDatabase ItemDatabase => _itemDatabase;
 
         /// <summary>
         /// Fired whenever the active selected slot changes. Parameters: (slotIndex, slot, itemDef)
@@ -60,10 +62,26 @@ namespace FarmASU.UI
                 _inventory.OnInventoryUpdated -= RefreshAllSlots;
                 _inventory.OnSlotChanged -= OnInventorySlotChanged;
             }
+
+            if (_slotViews != null)
+            {
+                for (int i = 0; i < _slotViews.Length; i++)
+                {
+                    if (_slotViews[i] != null)
+                    {
+                        _slotViews[i].OnSlotClicked -= SelectSlot;
+                    }
+                }
+            }
         }
 
         private void Update()
         {
+            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen)
+            {
+                return;
+            }
+
             HandleSlotSelectionInput();
         }
 
@@ -76,24 +94,24 @@ namespace FarmASU.UI
                 if (_slotViews[i] != null)
                 {
                     _slotViews[i].Initialize(i, (i + 1).ToString());
+                    _slotViews[i].OnSlotClicked -= SelectSlot;
+                    _slotViews[i].OnSlotClicked += SelectSlot;
                 }
             }
         }
 
         private void HandleSlotSelectionInput()
         {
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                if (keyboard.digit1Key.wasPressedThisFrame) SelectSlot(0);
-                else if (keyboard.digit2Key.wasPressedThisFrame) SelectSlot(1);
-                else if (keyboard.digit3Key.wasPressedThisFrame) SelectSlot(2);
-                else if (keyboard.digit4Key.wasPressedThisFrame) SelectSlot(3);
-                else if (keyboard.digit5Key.wasPressedThisFrame) SelectSlot(4);
-                else if (keyboard.digit6Key.wasPressedThisFrame) SelectSlot(5);
-                else if (keyboard.digit7Key.wasPressedThisFrame) SelectSlot(6);
-                else if (keyboard.digit8Key.wasPressedThisFrame) SelectSlot(7);
-            }
+            if (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind) return;
+
+            if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar1)) SelectSlot(0);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar2)) SelectSlot(1);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar3)) SelectSlot(2);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar4)) SelectSlot(3);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar5)) SelectSlot(4);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar6)) SelectSlot(5);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar7)) SelectSlot(6);
+            else if (KeybindingsModalUI.WasActionPressedThisFrame(KeybindingsModalUI.BindActionId.Hotbar8)) SelectSlot(7);
 
             Mouse mouse = Mouse.current;
             if (mouse != null)
@@ -101,13 +119,11 @@ namespace FarmASU.UI
                 float scroll = mouse.scroll.ReadValue().y;
                 if (scroll > 0.05f)
                 {
-                    // Scroll up -> previous slot
                     int prev = (_selectedSlotIndex - 1 + _hotbarSize) % _hotbarSize;
                     SelectSlot(prev);
                 }
                 else if (scroll < -0.05f)
                 {
-                    // Scroll down -> next slot
                     int next = (_selectedSlotIndex + 1) % _hotbarSize;
                     SelectSlot(next);
                 }
@@ -117,7 +133,6 @@ namespace FarmASU.UI
         public void SelectSlot(int index)
         {
             if (index < 0 || index >= _hotbarSize) return;
-            if (_selectedSlotIndex == index) return;
 
             _selectedSlotIndex = index;
             RefreshAllSlots();
@@ -145,7 +160,6 @@ namespace FarmASU.UI
                 }
                 else
                 {
-                    // If current slot is empty and new item was picked up into hotbar, auto-select it immediately
                     InventorySlot currentSlot = (_inventory != null && _selectedSlotIndex < _inventory.SlotCount)
                         ? _inventory.GetSlot(_selectedSlotIndex)
                         : new InventorySlot(string.Empty, 0);
@@ -169,11 +183,9 @@ namespace FarmASU.UI
                 ? _inventory.GetSlot(index)
                 : new InventorySlot(string.Empty, 0);
 
-            ItemDefinition itemDef = null;
-            if (!slot.IsEmpty && _itemDatabase != null)
-            {
-                itemDef = _itemDatabase.GetItem(slot.ItemId);
-            }
+            ItemDefinition itemDef = (!slot.IsEmpty && _itemDatabase != null)
+                ? _itemDatabase.GetItem(slot.ItemId)
+                : null;
 
             bool isSelected = (index == _selectedSlotIndex);
             slotView.SetSlot(slot, itemDef, isSelected);
@@ -185,18 +197,13 @@ namespace FarmASU.UI
                 ? _inventory.GetSlot(_selectedSlotIndex)
                 : new InventorySlot(string.Empty, 0);
 
-            ItemDefinition itemDef = null;
-            if (!slot.IsEmpty && _itemDatabase != null)
-            {
-                itemDef = _itemDatabase.GetItem(slot.ItemId);
-            }
+            ItemDefinition itemDef = (!slot.IsEmpty && _itemDatabase != null)
+                ? _itemDatabase.GetItem(slot.ItemId)
+                : null;
 
             OnSelectedSlotChanged?.Invoke(_selectedSlotIndex, slot, itemDef);
         }
 
-        /// <summary>
-        /// Gets the currently selected inventory slot and item definition.
-        /// </summary>
         public (InventorySlot slot, ItemDefinition itemDef) GetSelectedItem()
         {
             InventorySlot slot = (_inventory != null && _selectedSlotIndex < _inventory.SlotCount)

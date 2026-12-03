@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1f2a3b4c5d60718293a4b5c6d7e8f16, type: 3}
+  m_Name: Item_axe
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
+  _id: axe
+  _displayName: Balta
+  _category: 0
+  _description: "A\u011Fa\xE7lar\u0131 kesmek ve odun toplamak i\xE7in kullan\u0131l\u0131r."
+  _icon: {fileID: 21300000, guid: 8470877b519d6734ca9a85f7fbcdd21a, type: 3}
+  _heldPrefab: {fileID: 0}
+  _maxStack: 1
+  _sellPrice: 0
