@@ -98,12 +98,21 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                if (prog != null && !prog.CanPlaceSoilPlot(FarmSoilPlot.ActivePlotCount))
+                {
+                    ToastNotificationUI.Show(
+                        $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
+                        ToastType.Warning);
+                    return;
+                }
+
                 bool canPlace = GameTestMode.UnlimitedResources ||
                                 (_inventory != null && _inventory.RemoveItem(DrySoilItemId, 1));
                 if (canPlace)
                 {
                     SpawnSoilPlotInstance(snapPos, Quaternion.identity);
-                    ToastNotificationUI.Show("Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
+                    ToastNotificationUI.Show("Toprak yerleştirildi! Önce Çapa ile çapala, tohum ek ve sula.", ToastType.Success);
                 }
             }
         }

@@ -132,6 +132,59 @@ namespace FarmASU.UI
             }
         }
 
+        /// <summary>
+        /// Displays real-time Hay Day crop growth countdown (mm:ss) and optional +50% watering boost status.
+        /// </summary>
+        public void ShowRealTimeCropInfo(
+            Vector3 plotWorldPosition,
+            string cropName,
+            bool isWaterBoosted,
+            bool isMature,
+            string formattedRemainingTime,
+            float progress01,
+            bool pinVisible = false)
+        {
+            transform.position = plotWorldPosition + _worldOffset;
+            _manualPinActive = pinVisible;
+            _isVisible = true;
+
+            if (_cropNameText != null)
+            {
+                _cropNameText.text = string.IsNullOrEmpty(cropName) ? "Buğday" : cropName;
+            }
+
+            if (_hydrationText != null)
+            {
+                _hydrationText.text = isWaterBoosted ? "Sulanmış" : "Kuru (Sula)";
+                _hydrationText.color = isWaterBoosted ? UITheme.WaterBlue : UITheme.WarningRed;
+            }
+
+            if (_hydrationIcon != null)
+            {
+                _hydrationIcon.color = isWaterBoosted ? Color.white : new Color32(210, 120, 105, 255);
+            }
+
+            if (_growthText != null)
+            {
+                if (isMature)
+                {
+                    _growthText.text = "Hasada Hazır!";
+                    _growthText.color = UITheme.ToastForestGreen;
+                }
+                else if (!isWaterBoosted)
+                {
+                    _growthText.text = "Büyüme için sula";
+                    _growthText.color = UITheme.WarningRed;
+                }
+                else
+                {
+                    int pct = Mathf.RoundToInt(Mathf.Clamp01(progress01) * 100f);
+                    _growthText.text = $"{formattedRemainingTime} ({pct}%)";
+                    _growthText.color = UITheme.TextOnParchment;
+                }
+            }
+        }
+
         public void Hide()
         {
             _manualPinActive = false;
@@ -155,12 +208,13 @@ namespace FarmASU.UI
                 FarmSoilPlot farmPlot = hit.collider.GetComponentInParent<FarmSoilPlot>();
                 if (farmPlot != null && farmPlot.HasPlantedCrop)
                 {
-                    ShowCropInfo(
+                    ShowRealTimeCropInfo(
                         farmPlot.transform.position,
                         farmPlot.CropDisplayName,
-                        farmPlot.IsWatered,
-                        farmPlot.GrowthDay,
-                        farmPlot.MaxGrowthDays);
+                        farmPlot.IsSpeedBoosted,
+                        farmPlot.IsMature,
+                        farmPlot.FormattedRemainingTime,
+                        farmPlot.GrowthProgress01);
                     return;
                 }
 

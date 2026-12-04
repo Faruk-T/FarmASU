@@ -51,7 +51,7 @@ namespace FarmASU.Editor
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
 
-            Debug.Log("[ShopSetup] ShopUI.prefab ('TÜCCAR') created in Assets/Prefabs/UI/ and added to active scene! Press [V] in Play Mode to open.");
+            Debug.Log("[ShopSetup] ShopUI.prefab ('TÜCCAR') created in Assets/Prefabs/UI/ and added to active scene! Visit the Merchant station and press [E] to open.");
         }
 
         [MenuItem("FarmASU/UI/Toggle Tüccar Window Preview (Edit Mode)")]

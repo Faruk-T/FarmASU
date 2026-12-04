@@ -8,5 +8,11 @@ namespace FarmASU.Core
     public static class GameTestMode
     {
         public static bool UnlimitedResources = true;
+
+        /// <summary>
+        /// Real-time growth speed multiplier for Hay Day-style timers (1.0 = normal speed).
+        /// Increase (e.g. 5f or 10f) during quick playtests.
+        /// </summary>
+        public static float GrowthSpeedMultiplier = 1.0f;
     }
 }

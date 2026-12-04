@@ -502,6 +502,18 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return;
 
+            if (_selectedBuildItem.Id == "soil_plot")
+            {
+                FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                if (prog != null && !prog.CanPlaceSoilPlot(FarmSoilPlot.ActivePlotCount))
+                {
+                    ToastNotificationUI.Show(
+                        $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
+                        ToastType.Warning);
+                    return;
+                }
+            }
+
             if (!CanAfford(_selectedBuildItem))
             {
                 ToastNotificationUI.Show("Yetersiz malzeme veya altın!", ToastType.Warning);

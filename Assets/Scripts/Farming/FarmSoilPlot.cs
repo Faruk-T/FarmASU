@@ -48,6 +48,7 @@ namespace FarmASU.Farming
         [Header("Runtime State")]
         [SerializeField] private SoilPlotState _state = SoilPlotState.Untilled;
         [SerializeField] private CropDefinition _plantedCrop;
+        [SerializeField] private float _elapsedGrowthSeconds;
         [SerializeField] private int _growthDay;
 
         private CropVisualizer _activeCropVisualizer;
@@ -59,16 +60,36 @@ namespace FarmASU.Farming
         private MeshFilter _organicSurfaceFilter;
         private MaterialPropertyBlock _mpb;
 
+        public static int ActivePlotCount => ActivePlots.Count;
+
         public SoilPlotState State => _state;
         public bool IsWatered => _state == SoilPlotState.TilledWet;
+        public bool IsSpeedBoosted => _state == SoilPlotState.TilledWet;
         public bool HasPlantedCrop => _plantedCrop != null;
-        public bool IsMature => _plantedCrop != null && _growthDay >= _plantedCrop.GrowthDays;
-        public bool IsActivelyGrowing => _plantedCrop != null && !IsMature;
+        public CropDefinition PlantedCrop => _plantedCrop;
+        public float ElapsedGrowthSeconds => _elapsedGrowthSeconds;
+        public float TotalGrowthSeconds => _plantedCrop != null ? _plantedCrop.GrowthDurationSeconds : 0f;
+        public float RemainingGrowthSeconds => _plantedCrop != null ? Mathf.Max(0f, TotalGrowthSeconds - _elapsedGrowthSeconds) : 0f;
+        public float EffectiveRemainingSeconds => _plantedCrop != null ? RemainingGrowthSeconds : 0f;
+        public float GrowthProgress01 => _plantedCrop != null && TotalGrowthSeconds > 0f
+            ? Mathf.Clamp01(_elapsedGrowthSeconds / TotalGrowthSeconds)
+            : 0f;
+        public bool IsMature => _plantedCrop != null && _elapsedGrowthSeconds >= TotalGrowthSeconds;
+        public bool IsActivelyGrowing => _plantedCrop != null && !IsMature && IsWatered;
         public int GrowthDay => _growthDay;
         public int MaxGrowthDays => _plantedCrop != null ? _plantedCrop.GrowthDays : 0;
         public string CropDisplayName => _plantedCrop != null ? _plantedCrop.DisplayName : GetSoilStateTitle();
+        public string FormattedRemainingTime => FormatRemainingTime(EffectiveRemainingSeconds);
 
         public string InteractionPrompt => BuildContextualPrompt();
+
+        public static string FormatRemainingTime(float seconds)
+        {
+            int totalSec = Mathf.CeilToInt(Mathf.Max(0f, seconds));
+            int mins = totalSec / 60;
+            int secs = totalSec % 60;
+            return $"{mins:00}:{secs:00}";
+        }
 
         private void Awake()
         {
@@ -79,21 +100,14 @@ namespace FarmASU.Farming
         private void OnEnable()
         {
             ActivePlots.Add(this);
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            SubscribeFarmTick();
         }
 
         private void Start()
         {
             ResolvePlayerReferences();
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            SubscribeFarmTick();
+            FarmProgressionManager.EnsureInstance();
 
             EnsureOrganicTerrainSurface();
             ApplySoilVisualState();
@@ -104,9 +118,26 @@ namespace FarmASU.Farming
         {
             ActivePlots.Remove(this);
             RefreshNearbyNeighborsOnly();
-            if (TimeManager.Instance != null)
+            UnsubscribeFarmTick();
+        }
+
+        private void SubscribeFarmTick()
+        {
+            if (!Application.isPlaying) return;
+            FarmTickManager tickMgr = FarmTickManager.EnsureInstance();
+            if (tickMgr != null)
             {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
+                tickMgr.OnFarmTick -= HandleFarmTick;
+                tickMgr.OnFarmTick += HandleFarmTick;
+            }
+        }
+
+        private void UnsubscribeFarmTick()
+        {
+            FarmTickManager tickMgr = FarmTickManager.Instance;
+            if (tickMgr != null)
+            {
+                tickMgr.OnFarmTick -= HandleFarmTick;
             }
         }
 
@@ -137,7 +168,7 @@ namespace FarmASU.Farming
             ItemDefinition heldItem = GetCurrentlyHeldItem();
             string heldId = heldItem != null ? heldItem.Id : string.Empty;
 
-            // 1. Untilled Dry Soil -> Must be hoed first!
+            // 1. Untilled Dry Soil -> MUST be hoed first! Cannot plant or water until tilled.
             if (_state == SoilPlotState.Untilled)
             {
                 if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
@@ -145,16 +176,16 @@ namespace FarmASU.Farming
                     _state = SoilPlotState.TilledDry;
                     ApplySoilVisualState();
                     TriggerPlayerActionAnim();
-                    ToastNotificationUI.Show("Toprak çapalandı! Şimdi sulayabilir veya tohum ekebilirsin.", ToastType.Success);
+                    ToastNotificationUI.Show("Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.", ToastType.Success);
                 }
                 else
                 {
-                    ToastNotificationUI.Show("Toprağı çapalamak için eline Çapa almalısın! (Tüccar'dan satın al)", ToastType.Warning);
+                    ToastNotificationUI.Show("Önce eline Çapa alıp toprağı çapalamalısın!", ToastType.Warning);
                 }
                 return;
             }
 
-            // 2. Mature crop -> Harvest!
+            // 2. Mature crop -> Harvest (yields Crop + Seed + XP)!
             if (_plantedCrop != null && IsMature)
             {
                 if (_plantedCrop.RequiresSickle && !string.Equals(heldId, SickleItemId, StringComparison.OrdinalIgnoreCase))
@@ -167,7 +198,7 @@ namespace FarmASU.Farming
                 return;
             }
 
-            // 3. Watering action (works on TilledDry whether empty or planted!)
+            // 3. Watering action (TilledDry -> TilledWet starts real-time growth!)
             if (string.Equals(heldId, WateringCanItemId, StringComparison.OrdinalIgnoreCase))
             {
                 if (_state == SoilPlotState.TilledWet)
@@ -187,16 +218,30 @@ namespace FarmASU.Farming
                 TriggerPlayerActionAnim();
 
                 string remTxt = _wateringCan != null ? $" (Matara: {_wateringCan.CurrentWater}/{_wateringCan.MaxWater})" : "";
-                ToastNotificationUI.Show($"Toprak sulandı!{remTxt}", ToastType.Info);
+                if (_plantedCrop != null)
+                {
+                    ToastNotificationUI.Show($"{_plantedCrop.DisplayName} sulandı! Büyüme başladı ({FormattedRemainingTime}).{remTxt}", ToastType.Success);
+                }
+                else
+                {
+                    ToastNotificationUI.Show($"Toprak sulandı! Şimdi tohum ekebilirsin.{remTxt}", ToastType.Info);
+                }
                 return;
             }
 
-            // 4. Planting seed action (works on TilledDry or TilledWet if no crop planted yet)
+            // 4. Planting seed action (only on tilled soil: TilledDry or TilledWet)
             if (_plantedCrop == null)
             {
                 CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
                 if (seedCrop != null)
                 {
+                    FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                    if (!GameTestMode.UnlimitedResources && prog != null && !prog.IsLevelUnlocked(seedCrop.UnlockLevel))
+                    {
+                        ToastNotificationUI.Show($"{seedCrop.DisplayName} için Seviye {seedCrop.UnlockLevel} gerekli!", ToastType.Warning);
+                        return;
+                    }
+
                     if (!GameTestMode.UnlimitedResources && (_inventory == null || !_inventory.RemoveItem(heldId, 1)))
                     {
                         ToastNotificationUI.Show("Envanterde yeterli tohum yok!", ToastType.Warning);
@@ -206,20 +251,26 @@ namespace FarmASU.Farming
                     PlantCrop(seedCrop);
                     TriggerPlayerActionAnim();
 
-                    if (_state == SoilPlotState.TilledDry)
+                    if (IsWatered)
                     {
-                        ToastNotificationUI.Show($"{seedCrop.DisplayName} ekildi! Büyümesi için Matara ile sula.", ToastType.Success, seedCrop.SeedItem.Icon);
+                        ToastNotificationUI.Show(
+                            $"{seedCrop.DisplayName} sulu toprağa ekildi! Büyüme başladı ({FormattedRemainingTime}).",
+                            ToastType.Success,
+                            seedCrop.SeedItem != null ? seedCrop.SeedItem.Icon : null);
                     }
                     else
                     {
-                        ToastNotificationUI.Show($"{seedCrop.DisplayName} sulu toprağa ekildi! Gece büyüyecek.", ToastType.Success, seedCrop.SeedItem.Icon);
+                        ToastNotificationUI.Show(
+                            $"{seedCrop.DisplayName} ekildi! Büyümesi için Sulama Matarası ile sula.",
+                            ToastType.Info,
+                            seedCrop.SeedItem != null ? seedCrop.SeedItem.Icon : null);
                     }
                     return;
                 }
 
                 if (_state == SoilPlotState.TilledDry)
                 {
-                    ToastNotificationUI.Show("Şimdi Matara ile sulayabilir veya eline Tohum alıp ekebilirsin!", ToastType.Info);
+                    ToastNotificationUI.Show("Toprak çapalı! Eline Tohum alıp ek, sonra Matara ile sula.", ToastType.Info);
                 }
                 else
                 {
@@ -228,20 +279,23 @@ namespace FarmASU.Farming
                 return;
             }
 
-            // 5. Planted & growing crop clicked without watering can
-            if (_state == SoilPlotState.TilledDry)
+            // 5. Planted crop clicked without watering can
+            if (!IsWatered)
             {
-                ToastNotificationUI.Show($"{_plantedCrop.DisplayName} kuru! Büyümesi için eline Sulama Matarası al.", ToastType.Warning);
+                ToastNotificationUI.Show($"{_plantedCrop.DisplayName} kuru! Büyümesi için Sulama Matarası ile sulamalısın.", ToastType.Warning);
             }
             else
             {
-                ToastNotificationUI.Show($"{_plantedCrop.DisplayName} sulandı ({_growthDay}/{_plantedCrop.GrowthDays} Gün). Büyümesi için uyu veya yeni günü bekle.", ToastType.Info);
+                ToastNotificationUI.Show($"{_plantedCrop.DisplayName} büyüyor ({FormattedRemainingTime} kaldı).", ToastType.Info);
             }
         }
 
-        private void PlantCrop(CropDefinition crop)
+        public void PlantCrop(CropDefinition crop)
         {
+            if (crop == null) return;
+
             _plantedCrop = crop;
+            _elapsedGrowthSeconds = 0f;
             _growthDay = 0;
 
             ClearCropVisual();
@@ -264,44 +318,88 @@ namespace FarmASU.Farming
             if (_plantedCrop == null) return;
 
             CropDefinition harvested = _plantedCrop;
-            int yieldCount = UnityEngine.Random.Range(harvested.MinYield, harvested.MaxYield + 1);
+            int cropYield = UnityEngine.Random.Range(harvested.MinYield, harvested.MaxYield + 1);
+            int seedYield = UnityEngine.Random.Range(harvested.MinSeedReturn, harvested.MaxSeedReturn + 1);
 
-            if (_inventory != null && harvested.HarvestItem != null)
+            int addedCrops = cropYield;
+            int addedSeeds = seedYield;
+
+            if (_inventory != null)
             {
-                int unadded = _inventory.TryAddItem(harvested.HarvestItem, yieldCount);
-                if (unadded == yieldCount)
+                if (harvested.HarvestItem != null)
                 {
-                    ToastNotificationUI.Show("Çanta dolu! Önce yer açmalısın.", ToastType.Warning);
-                    return;
+                    int unaddedCrops = _inventory.TryAddItem(harvested.HarvestItem, cropYield);
+                    if (unaddedCrops == cropYield)
+                    {
+                        ToastNotificationUI.Show("Çanta dolu! Önce yer açmalısın.", ToastType.Warning);
+                        return;
+                    }
+                    addedCrops = cropYield - unaddedCrops;
                 }
 
-                int added = yieldCount - unadded;
-                ToastNotificationUI.Show($"+{added} {harvested.HarvestItem.DisplayName}", ToastType.Success, harvested.HarvestItem.Icon);
+                // Separate-seed sustainable loop: return seed(s) alongside the harvested crop
+                if (harvested.SeedItem != null && harvested.SeedItem != harvested.HarvestItem)
+                {
+                    int unaddedSeeds = _inventory.TryAddItem(harvested.SeedItem, seedYield);
+                    addedSeeds = seedYield - unaddedSeeds;
+                }
+                else
+                {
+                    addedSeeds = 0;
+                }
             }
+
+            int xpEarned = harvested.HarvestXP;
+            if (xpEarned > 0)
+            {
+                FarmProgressionManager.EnsureInstance()?.AddXP(xpEarned);
+            }
+
+            string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;
+            string seedPart = addedSeeds > 0 && harvested.SeedItem != null
+                ? $" + {addedSeeds} {harvested.SeedItem.DisplayName}"
+                : string.Empty;
+            string xpPart = xpEarned > 0 ? $" (+{xpEarned} XP)" : string.Empty;
+
+            ToastNotificationUI.Show(
+                $"+{addedCrops} {cropName}{seedPart}{xpPart}",
+                ToastType.Success,
+                harvested.HarvestItem != null ? harvested.HarvestItem.Icon : null);
 
             ClearCropVisual();
             _plantedCrop = null;
+            _elapsedGrowthSeconds = 0f;
             _growthDay = 0;
-            _state = SoilPlotState.TilledDry;
+
+            if (_state == SoilPlotState.TilledWet)
+            {
+                _state = SoilPlotState.TilledDry;
+            }
             ApplySoilVisualState();
             TriggerPlayerActionAnim();
         }
 
-        private void HandleDayChanged(int newDay)
+        private void HandleFarmTick(float deltaSeconds)
         {
-            // Watered crops advance 1 growth day overnight!
-            if (_plantedCrop != null && !IsMature && _state == SoilPlotState.TilledWet)
-            {
-                _growthDay = Mathf.Min(_plantedCrop.GrowthDays, _growthDay + 1);
-                UpdateCropStageVisual();
-            }
+            AdvanceGrowth(deltaSeconds);
+        }
 
-            // Morning evaporation: watered tilled soil returns to TilledDry (unless crop just matured, still TilledDry)
-            if (_state == SoilPlotState.TilledWet)
-            {
-                _state = SoilPlotState.TilledDry;
-                ApplySoilVisualState();
-            }
+        /// <summary>
+        /// Advances real-time crop growth by deltaSeconds ONLY while the soil is watered (TilledWet).
+        /// </summary>
+        public void AdvanceGrowth(float deltaSeconds)
+        {
+            if (_plantedCrop == null || IsMature || !IsWatered || deltaSeconds <= 0f) return;
+
+            _elapsedGrowthSeconds = Mathf.Min(TotalGrowthSeconds, _elapsedGrowthSeconds + deltaSeconds);
+            _growthDay = Mathf.FloorToInt(GrowthProgress01 * _plantedCrop.GrowthDays);
+            UpdateCropStageVisual();
+        }
+
+        public void SetSoilState(SoilPlotState newState)
+        {
+            _state = newState;
+            ApplySoilVisualState();
         }
 
         private void UpdateCropStageVisual()
@@ -309,7 +407,7 @@ namespace FarmASU.Farming
             if (_activeCropVisualizer == null || _plantedCrop == null) return;
 
             int maxVisStage = Mathf.Max(1, _activeCropVisualizer.MaxStage);
-            float progress = Mathf.Clamp01((float)_growthDay / Mathf.Max(1, _plantedCrop.GrowthDays));
+            float progress = GrowthProgress01;
             int visualStage = Mathf.Clamp(1 + Mathf.FloorToInt(progress * (maxVisStage - 1)), 1, maxVisStage);
             if (IsMature) visualStage = maxVisStage;
 
@@ -532,7 +630,7 @@ namespace FarmASU.Farming
             {
                 if (_plantedCrop.RequiresSickle && !string.Equals(heldId, SickleItemId, StringComparison.OrdinalIgnoreCase))
                 {
-                    return $"{_plantedCrop.DisplayName} (Orak Gerekli)";
+                    return $"{_plantedCrop.DisplayName} Hazır (Orak Gerekli)";
                 }
                 return $"Hasat Et: {_plantedCrop.DisplayName}";
             }
@@ -552,13 +650,13 @@ namespace FarmASU.Farming
                 }
 
                 return _state == SoilPlotState.TilledDry
-                    ? "Matara ile Sula / Tohum Ek"
+                    ? "Tohum Ek veya Sula"
                     : "Tohum Ek (Sulanmış)";
             }
 
-            return _state == SoilPlotState.TilledDry
-                ? $"{_plantedCrop.DisplayName} Sula (Kuru)"
-                : $"{_plantedCrop.DisplayName} ({_growthDay}/{_plantedCrop.GrowthDays} Gün)";
+            return IsWatered
+                ? $"{_plantedCrop.DisplayName} ({FormattedRemainingTime})"
+                : $"{_plantedCrop.DisplayName} (Sulama Gerekli)";
         }
 
         public string GetSoilStateTitle()

@@ -34,6 +34,9 @@ namespace FarmASU.UI
         [SerializeField] private int _currentGold = 500;
 
         private TimeManager _timeManager;
+        private FarmProgressionManager _progression;
+        private Image _xpFillImage;
+        private TextMeshProUGUI _levelXpText;
         private int _previewDay = 1;
         private int _previewHour = 6;
         private int _previewMinute = 0;
@@ -62,8 +65,11 @@ namespace FarmASU.UI
                 _currentGold = 99999;
             }
             BindTimeManager();
+            BindProgressionManager();
+            EnsureLevelXpBar();
             RefreshTimeDisplay(force: true);
             RefreshGoldDisplay();
+            RefreshProgressionDisplay();
         }
 
         private void OnDestroy()
@@ -78,6 +84,11 @@ namespace FarmASU.UI
                 _timeManager.OnMinuteChanged -= HandleMinuteChanged;
                 _timeManager.OnHourChanged -= HandleHourChanged;
                 _timeManager.OnDayChanged -= HandleDayChanged;
+            }
+
+            if (_progression != null)
+            {
+                _progression.OnXPChanged -= HandleXPChanged;
             }
         }
 
@@ -243,6 +254,91 @@ namespace FarmASU.UI
             if (_goldIcon != null)
             {
                 _goldIcon.color = Color.white;
+            }
+        }
+
+        private void BindProgressionManager()
+        {
+            _progression = FarmProgressionManager.EnsureInstance();
+            if (_progression == null) return;
+
+            _progression.OnXPChanged -= HandleXPChanged;
+            _progression.OnXPChanged += HandleXPChanged;
+        }
+
+        private void HandleXPChanged(int level, int currentXp, int requiredXp)
+        {
+            RefreshProgressionDisplay();
+        }
+
+        private void EnsureLevelXpBar()
+        {
+            if (_levelXpText != null) return;
+
+            RectTransform hostRect = GetComponent<RectTransform>();
+            if (hostRect == null) return;
+
+            GameObject barObj = new GameObject("FarmLevelXPBar", typeof(RectTransform), typeof(Image));
+            barObj.transform.SetParent(transform, false);
+
+            RectTransform barRect = barObj.GetComponent<RectTransform>();
+            barRect.anchorMin = new Vector2(0f, 0f);
+            barRect.anchorMax = new Vector2(1f, 0f);
+            barRect.pivot = new Vector2(0.5f, 1f);
+            barRect.anchoredPosition = new Vector2(0f, -6f);
+            barRect.sizeDelta = new Vector2(0f, 26f);
+
+            Image bgImg = barObj.GetComponent<Image>();
+            bgImg.color = new Color32(45, 31, 20, 235);
+            bgImg.raycastTarget = false;
+
+            GameObject fillObj = new GameObject("XPFill", typeof(RectTransform), typeof(Image));
+            fillObj.transform.SetParent(barObj.transform, false);
+            RectTransform fillRect = fillObj.GetComponent<RectTransform>();
+            fillRect.anchorMin = new Vector2(0f, 0f);
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = new Vector2(2f, 2f);
+            fillRect.offsetMax = new Vector2(-2f, -2f);
+
+            _xpFillImage = fillObj.GetComponent<Image>();
+            _xpFillImage.color = new Color32(66, 152, 224, 240);
+            _xpFillImage.raycastTarget = false;
+
+            GameObject txtObj = new GameObject("LevelXPText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtObj.transform.SetParent(barObj.transform, false);
+            RectTransform txtRect = txtObj.GetComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(6f, 0f);
+            txtRect.offsetMax = new Vector2(-6f, 0f);
+
+            _levelXpText = txtObj.GetComponent<TextMeshProUGUI>();
+            if (_dayText != null && _dayText.font != null)
+            {
+                _levelXpText.font = _dayText.font;
+            }
+            _levelXpText.alignment = TextAlignmentOptions.Center;
+            _levelXpText.fontStyle = FontStyles.Bold;
+            _levelXpText.enableAutoSizing = true;
+            _levelXpText.fontSizeMin = 10f;
+            _levelXpText.fontSizeMax = 14f;
+            _levelXpText.color = Color.white;
+            _levelXpText.raycastTarget = false;
+        }
+
+        private void RefreshProgressionDisplay()
+        {
+            if (_progression == null) return;
+
+            if (_levelXpText != null)
+            {
+                _levelXpText.text = $"Sv.{_progression.Level}  •  {_progression.CurrentXP}/{_progression.RequiredXPForNextLevel} XP";
+            }
+
+            if (_xpFillImage != null)
+            {
+                RectTransform fillRect = _xpFillImage.rectTransform;
+                fillRect.anchorMax = new Vector2(_progression.LevelProgress01, 1f);
             }
         }
     }
