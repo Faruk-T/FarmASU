@@ -17,7 +17,7 @@ namespace FarmASU.Farming
     public class SoilPlotPlacer : MonoBehaviour
     {
         public const string DrySoilItemId = "soil_untilled";
-        private const float GridStep = 1.6f;
+        private const float GridStep = 1.50f;
 
         public static SoilPlotPlacer Instance { get; private set; }
 
@@ -103,7 +103,7 @@ namespace FarmASU.Farming
                 if (canPlace)
                 {
                     SpawnSoilPlotInstance(snapPos, Quaternion.identity);
-                    ToastNotificationUI.Show("Kuru Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
+                    ToastNotificationUI.Show("Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
                 }
             }
         }

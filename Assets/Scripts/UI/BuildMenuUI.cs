@@ -91,9 +91,10 @@ namespace FarmASU.UI
         private Renderer _ghostRenderer;
         private float _placementRotationY;
         private bool _isInitialized;
+        private bool _isBuildModeOpen;
         private HotbarController _hotbarRef;
 
-        public bool IsOpen => _menuRoot != null && _menuRoot.activeSelf;
+        public bool IsOpen => _isBuildModeOpen || (_menuRoot != null && _menuRoot.activeSelf);
         public bool IsPlacing => _selectedBuildItem != null;
 
         private void Awake()
@@ -221,6 +222,7 @@ namespace FarmASU.UI
         {
             InitializeIfNeeded();
 
+            _isBuildModeOpen = true;
             if (_menuRoot != null) _menuRoot.SetActive(true);
             if (_placementHintBarRoot != null) _placementHintBarRoot.SetActive(_selectedBuildItem != null);
 
@@ -234,6 +236,7 @@ namespace FarmASU.UI
 
         public void Close()
         {
+            _isBuildModeOpen = false;
             CancelPlacement();
             if (_menuRoot != null) _menuRoot.SetActive(false);
             if (_placementHintBarRoot != null) _placementHintBarRoot.SetActive(false);
@@ -378,6 +381,12 @@ namespace FarmASU.UI
             _selectedBuildItem = clicked;
             _placementRotationY = 0f;
 
+            // Hide bottom card bar during placement so player can walk & look around freely
+            if (_menuRoot != null)
+            {
+                _menuRoot.SetActive(false);
+            }
+
             if (_placementHintBarRoot != null)
             {
                 _placementHintBarRoot.SetActive(true);
@@ -385,6 +394,7 @@ namespace FarmASU.UI
 
             CreateGhostPreview(clicked);
             RefreshCards();
+            UIManager.Instance?.RefreshInputLockState();
         }
 
         public void CancelPlacement()
@@ -395,8 +405,14 @@ namespace FarmASU.UI
                 _placementHintBarRoot.SetActive(false);
             }
 
+            if (_isBuildModeOpen && _menuRoot != null)
+            {
+                _menuRoot.SetActive(true);
+            }
+
             DestroyGhostPreview();
             RefreshCards();
+            UIManager.Instance?.RefreshInputLockState();
         }
 
         private void CreateGhostPreview(BuildItemDef def)
@@ -436,13 +452,13 @@ namespace FarmASU.UI
             if (cam == null) return;
 
             Mouse mouse = Mouse.current;
-            Ray ray = mouse != null
-                ? cam.ScreenPointToRay(mouse.position.ReadValue())
-                : new Ray(cam.transform.position, cam.transform.forward);
+            Ray ray = (Cursor.lockState == CursorLockMode.Locked || mouse == null)
+                ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
+                : cam.ScreenPointToRay(mouse.position.ReadValue());
 
             Vector3 hitPt = RaycastTerrainSurface(ray);
-            float gx = Mathf.Round(hitPt.x / 1.6f) * 1.6f;
-            float gz = Mathf.Round(hitPt.z / 1.6f) * 1.6f;
+            float gx = Mathf.Round(hitPt.x / 1.50f) * 1.50f;
+            float gz = Mathf.Round(hitPt.z / 1.50f) * 1.50f;
 
             SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
 

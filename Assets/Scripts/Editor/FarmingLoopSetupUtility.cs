@@ -137,7 +137,7 @@ namespace FarmASU.Editor
             Sprite cornCropIcon = BuildSimpleCornIcon($"{FarmingIconsDir}/Item_CornCob.png");
             Sprite tomatoCropIcon = BuildSimpleTomatoIcon($"{FarmingIconsDir}/Item_TomatoFruit.png");
 
-            ItemDefinition itemDrySoil = CreateOrUpdateItem("soil_untilled", "Kuru Toprak Parseli", 99, drySoilIcon, heldDrySoil, ItemCategory.Resource, "Tüccar'dan alınan ham kuru toprak. Eline alıp Sol Tık ile yere koy, sonra Çapa ile çapala.", 7);
+            ItemDefinition itemDrySoil = CreateOrUpdateItem("soil_untilled", "Toprak", 99, drySoilIcon, heldDrySoil, ItemCategory.Resource, "Tüccar'dan alınan ham toprak. Eline alıp Sol Tık ile yere koy, sonra Çapa ile çapala.", 7);
             ItemDefinition itemHoe = CreateOrUpdateItem("hoe", "Çapa", 1, art.HoeIcon, heldHoe, ItemCategory.Tool, "Kuru ham toprağı çapalayarak ekime hazır hale getirir.", 0);
             ItemDefinition itemWateringCan = CreateOrUpdateItem("watering_can", "Sulama Matarası", 1, art.WateringCanIcon, heldWateringCan, ItemCategory.Tool, "Çapalanmış toprağı sular (10 kapasite). Bittikçe Su Kuyusu'ndan doldurulur.", 0);
             ItemDefinition itemSickle = CreateOrUpdateItem("scythe", "Orak", 1, art.ScytheIcon, heldSickle, ItemCategory.Tool, "Olgunlaşan buğday ve arpa başaklarını biçmek için gereklidir.", 0);

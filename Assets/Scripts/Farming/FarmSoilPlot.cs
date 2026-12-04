@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -27,6 +28,13 @@ namespace FarmASU.Farming
         public const string HoeItemId = "hoe";
         public const string WateringCanItemId = "watering_can";
         public const string SickleItemId = "scythe";
+        public const float PlotGridStep = 1.50f;
+
+        private static readonly HashSet<FarmSoilPlot> ActivePlots = new HashSet<FarmSoilPlot>();
+        private static readonly int NeighborsPropId = Shader.PropertyToID("_Neighbors");
+        private static Material s_organicUntilledMat;
+        private static Material s_organicTilledDryMat;
+        private static Material s_organicTilledWetMat;
 
         [Header("3 Soil State Visual Models (SoilPack)")]
         [SerializeField] private GameObject _untilledModel;
@@ -47,6 +55,9 @@ namespace FarmASU.Farming
         private InventoryController _inventory;
         private WateringCanState _wateringCan;
         private PlayerController _playerController;
+        private MeshRenderer _organicSurfaceRenderer;
+        private MeshFilter _organicSurfaceFilter;
+        private MaterialPropertyBlock _mpb;
 
         public SoilPlotState State => _state;
         public bool IsWatered => _state == SoilPlotState.TilledWet;
@@ -61,11 +72,13 @@ namespace FarmASU.Farming
 
         private void Awake()
         {
+            _mpb = new MaterialPropertyBlock();
             ApplySoilVisualState();
         }
 
         private void OnEnable()
         {
+            ActivePlots.Add(this);
             if (TimeManager.Instance != null)
             {
                 TimeManager.Instance.OnDayChanged -= HandleDayChanged;
@@ -81,11 +94,16 @@ namespace FarmASU.Farming
                 TimeManager.Instance.OnDayChanged -= HandleDayChanged;
                 TimeManager.Instance.OnDayChanged += HandleDayChanged;
             }
+
+            EnsureOrganicTerrainSurface();
             ApplySoilVisualState();
+            RefreshSelfAndNeighbors();
         }
 
         private void OnDisable()
         {
+            ActivePlots.Remove(this);
+            RefreshNearbyNeighborsOnly();
             if (TimeManager.Instance != null)
             {
                 TimeManager.Instance.OnDayChanged -= HandleDayChanged;
@@ -300,9 +318,192 @@ namespace FarmASU.Farming
 
         private void ApplySoilVisualState()
         {
+            if (_organicSurfaceRenderer != null)
+            {
+                if (_untilledModel != null) _untilledModel.SetActive(false);
+                if (_tilledDryModel != null) _tilledDryModel.SetActive(false);
+                if (_tilledWetModel != null) _tilledWetModel.SetActive(false);
+
+                Material targetMat = GetOrganicMaterialForState(_state);
+                if (targetMat != null)
+                {
+                    _organicSurfaceRenderer.sharedMaterial = targetMat;
+                }
+                return;
+            }
+
             if (_untilledModel != null) _untilledModel.SetActive(_state == SoilPlotState.Untilled);
             if (_tilledDryModel != null) _tilledDryModel.SetActive(_state == SoilPlotState.TilledDry);
             if (_tilledWetModel != null) _tilledWetModel.SetActive(_state == SoilPlotState.TilledWet);
+        }
+
+        private void EnsureOrganicTerrainSurface()
+        {
+            if (_organicSurfaceRenderer != null) return;
+
+            Shader organicShader = Shader.Find("FarmASU/OrganicSoilBlend");
+            if (organicShader == null) return;
+
+            // Build cached shared organic blend materials from existing SoilPack textures
+            if (s_organicUntilledMat == null)
+                s_organicUntilledMat = BuildOrganicMatFromModel(organicShader, _untilledModel, new Color(0.95f, 0.90f, 0.84f), 0.10f);
+            if (s_organicTilledDryMat == null)
+                s_organicTilledDryMat = BuildOrganicMatFromModel(organicShader, _tilledDryModel, new Color(0.88f, 0.78f, 0.68f), 0.16f);
+            if (s_organicTilledWetMat == null)
+                s_organicTilledWetMat = BuildOrganicMatFromModel(organicShader, _tilledWetModel, new Color(0.55f, 0.44f, 0.36f), 0.55f);
+
+            // Reset transform tilt to world-up so our terrain-conforming vertex grid maps cleanly to world XZ
+            Vector3 worldPos = transform.position;
+            transform.rotation = Quaternion.identity;
+            transform.position = SoilPlotPlacer.SampleGroundHeight(worldPos);
+
+            GameObject surfGo = new GameObject("OrganicSoilSurface");
+            surfGo.transform.SetParent(transform, false);
+            surfGo.transform.localPosition = Vector3.zero;
+            surfGo.transform.localRotation = Quaternion.identity;
+
+            _organicSurfaceFilter = surfGo.AddComponent<MeshFilter>();
+            _organicSurfaceRenderer = surfGo.AddComponent<MeshRenderer>();
+            _organicSurfaceRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _organicSurfaceRenderer.receiveShadows = true;
+            _organicSurfaceFilter.sharedMesh = BuildTerrainConformingPatchMesh(transform.position, PlotGridStep, 8);
+
+            if (_cropAnchor != null)
+            {
+                _cropAnchor.localPosition = new Vector3(0f, 0.02f, 0f);
+            }
+        }
+
+        private static Material BuildOrganicMatFromModel(Shader shader, GameObject modelRoot, Color tint, float smoothness)
+        {
+            Material mat = new Material(shader);
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_WorldScale", 0.42f);
+            mat.SetFloat("_EdgeSoftness", 0.14f);
+            mat.SetFloat("_NoiseAmp", 0.085f);
+
+            if (modelRoot != null)
+            {
+                Renderer r = modelRoot.GetComponentInChildren<Renderer>(true);
+                if (r != null && r.sharedMaterial != null)
+                {
+                    Material src = r.sharedMaterial;
+                    Texture diff = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : (src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null);
+                    Texture bump = src.HasProperty("_BumpMap") ? src.GetTexture("_BumpMap") : null;
+                    if (diff != null) mat.SetTexture("_BaseMap", diff);
+                    if (bump != null) mat.SetTexture("_BumpMap", bump);
+                }
+            }
+
+            return mat;
+        }
+
+        private static Material GetOrganicMaterialForState(SoilPlotState state)
+        {
+            switch (state)
+            {
+                case SoilPlotState.TilledDry: return s_organicTilledDryMat;
+                case SoilPlotState.TilledWet: return s_organicTilledWetMat;
+                default: return s_organicUntilledMat;
+            }
+        }
+
+        private static Mesh BuildTerrainConformingPatchMesh(Vector3 originWS, float size, int subdivisions)
+        {
+            int vertPerSide = subdivisions + 1;
+            Vector3[] verts = new Vector3[vertPerSide * vertPerSide];
+            Vector3[] norms = new Vector3[verts.Length];
+            Vector2[] uvs = new Vector2[verts.Length];
+            int[] tris = new int[subdivisions * subdivisions * 6];
+
+            float half = size * 0.5f;
+            for (int iz = 0; iz < vertPerSide; iz++)
+            {
+                float vz = (float)iz / subdivisions;
+                float localZ = Mathf.Lerp(-half, half, vz);
+                for (int ix = 0; ix < vertPerSide; ix++)
+                {
+                    float vx = (float)ix / subdivisions;
+                    float localX = Mathf.Lerp(-half, half, vx);
+
+                    Vector3 samplePos = new Vector3(originWS.x + localX, originWS.y, originWS.z + localZ);
+                    SoilPlotPlacer.SampleGroundPointAndNormal(samplePos, out Vector3 gp, out Vector3 gn);
+
+                    int idx = iz * vertPerSide + ix;
+                    verts[idx] = new Vector3(localX, (gp.y - originWS.y) + 0.022f, localZ);
+                    norms[idx] = gn;
+                    uvs[idx] = new Vector2(vx, vz);
+                }
+            }
+
+            int t = 0;
+            for (int iz = 0; iz < subdivisions; iz++)
+            {
+                for (int ix = 0; ix < subdivisions; ix++)
+                {
+                    int bl = iz * vertPerSide + ix;
+                    int br = bl + 1;
+                    int tl = bl + vertPerSide;
+                    int tr = tl + 1;
+
+                    tris[t++] = bl; tris[t++] = tl; tris[t++] = tr;
+                    tris[t++] = bl; tris[t++] = tr; tris[t++] = br;
+                }
+            }
+
+            Mesh mesh = new Mesh { name = "OrganicSoilPatch" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void RefreshSelfAndNeighbors()
+        {
+            UpdateNeighborMask();
+            RefreshNearbyNeighborsOnly();
+        }
+
+        private void RefreshNearbyNeighborsOnly()
+        {
+            float maxDist = PlotGridStep * 1.35f;
+            foreach (FarmSoilPlot other in ActivePlots)
+            {
+                if (other == null || other == this) continue;
+                Vector2 d = new Vector2(other.transform.position.x - transform.position.x, other.transform.position.z - transform.position.z);
+                if (d.magnitude <= maxDist)
+                {
+                    other.UpdateNeighborMask();
+                }
+            }
+        }
+
+        public void UpdateNeighborMask()
+        {
+            if (_organicSurfaceRenderer == null) return;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+
+            float n = 0f, s = 0f, e = 0f, w = 0f;
+            float tol = PlotGridStep * 0.42f;
+
+            foreach (FarmSoilPlot other in ActivePlots)
+            {
+                if (other == null || other == this) continue;
+                float dx = other.transform.position.x - transform.position.x;
+                float dz = other.transform.position.z - transform.position.z;
+
+                if (Mathf.Abs(dx) < tol && Mathf.Abs(dz - PlotGridStep) < tol) n = 1f;
+                if (Mathf.Abs(dx) < tol && Mathf.Abs(dz + PlotGridStep) < tol) s = 1f;
+                if (Mathf.Abs(dz) < tol && Mathf.Abs(dx - PlotGridStep) < tol) e = 1f;
+                if (Mathf.Abs(dz) < tol && Mathf.Abs(dx + PlotGridStep) < tol) w = 1f;
+            }
+
+            _organicSurfaceRenderer.GetPropertyBlock(_mpb);
+            _mpb.SetVector(NeighborsPropId, new Vector4(n, s, e, w));
+            _organicSurfaceRenderer.SetPropertyBlock(_mpb);
         }
 
         private void ClearCropVisual()
