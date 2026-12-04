@@ -336,9 +336,14 @@ namespace FarmASU.Editor
                 GameObject iconObj = CreateSimpleImage("ToastIcon", parchment.transform, art.WheatIcon, Color.white);
                 SetRect(iconObj.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(20f, 0f), new Vector2(44f, 44f));
 
-                // Bold colored text
-                TextMeshProUGUI msgTxt = CreateTMP("MessageText", parchment.transform, "+2 Buğday", 26f, FontStyles.Bold, UITheme.ToastForestGreen, TextAlignmentOptions.Left);
-                SetRect(msgTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(26f, 0f), new Vector2(-84f, -6f));
+                // Bold colored text with auto-fit so long messages never overflow the parchment banner
+                TextMeshProUGUI msgTxt = CreateTMP("MessageText", parchment.transform, "+2 Buğday", 21f, FontStyles.Bold, UITheme.ToastForestGreen, TextAlignmentOptions.Left);
+                msgTxt.enableAutoSizing = true;
+                msgTxt.fontSizeMin = 13f;
+                msgTxt.fontSizeMax = 21f;
+                msgTxt.textWrappingMode = TextWrappingModes.Normal;
+                msgTxt.overflowMode = TextOverflowModes.Ellipsis;
+                SetRect(msgTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(26f, 0f), new Vector2(-84f, -8f));
 
                 SerializedProperty el = slotsProp.GetArrayElementAtIndex(i);
                 el.FindPropertyRelative("Root").objectReferenceValue = slotHolder;
@@ -456,7 +461,12 @@ namespace FarmASU.Editor
             SetRect(keyTxt.rectTransform, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), Vector2.zero);
             keyTxt.raycastTarget = false;
 
-            TextMeshProUGUI actionTxt = CreateTMP("ActionText", root.transform, "Toprağı Sür", 26f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Left);
+            TextMeshProUGUI actionTxt = CreateTMP("ActionText", root.transform, "Toprağı Sür", 24f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Left);
+            actionTxt.enableAutoSizing = true;
+            actionTxt.fontSizeMin = 15f;
+            actionTxt.fontSizeMax = 24f;
+            actionTxt.textWrappingMode = TextWrappingModes.NoWrap;
+            actionTxt.overflowMode = TextOverflowModes.Ellipsis;
             SetRect(actionTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(30f, 0f), new Vector2(-86f, -8f));
             AddTextOutlineShadow(actionTxt.gameObject);
             actionTxt.raycastTarget = false;

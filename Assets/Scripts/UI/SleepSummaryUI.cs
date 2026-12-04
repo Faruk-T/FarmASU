@@ -246,12 +246,12 @@ namespace FarmASU.UI
                 yield return null;
             }
 
-            // 2. Advance calendar to next day 06:00
+            // 2. Advance calendar to next day 06:00 and trigger OnDayChanged for all watered crops
             int nextDay = completedDay + 1;
             if (TimeManager.Instance != null)
             {
                 TimeManager.Instance.Pause();
-                TimeManager.Instance.SetState(new GameTimeState(nextDay, 6, 0));
+                TimeManager.Instance.AdvanceToNextDay(6, 0);
             }
             else if (ClockAndGoldHUD.Instance != null)
             {
@@ -323,6 +323,19 @@ namespace FarmASU.UI
         private static int CountGrowingCropsInScene()
         {
             int count = 0;
+
+            FarmSoilPlot[] farmPlots = FindObjectsByType<FarmSoilPlot>(FindObjectsSortMode.None);
+            if (farmPlots.Length > 0)
+            {
+                foreach (FarmSoilPlot fp in farmPlots)
+                {
+                    if (fp != null && fp.HasPlantedCrop && fp.IsWatered && !fp.IsMature)
+                    {
+                        count++;
+                    }
+                }
+                return count;
+            }
 
             DemoInteractablePlot[] demoPlots = FindObjectsByType<DemoInteractablePlot>(FindObjectsSortMode.None);
             foreach (DemoInteractablePlot p in demoPlots)

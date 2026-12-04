@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eac9f002e3462ad4b83a4c9044543073, type: 3}
+  m_Name: CropDef_Wheat
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.CropDefinition
+  _cropId: wheat
+  _displayName: "Bu\u011Fday"
+  _seedItem: {fileID: 11400000, guid: 9e98444e7be4b364abc75e2c022983cd, type: 2}
+  _harvestItem: {fileID: 11400000, guid: 8ab974981fa6eca48bb3d3cac2f44dc9, type: 2}
+  _growthDays: 3
+  _minYield: 2
+  _maxYield: 3
+  _requiresSickle: 1
+  _visualPrefab: {fileID: 3684815489857984283, guid: 4e16be76ce4cf9d488f66c01385b191f, type: 3}

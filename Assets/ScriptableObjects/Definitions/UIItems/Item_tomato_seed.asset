@@ -15,8 +15,8 @@ MonoBehaviour:
   _id: tomato_seed
   _displayName: Domates Tohumu
   _category: 1
-  _description: Baharda ekilen sulu domates tohumu.
+  _description: "Sulu k\u0131rm\u0131z\u0131 domates tohumu. Suland\u0131k\xE7a 3 g\xFCnde olgunla\u015F\u0131r."
   _icon: {fileID: 21300000, guid: 38727519c2f809d45a6c617e980e40a2, type: 3}
-  _heldPrefab: {fileID: 0}
+  _heldPrefab: {fileID: 2383822479665192134, guid: 713c9806c63fc7546a42942047d5ad04, type: 3}
   _maxStack: 99
   _sellPrice: 10

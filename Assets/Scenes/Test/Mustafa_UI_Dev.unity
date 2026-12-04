@@ -396,6 +396,22 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 659713346}
     m_Modifications:
+    - target: {fileID: 120585738667991419, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 120585738667991419, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 120585738667991419, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 120585738667991419, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 401195060618538614, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0
@@ -432,6 +448,22 @@ PrefabInstance:
       propertyPath: _hotbarController
       value: 
       objectReference: {fileID: 1456288655}
+    - target: {fileID: 4308595348158905872, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4308595348158905872, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4308595348158905872, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4308595348158905872, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 5520233075006587606, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
       propertyPath: m_AnchorMax.x
       value: 0
@@ -544,6 +576,22 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 7544906176554301791, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7544906176554301791, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7544906176554301791, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7544906176554301791, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 7686734963566911885, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
       propertyPath: m_fontColor32.rgba
       value: 4292670975
@@ -551,6 +599,22 @@ PrefabInstance:
     - target: {fileID: 7686734963566911885, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
       propertyPath: m_TextStyleHashCode
       value: -1183493901
+      objectReference: {fileID: 0}
+    - target: {fileID: 8304088865509827304, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8304088865509827304, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMax.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8304088865509827304, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8304088865509827304, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
+      propertyPath: m_AnchorMin.y
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8352792737252727919, guid: 7842aadda1a7f4545a107597c12d548e, type: 3}
       propertyPath: m_fontColor32.rgba

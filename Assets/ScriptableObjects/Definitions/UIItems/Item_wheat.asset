@@ -15,8 +15,8 @@ MonoBehaviour:
   _id: wheat
   _displayName: "Bu\u011Fday"
   _category: 2
-  _description: "Taze hasat edilmi\u015F lezzetli bu\u011Fday. F\u0131r\u0131nda un yap\u0131labilir."
+  _description: "Alt\u0131n sar\u0131s\u0131 hasat edilmi\u015F bu\u011Fday. T\xFCccar'a sat\u0131labilir veya \xDCretim'de un yap\u0131labilir."
   _icon: {fileID: 21300000, guid: 555eec0a078c8dc4d819eea72cc2c4f9, type: 3}
-  _heldPrefab: {fileID: 0}
+  _heldPrefab: {fileID: 7957110137564616677, guid: 7d4e78b684a3f5141b5229ca7f0eeb87, type: 3}
   _maxStack: 99
-  _sellPrice: 15
+  _sellPrice: 25

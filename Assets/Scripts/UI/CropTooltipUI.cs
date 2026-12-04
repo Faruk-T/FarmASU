@@ -152,6 +152,18 @@ namespace FarmASU.UI
 
             if (Physics.Raycast(ray, out RaycastHit hit, _maxDetectDistance, _detectionMask, QueryTriggerInteraction.Collide))
             {
+                FarmSoilPlot farmPlot = hit.collider.GetComponentInParent<FarmSoilPlot>();
+                if (farmPlot != null && farmPlot.HasPlantedCrop)
+                {
+                    ShowCropInfo(
+                        farmPlot.transform.position,
+                        farmPlot.CropDisplayName,
+                        farmPlot.IsWatered,
+                        farmPlot.GrowthDay,
+                        farmPlot.MaxGrowthDays);
+                    return;
+                }
+
                 DemoInteractablePlot demoPlot = hit.collider.GetComponentInParent<DemoInteractablePlot>();
                 if (demoPlot != null && demoPlot.HasPlantedCrop)
                 {

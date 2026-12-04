@@ -203,6 +203,8 @@ GameObject:
   - component: {fileID: 5000009}
   - component: {fileID: 5000010}
   - component: {fileID: 5000014}
+  - component: {fileID: 5000016}
+  - component: {fileID: 5000015}
   m_Layer: 6
   m_Name: Player
   m_TagString: Player
@@ -453,6 +455,34 @@ MonoBehaviour:
     localPosition: {x: 0, y: 0, z: 0}
     localEulerAngles: {x: 0, y: 0, z: 0}
     localScale: {x: 0.22, y: 0.22, z: 0.22}
+--- !u!114 &5000015
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0c134fc945c027e4897dbd805a8d8ce9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.SoilPlotPlacer
+  _soilPlotPrefab: {fileID: 3229283027492508693, guid: 9018c66844beb7e40bbbb6514d05d8a2, type: 3}
+  _forwardPlacementDist: 2.4
+--- !u!114 &5000016
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5000001}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f11c59b63dd7f2448b8656eb0281a275, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WateringCanState
+  _maxWater: 10
+  _currentWater: 10
 --- !u!1 &6000001
 GameObject:
   m_ObjectHideFlags: 0
@@ -1233,6 +1263,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1956026468246524, guid: 58de58a8ad0360e4a8aa08535edf42d5, type: 3}
       insertIndex: -1
       addedObject: {fileID: 60580823}
+    - targetCorrespondingSourceObject: {fileID: 1956026468246524, guid: 58de58a8ad0360e4a8aa08535edf42d5, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 60580826}
   m_SourcePrefab: {fileID: 100100000, guid: 58de58a8ad0360e4a8aa08535edf42d5, type: 3}
 --- !u!4 &60580821 stripped
 Transform:
@@ -1266,6 +1299,19 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 5fee5a7b5f6a35647857cc4a02a1d72b, type: 3}
+--- !u!114 &60580826
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 60580822}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed7c43fa22522ca43bf37e6054247609, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WorldStationInteractable
+  _stationKind: 0
 --- !u!1001 &61139908
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2324,6 +2370,42 @@ PrefabInstance:
       propertyPath: m_Name
       value: BuildMenuUI
       objectReference: {fileID: 0}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[0].StructurePrefab
+      value: 
+      objectReference: {fileID: 999493941019708863, guid: b21c5c30ee76d5c40b4542ae2d7a7efb, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[1].StructurePrefab
+      value: 
+      objectReference: {fileID: 7412152356491488860, guid: d8e2f034cd3329747ab166a9aec56263, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[4].StructurePrefab
+      value: 
+      objectReference: {fileID: 4931928089716381425, guid: 656b6163bad746047a1600341273ce43, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[5].StructurePrefab
+      value: 
+      objectReference: {fileID: 9165928994429405189, guid: 711c3152014d6264c8f34e11675a7fea, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[8].StructurePrefab
+      value: 
+      objectReference: {fileID: 3229283027492508693, guid: 9018c66844beb7e40bbbb6514d05d8a2, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[12].StructurePrefab
+      value: 
+      objectReference: {fileID: 6056076436944573850, guid: a90a2b9871d26fa4cac56088d33ecb01, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[13].StructurePrefab
+      value: 
+      objectReference: {fileID: 3385296856160597436, guid: 911fba9752591434e86b6428739eabfd, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[16].StructurePrefab
+      value: 
+      objectReference: {fileID: 969850097127651978, guid: 2f8925fcc1ab6b544be92821844391b8, type: 3}
+    - target: {fileID: 9146556504608058810, guid: 6c68417cce39ca641b51b3f697d824b6, type: 3}
+      propertyPath: _catalog.Array.data[18].StructurePrefab
+      value: 
+      objectReference: {fileID: 4538015939788733979, guid: 5d1e67ad996f77e4a87a9b6e68707f07, type: 3}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -2789,6 +2871,73 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 6762754143936418058, guid: cac37a92522828d43acda605c79ae81c, type: 3}
   m_PrefabInstance: {fileID: 394365521}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &404646509
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 404646512}
+  - component: {fileID: 404646511}
+  - component: {fileID: 404646510}
+  m_Layer: 0
+  m_Name: Cottage_SleepDoor_Trigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &404646510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404646509}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed7c43fa22522ca43bf37e6054247609, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WorldStationInteractable
+  _stationKind: 2
+--- !u!65 &404646511
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404646509}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2, y: 2, z: 2}
+  m_Center: {x: 0, y: 1, z: 0}
+--- !u!4 &404646512
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 404646509}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 2.5, y: 6.4594517, z: 12.8}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -3899,6 +4048,80 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4407747987311332, guid: 57b30364b5b0f4c4692a46782c14d2bd, type: 3}
   m_PrefabInstance: {fileID: 873967665}
   m_PrefabAsset: {fileID: 0}
+--- !u!1001 &1104007906
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 1419358691}
+    m_Modifications:
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.5566192
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.5566192
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.5566192
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0.001412664
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0.26368806
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.3428823
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7311290650788857373, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+      propertyPath: m_Name
+      value: Mesh
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+--- !u!4 &1104007907 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4479938291264614061, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+  m_PrefabInstance: {fileID: 1104007906}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1199990188
 GameObject:
   m_ObjectHideFlags: 0
@@ -4128,6 +4351,74 @@ RectTransform:
   m_CorrespondingSourceObject: {fileID: 1323029268085905150, guid: 167501ed2166d914283919f55a3616ec, type: 3}
   m_PrefabInstance: {fileID: 1291652603}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1419358688
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1419358691}
+  - component: {fileID: 1419358690}
+  - component: {fileID: 1419358689}
+  m_Layer: 0
+  m_Name: Merchant_Cart_Shop
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1419358689
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1419358688}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed7c43fa22522ca43bf37e6054247609, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WorldStationInteractable
+  _stationKind: 0
+--- !u!65 &1419358690
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1419358688}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.4, y: 2, z: 2.4}
+  m_Center: {x: 0, y: 1, z: 0}
+--- !u!4 &1419358691
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1419358688}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: -0.8870109, z: 0, w: 0.4617486}
+  m_LocalPosition: {x: 4.2, y: 7.110001, z: 5.5}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1104007907}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1001 &1597587700
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4706,6 +4997,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1298568534607994, guid: 196e176e4da73bf449dba8cd3bb4a986, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1828052327}
+    - targetCorrespondingSourceObject: {fileID: 1298568534607994, guid: 196e176e4da73bf449dba8cd3bb4a986, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1828052330}
   m_SourcePrefab: {fileID: 100100000, guid: 196e176e4da73bf449dba8cd3bb4a986, type: 3}
 --- !u!4 &1828052325 stripped
 Transform:
@@ -4739,6 +5033,19 @@ MeshCollider:
   m_Convex: 0
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 2a2a6f2ff26a5404c88d27288c68534e, type: 3}
+--- !u!114 &1828052330
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1828052326}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed7c43fa22522ca43bf37e6054247609, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WorldStationInteractable
+  _stationKind: 1
 --- !u!1001 &1910242563
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4986,6 +5293,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1900882717790826, guid: 16ecce9cc728dbf4284b95589f19b796, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1945062420}
+    - targetCorrespondingSourceObject: {fileID: 1900882717790826, guid: 16ecce9cc728dbf4284b95589f19b796, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1945062423}
   m_SourcePrefab: {fileID: 100100000, guid: 16ecce9cc728dbf4284b95589f19b796, type: 3}
 --- !u!4 &1945062418 stripped
 Transform:
@@ -5019,6 +5329,19 @@ MeshCollider:
   m_Convex: 1
   m_CookingOptions: 30
   m_Mesh: {fileID: 4300000, guid: 4cf89cf5a0be2c840add8063ea405410, type: 3}
+--- !u!114 &1945062423
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1945062419}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ed7c43fa22522ca43bf37e6054247609, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.WorldStationInteractable
+  _stationKind: 3
 --- !u!1001 &1987629992
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5470,3 +5793,5 @@ SceneRoots:
   - {fileID: 2038351373}
   - {fileID: 356740994}
   - {fileID: 646780633}
+  - {fileID: 1419358691}
+  - {fileID: 404646512}

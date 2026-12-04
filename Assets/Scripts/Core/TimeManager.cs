@@ -225,6 +225,21 @@ namespace FarmASU.Core
         }
 
         /// <summary>
+        /// Advances calendar directly to the morning of the next day and dispatches OnDayChanged / OnHourChanged / OnMinuteChanged
+        /// so crops and daily world systems progress cleanly when sleeping.
+        /// </summary>
+        public void AdvanceToNextDay(int wakeHour = 6, int wakeMinute = 0)
+        {
+            int nextDay = Day + 1;
+            _currentState = new GameTimeState(nextDay, Mathf.Clamp(wakeHour, 0, 23), Mathf.Clamp(wakeMinute, 0, 59));
+            _fractionalMinuteAccumulator = 0.0f;
+
+            OnDayChanged?.Invoke(_currentState.Day);
+            OnHourChanged?.Invoke(_currentState.Hour, _currentState.Day);
+            OnMinuteChanged?.Invoke(_currentState.Minute, _currentState.Hour);
+        }
+
+        /// <summary>
         /// Directly sets calendar state (used for save loading, fast-forwarding, or tests).
         /// </summary>
         public void SetState(GameTimeState newState)

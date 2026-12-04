@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Item_scythe
   m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
   _id: scythe
-  _displayName: "T\u0131rpan"
+  _displayName: Orak
   _category: 0
-  _description: "Olgunla\u015Fm\u0131\u015F ekinleri ve yabani otlar\u0131 bi\xE7mek i\xE7in kullan\u0131l\u0131r."
+  _description: "Olgunla\u015Fan bu\u011Fday ve arpa ba\u015Faklar\u0131n\u0131 bi\xE7mek i\xE7in gereklidir."
   _icon: {fileID: 21300000, guid: 56a78095b3feb60409c0696b3266c25b, type: 3}
-  _heldPrefab: {fileID: 0}
+  _heldPrefab: {fileID: 1744521195293763835, guid: 8f5fcb249463bbe49a7e2dd1dd0335dc, type: 3}
   _maxStack: 1
   _sellPrice: 0

@@ -46,7 +46,7 @@ namespace FarmASU.UI
 
             if (_inventory != null)
             {
-                _inventory.OnInventoryUpdated += RefreshAllSlots;
+                _inventory.OnInventoryUpdated += HandleInventoryUpdated;
                 _inventory.OnSlotChanged += OnInventorySlotChanged;
             }
 
@@ -59,7 +59,7 @@ namespace FarmASU.UI
         {
             if (_inventory != null)
             {
-                _inventory.OnInventoryUpdated -= RefreshAllSlots;
+                _inventory.OnInventoryUpdated -= HandleInventoryUpdated;
                 _inventory.OnSlotChanged -= OnInventorySlotChanged;
             }
 
@@ -147,6 +147,12 @@ namespace FarmASU.UI
             {
                 UpdateSlotView(i);
             }
+        }
+
+        private void HandleInventoryUpdated()
+        {
+            RefreshAllSlots();
+            NotifySelectionChanged();
         }
 
         private void OnInventorySlotChanged(int index, InventorySlot slot)

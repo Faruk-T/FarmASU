@@ -5483,6 +5483,7 @@ MonoBehaviour:
     GoldCost: 250
     WorldSize: {x: 3.2, y: 2.4, z: 3.2}
     StructureColor: {r: 0.68235296, g: 0.24313726, b: 0.1882353, a: 1}
+    StructurePrefab: {fileID: 999493941019708863, guid: b21c5c30ee76d5c40b4542ae2d7a7efb, type: 3}
   - Id: house_upgrade
     DisplayName: "Ev Y\xFCkseltme"
     Category: 2
@@ -5493,6 +5494,7 @@ MonoBehaviour:
     GoldCost: 1000
     WorldSize: {x: 3.6, y: 2.8, z: 3.6}
     StructureColor: {r: 0.83137256, g: 0.69803923, b: 0.5254902, a: 1}
+    StructurePrefab: {fileID: 7412152356491488860, guid: d8e2f034cd3329747ab166a9aec56263, type: 3}
   - Id: well
     DisplayName: Kuyu
     Category: 2
@@ -5503,6 +5505,7 @@ MonoBehaviour:
     GoldCost: 150
     WorldSize: {x: 1.5, y: 1.8, z: 1.5}
     StructureColor: {r: 0.57254905, g: 0.59607846, b: 0.627451, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: scarecrow
     DisplayName: Korkuluk
     Category: 2
@@ -5513,6 +5516,7 @@ MonoBehaviour:
     GoldCost: 50
     WorldSize: {x: 0.8, y: 1.9, z: 0.8}
     StructureColor: {r: 0.7764706, g: 0.5411765, b: 0.25882354, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: wood_fence
     DisplayName: "Ah\u015Fap \xC7it"
     Category: 0
@@ -5523,6 +5527,7 @@ MonoBehaviour:
     GoldCost: 10
     WorldSize: {x: 1.8, y: 1.1, z: 0.25}
     StructureColor: {r: 0.57254905, g: 0.38431373, b: 0.21176471, a: 1}
+    StructurePrefab: {fileID: 4931928089716381425, guid: 656b6163bad746047a1600341273ce43, type: 3}
   - Id: fence_gate
     DisplayName: "\xC7it Kap\u0131s\u0131"
     Category: 0
@@ -5533,6 +5538,7 @@ MonoBehaviour:
     GoldCost: 20
     WorldSize: {x: 1.8, y: 1.2, z: 0.3}
     StructureColor: {r: 0.65882355, g: 0.44705883, b: 0.2509804, a: 1}
+    StructurePrefab: {fileID: 9165928994429405189, guid: 711c3152014d6264c8f34e11675a7fea, type: 3}
   - Id: stone_wall
     DisplayName: "Ta\u015F Duvar"
     Category: 0
@@ -5543,6 +5549,7 @@ MonoBehaviour:
     GoldCost: 25
     WorldSize: {x: 1.8, y: 1.2, z: 0.4}
     StructureColor: {r: 0.5568628, g: 0.5803922, b: 0.6117647, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: corner_post
     DisplayName: "K\xF6\u015Fe Dire\u011Fi"
     Category: 0
@@ -5553,6 +5560,7 @@ MonoBehaviour:
     GoldCost: 5
     WorldSize: {x: 0.4, y: 1.3, z: 0.4}
     StructureColor: {r: 0.49411765, g: 0.32156864, b: 0.16470589, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: soil_plot
     DisplayName: Tarla Parseli
     Category: 1
@@ -5563,6 +5571,7 @@ MonoBehaviour:
     GoldCost: 15
     WorldSize: {x: 1.6, y: 0.2, z: 1.6}
     StructureColor: {r: 0.4, g: 0.2784314, b: 0.16862746, a: 1}
+    StructurePrefab: {fileID: 3229283027492508693, guid: 9018c66844beb7e40bbbb6514d05d8a2, type: 3}
   - Id: compost_bin
     DisplayName: "G\xFCbre Kutusu"
     Category: 1
@@ -5573,6 +5582,7 @@ MonoBehaviour:
     GoldCost: 40
     WorldSize: {x: 1.2, y: 1, z: 1.2}
     StructureColor: {r: 0.5411765, g: 0.3764706, b: 0.21176471, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: water_trough
     DisplayName: "Sulama Yala\u011F\u0131"
     Category: 1
@@ -5583,6 +5593,7 @@ MonoBehaviour:
     GoldCost: 60
     WorldSize: {x: 1.8, y: 0.7, z: 0.9}
     StructureColor: {r: 0.5019608, g: 0.5647059, b: 0.61960787, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: storage_chest
     DisplayName: "Tarla Sand\u0131\u011F\u0131"
     Category: 1
@@ -5593,6 +5604,7 @@ MonoBehaviour:
     GoldCost: 50
     WorldSize: {x: 1.1, y: 0.8, z: 0.8}
     StructureColor: {r: 0.61960787, g: 0.41568628, b: 0.21960784, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: stone_path
     DisplayName: "Ta\u015F Yol"
     Category: 3
@@ -5603,6 +5615,7 @@ MonoBehaviour:
     GoldCost: 5
     WorldSize: {x: 1.4, y: 0.1, z: 1.4}
     StructureColor: {r: 0.65882355, g: 0.68235296, b: 0.7137255, a: 1}
+    StructurePrefab: {fileID: 6056076436944573850, guid: a90a2b9871d26fa4cac56088d33ecb01, type: 3}
   - Id: wood_bench
     DisplayName: "Ah\u015Fap Bank"
     Category: 3
@@ -5613,6 +5626,7 @@ MonoBehaviour:
     GoldCost: 30
     WorldSize: {x: 1.8, y: 0.8, z: 0.7}
     StructureColor: {r: 0.5647059, g: 0.36862746, b: 0.20392157, a: 1}
+    StructurePrefab: {fileID: 3385296856160597436, guid: 911fba9752591434e86b6428739eabfd, type: 3}
   - Id: lantern_post
     DisplayName: "Fener Dire\u011Fi"
     Category: 3
@@ -5623,6 +5637,7 @@ MonoBehaviour:
     GoldCost: 45
     WorldSize: {x: 0.4, y: 2.2, z: 0.4}
     StructureColor: {r: 0.9098039, g: 0.7372549, b: 0.3372549, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: flower_box
     DisplayName: "\xC7i\xE7eklik"
     Category: 3
@@ -5633,6 +5648,7 @@ MonoBehaviour:
     GoldCost: 20
     WorldSize: {x: 1.2, y: 0.6, z: 0.6}
     StructureColor: {r: 0.4627451, g: 0.65882355, b: 0.2901961, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: chicken_coop
     DisplayName: "Tavuk K\xFCmesi"
     Category: 4
@@ -5643,6 +5659,7 @@ MonoBehaviour:
     GoldCost: 180
     WorldSize: {x: 2.4, y: 1.8, z: 2.2}
     StructureColor: {r: 0.7764706, g: 0.5019608, b: 0.28235295, a: 1}
+    StructurePrefab: {fileID: 969850097127651978, guid: 2f8925fcc1ab6b544be92821844391b8, type: 3}
   - Id: feed_trough
     DisplayName: Yemlik
     Category: 4
@@ -5653,6 +5670,7 @@ MonoBehaviour:
     GoldCost: 35
     WorldSize: {x: 1.6, y: 0.6, z: 0.7}
     StructureColor: {r: 0.63529414, g: 0.44705883, b: 0.24313726, a: 1}
+    StructurePrefab: {fileID: 0}
   - Id: beehive
     DisplayName: "Ar\u0131 Kovan\u0131"
     Category: 4
@@ -5663,6 +5681,7 @@ MonoBehaviour:
     GoldCost: 90
     WorldSize: {x: 0.9, y: 1.2, z: 0.9}
     StructureColor: {r: 0.85490197, g: 0.68235296, b: 0.28235295, a: 1}
+    StructurePrefab: {fileID: 4538015939788733979, guid: 5d1e67ad996f77e4a87a9b6e68707f07, type: 3}
   - Id: animal_pen
     DisplayName: "Hayvan A\u011F\u0131l\u0131"
     Category: 4
@@ -5673,6 +5692,7 @@ MonoBehaviour:
     GoldCost: 220
     WorldSize: {x: 3, y: 1.4, z: 3}
     StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    StructurePrefab: {fileID: 0}
 --- !u!1 &5323391720960875481
 GameObject:
   m_ObjectHideFlags: 0

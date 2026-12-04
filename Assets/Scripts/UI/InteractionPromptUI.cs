@@ -90,6 +90,16 @@ namespace FarmASU.UI
             bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
             bool shouldShow = !modalOpen && !buildOpen && (_isShowing || !string.IsNullOrEmpty(_overridePrompt));
 
+            // Keep prompt text live-updated when the player switches Hotbar tools while standing near a target
+            if (_isShowing && _detector != null && _detector.CurrentTarget != null)
+            {
+                string livePrompt = _detector.CurrentTarget.InteractionPrompt;
+                if (!string.IsNullOrEmpty(livePrompt))
+                {
+                    ApplyPromptText(livePrompt);
+                }
+            }
+
             if (_canvasGroup != null)
             {
                 float targetAlpha = shouldShow ? 1.0f : 0.0f;
@@ -182,7 +192,24 @@ namespace FarmASU.UI
             if (_actionText != null)
             {
                 string cleaned = rawPrompt.Replace("[E]", "").Trim();
+                _actionText.enableAutoSizing = true;
+                _actionText.fontSizeMin = 15f;
+                _actionText.fontSizeMax = 24f;
+                _actionText.textWrappingMode = TextWrappingModes.NoWrap;
+                _actionText.overflowMode = TextOverflowModes.Ellipsis;
                 _actionText.text = cleaned;
+
+                // Dynamically expand wooden plank width to fit longer prompts on a crisp single line
+                RectTransform rootRt = transform as RectTransform;
+                if (rootRt != null)
+                {
+                    float prefW = _actionText.GetPreferredValues(cleaned, 1000f, 54f).x;
+                    float targetW = Mathf.Clamp(prefW + 104f, 268f, 540f);
+                    if (Mathf.Abs(rootRt.sizeDelta.x - targetW) > 1f)
+                    {
+                        rootRt.sizeDelta = new Vector2(targetW, rootRt.sizeDelta.y);
+                    }
+                }
             }
 
             if (_keyBadgeText != null)

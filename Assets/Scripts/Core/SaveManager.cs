@@ -14,6 +14,7 @@ namespace FarmASU.Core
     public class SaveManager : MonoBehaviour
     {
         public static SaveManager Instance { get; private set; }
+        public static int PendingLoadSlotOnStart { get; set; } = -1;
 
         [Header("System References")]
         [Tooltip("Active player controller reference.")]
@@ -48,6 +49,19 @@ namespace FarmASU.Core
 
             Instance = this;
             ResolveReferences();
+        }
+
+        private void Start()
+        {
+            if (PendingLoadSlotOnStart >= 0)
+            {
+                int slotToLoad = PendingLoadSlotOnStart;
+                PendingLoadSlotOnStart = -1;
+                if (HasSaveFile(slotToLoad))
+                {
+                    LoadGame(slotToLoad);
+                }
+            }
         }
 
         private void OnDestroy()
