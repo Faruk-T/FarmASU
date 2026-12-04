@@ -75,52 +75,12 @@ namespace FarmASU.Editor
 
         private static ShopUI.ShopCatalogItem[] EnsureShopCatalog(UIRusticArtGenerator.ArtBundle art, ItemDatabase db)
         {
-            ItemDefinition tomatoSeed = CreateOrUpdateItem("tomato_seed", "Domates Tohumu", 99, art.ShopTomatoSeedIcon, ItemCategory.Seed, "Baharda ekilen sulu domates tohumu.", 10);
-            ItemDefinition cowMilk = CreateOrUpdateItem("cow_milk", "İnek Sütü", 99, art.ShopMilkIcon, ItemCategory.Crop, "Çiftlikten taze sağılmış günlük inek sütü.", 75);
-            ItemDefinition wool = CreateOrUpdateItem("wool", "Yün", 99, art.ShopWoolIcon, ItemCategory.Resource, "Yumuşacık temiz koyun yünü.", 55);
-            ItemDefinition strawberry = CreateOrUpdateItem("strawberry", "Çilek", 99, art.ShopStrawberryIcon, ItemCategory.Crop, "Tatlı ve taze bahar çileği.", 22);
+            CreateOrUpdateItem("tomato_seed", "Domates Tohumu", 99, art.ShopTomatoSeedIcon, ItemCategory.Seed, "Baharda ekilen sulu domates tohumu.", 10);
+            CreateOrUpdateItem("cow_milk", "İnek Sütü", 99, art.ShopMilkIcon, ItemCategory.Crop, "Çiftlikten taze sağılmış günlük inek sütü.", 75);
+            CreateOrUpdateItem("wool", "Yün", 99, art.ShopWoolIcon, ItemCategory.Resource, "Yumuşacık temiz koyun yünü.", 55);
+            CreateOrUpdateItem("strawberry", "Çilek", 99, art.ShopStrawberryIcon, ItemCategory.Crop, "Tatlı ve taze bahar çileği.", 22);
 
-            ItemDefinition wheatSeed = db != null ? db.GetItem("wheat_seed_bag") : null;
-            ItemDefinition carrotSeed = db != null ? db.GetItem("carrot_seeds") : null;
-
-            if (db != null)
-            {
-                SerializedObject dbSo = new SerializedObject(db);
-                SerializedProperty itemsProp = dbSo.FindProperty("_items");
-                List<ItemDefinition> list = new List<ItemDefinition>();
-                for (int i = 0; i < itemsProp.arraySize; i++)
-                {
-                    ItemDefinition existing = itemsProp.GetArrayElementAtIndex(i).objectReferenceValue as ItemDefinition;
-                    if (existing != null && !list.Contains(existing)) list.Add(existing);
-                }
-
-                ItemDefinition[] toAdd = { tomatoSeed, cowMilk, wool, strawberry };
-                foreach (ItemDefinition def in toAdd)
-                {
-                    if (def != null && !list.Contains(def)) list.Add(def);
-                }
-
-                itemsProp.arraySize = list.Count;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    itemsProp.GetArrayElementAtIndex(i).objectReferenceValue = list[i];
-                }
-                dbSo.ApplyModifiedPropertiesWithoutUndo();
-                EditorUtility.SetDirty(db);
-            }
-
-            var catalog = new List<ShopUI.ShopCatalogItem>
-            {
-                new ShopUI.ShopCatalogItem { Item = tomatoSeed, BuyPrice = 20 },
-                new ShopUI.ShopCatalogItem { Item = cowMilk, BuyPrice = 150 },
-                new ShopUI.ShopCatalogItem { Item = wool, BuyPrice = 110 },
-                new ShopUI.ShopCatalogItem { Item = strawberry, BuyPrice = 40 }
-            };
-
-            if (wheatSeed != null) catalog.Add(new ShopUI.ShopCatalogItem { Item = wheatSeed, BuyPrice = 12 });
-            if (carrotSeed != null) catalog.Add(new ShopUI.ShopCatalogItem { Item = carrotSeed, BuyPrice = 15 });
-
-            return catalog.ToArray();
+            return ShopCatalogDefaults.BuildFromDatabase(db);
         }
 
         private static ItemDefinition CreateOrUpdateItem(

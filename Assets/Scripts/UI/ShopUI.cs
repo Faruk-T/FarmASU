@@ -164,6 +164,8 @@ namespace FarmASU.UI
                 }
             }
 
+            EnsureFarmingBuyCatalog();
+
             if (_closeButton != null)
             {
                 _closeButton.onClick.RemoveAllListeners();
@@ -507,6 +509,28 @@ namespace FarmASU.UI
         private void HandleGoldChanged(int _)
         {
             if (IsOpen) RefreshGoldHeader();
+        }
+
+        /// <summary>
+        /// Older ShopUI prefabs only had demo goods (wool/milk). Merge in farming essentials from ItemDatabase when missing.
+        /// </summary>
+        private void EnsureFarmingBuyCatalog()
+        {
+            if (ShopCatalogDefaults.CatalogHasFarmingEssentials(_buyCatalog))
+            {
+                return;
+            }
+
+            if (_itemDatabase == null)
+            {
+                return;
+            }
+
+            ShopUI.ShopCatalogItem[] merged = ShopCatalogDefaults.BuildFromDatabase(_itemDatabase);
+            if (merged.Length > 0)
+            {
+                _buyCatalog = merged;
+            }
         }
     }
 }
