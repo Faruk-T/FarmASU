@@ -13,7 +13,7 @@ namespace FarmASU.UI
         {
             if (text == null) return;
 
-            text.enableWordWrapping = false;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.enableAutoSizing = true;
             text.fontSizeMin = 14f;
@@ -24,9 +24,8 @@ namespace FarmASU.UI
         {
             if (text == null) return;
 
-            text.enableWordWrapping = true;
-            text.overflowMode = TextOverflowModes.Ellipsis;
             text.textWrappingMode = TextWrappingModes.Normal;
+            text.overflowMode = TextOverflowModes.Ellipsis;
             text.enableAutoSizing = true;
             text.fontSizeMin = compact ? 10f : 11f;
             text.fontSizeMax = compact ? 14f : 16f;
