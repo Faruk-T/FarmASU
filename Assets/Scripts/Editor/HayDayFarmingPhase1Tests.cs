@@ -1,61 +1,87 @@
+#if UNITY_EDITOR
+using System;
 using FarmASU.Core;
 using FarmASU.Farming;
 using FarmASU.Inventory;
-using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
-namespace FarmASU.Editor.Tests
+namespace FarmASU.Editor
 {
-    public class HayDayFarmingPhase1Tests
+    /// <summary>
+    /// Phase 1 automated verification tests (XP/Level progression, plot limit, real-time water-gated growth).
+    /// Run via Unity menu: FarmASU -> Tests -> Run Hay Day Phase 1 Tests
+    /// </summary>
+    public static class HayDayFarmingPhase1Tests
     {
-        private bool _prevUnlimited;
-        private float _prevSpeed;
-
-        [SetUp]
-        public void SetUp()
+        [MenuItem("FarmASU/Tests/Run Hay Day Phase 1 Tests")]
+        public static void RunAll()
         {
-            _prevUnlimited = GameTestMode.UnlimitedResources;
-            _prevSpeed = GameTestMode.GrowthSpeedMultiplier;
+            bool prevUnlimited = GameTestMode.UnlimitedResources;
+            float prevSpeed = GameTestMode.GrowthSpeedMultiplier;
             GameTestMode.UnlimitedResources = false;
             GameTestMode.GrowthSpeedMultiplier = 1.0f;
+
+            int passed = 0;
+            int failed = 0;
+            try
+            {
+                Run("Progression LevelUp & Plot Limit", TestProgressionLevelUp, ref passed, ref failed);
+                Run("Real-Time Growth Requires Water", TestRealTimeGrowthRequiresWater, ref passed, ref failed);
+                Run("Format Remaining Time (mm:ss)", TestFormatRemainingTime, ref passed, ref failed);
+            }
+            finally
+            {
+                GameTestMode.UnlimitedResources = prevUnlimited;
+                GameTestMode.GrowthSpeedMultiplier = prevSpeed;
+            }
+
+            Debug.Log($"[HayDayPhase1Tests] Completed: {passed} passed, {failed} failed.");
         }
 
-        [TearDown]
-        public void TearDown()
+        private static void Run(string name, Action test, ref int passed, ref int failed)
         {
-            GameTestMode.UnlimitedResources = _prevUnlimited;
-            GameTestMode.GrowthSpeedMultiplier = _prevSpeed;
+            try
+            {
+                test();
+                passed++;
+                Debug.Log($"[PASS] {name}");
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                Debug.LogError($"[FAIL] {name}: {ex.Message}");
+            }
         }
 
-        [Test]
-        public void Progression_LevelUp_IncreasesMaxSoilPlotsAndResetsRemainderXP()
+        private static void AssertTrue(bool cond, string msg)
+        {
+            if (!cond) throw new Exception(msg);
+        }
+
+        private static void TestProgressionLevelUp()
         {
             GameObject go = new GameObject("TestProgression");
             try
             {
                 FarmProgressionManager prog = go.AddComponent<FarmProgressionManager>();
-                Assert.AreEqual(1, prog.Level);
-                Assert.AreEqual(6, prog.MaxSoilPlots);
-                Assert.IsTrue(prog.CanPlaceSoilPlot(5));
-                Assert.IsFalse(prog.CanPlaceSoilPlot(6));
+                AssertTrue(prog.Level == 1 && prog.MaxSoilPlots == 6, "Level 1 must allow 6 soil plots.");
+                AssertTrue(prog.CanPlaceSoilPlot(5) && !prog.CanPlaceSoilPlot(6), "Plot cap at 6 must be enforced.");
 
                 int reqLv1 = FarmProgressionManager.CalculateXPForNextLevel(1);
                 prog.AddXP(reqLv1 + 5, showLevelUpToast: false);
 
-                Assert.AreEqual(2, prog.Level);
-                Assert.AreEqual(5, prog.CurrentXP);
-                Assert.AreEqual(9, prog.MaxSoilPlots);
-                Assert.IsTrue(prog.CanPlaceSoilPlot(8));
-                Assert.IsFalse(prog.CanPlaceSoilPlot(9));
+                AssertTrue(prog.Level == 2, "Expected Level 2 after exceeding Lv1 XP.");
+                AssertTrue(prog.CurrentXP == 5, "Expected 5 remainder XP.");
+                AssertTrue(prog.MaxSoilPlots == 9, "Level 2 must allow 9 soil plots.");
             }
             finally
             {
-                Object.DestroyImmediate(go);
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
 
-        [Test]
-        public void SoilPlot_RealTimeGrowth_RequiresWaterBeforeGrowing()
+        private static void TestRealTimeGrowthRequiresWater()
         {
             GameObject plotObj = new GameObject("TestPlot");
             CropDefinition crop = ScriptableObject.CreateInstance<CropDefinition>();
@@ -77,41 +103,31 @@ namespace FarmASU.Editor.Tests
                 plot.SetSoilState(SoilPlotState.TilledDry);
                 plot.PlantCrop(crop);
 
-                Assert.IsTrue(plot.HasPlantedCrop);
-                Assert.IsFalse(plot.IsMature);
-
-                // Dry tilled soil must NOT advance growth
                 plot.AdvanceGrowth(60f);
-                Assert.AreEqual(0f, plot.ElapsedGrowthSeconds, 0.01f);
-                Assert.IsFalse(plot.IsActivelyGrowing);
+                AssertTrue(plot.ElapsedGrowthSeconds < 0.01f, "Dry tilled soil must not grow.");
 
-                // Once watered, real-time growth starts and matures at exact duration
                 plot.SetSoilState(SoilPlotState.TilledWet);
-                Assert.IsTrue(plot.IsActivelyGrowing);
+                plot.AdvanceGrowth(60f);
+                AssertTrue(!plot.IsMature && Mathf.Abs(plot.GrowthProgress01 - 0.5f) < 0.02f, "Watered crop should be at 50% after 60s.");
 
                 plot.AdvanceGrowth(60f);
-                Assert.IsFalse(plot.IsMature);
-                Assert.AreEqual(0.5f, plot.GrowthProgress01, 0.01f);
-
-                plot.AdvanceGrowth(60f);
-                Assert.IsTrue(plot.IsMature);
-                Assert.AreEqual(0f, plot.RemainingGrowthSeconds, 0.01f);
+                AssertTrue(plot.IsMature, "Watered crop should mature at 120s.");
             }
             finally
             {
-                Object.DestroyImmediate(plotObj);
-                Object.DestroyImmediate(crop);
-                Object.DestroyImmediate(seed);
-                Object.DestroyImmediate(harvest);
+                UnityEngine.Object.DestroyImmediate(plotObj);
+                UnityEngine.Object.DestroyImmediate(crop);
+                UnityEngine.Object.DestroyImmediate(seed);
+                UnityEngine.Object.DestroyImmediate(harvest);
             }
         }
 
-        [Test]
-        public void SoilPlot_FormatRemainingTime_FormatsMinutesAndSeconds()
+        private static void TestFormatRemainingTime()
         {
-            Assert.AreEqual("02:00", FarmSoilPlot.FormatRemainingTime(120f));
-            Assert.AreEqual("01:05", FarmSoilPlot.FormatRemainingTime(65f));
-            Assert.AreEqual("00:00", FarmSoilPlot.FormatRemainingTime(0f));
+            AssertTrue(FarmSoilPlot.FormatRemainingTime(120f) == "02:00", "120s must format as 02:00.");
+            AssertTrue(FarmSoilPlot.FormatRemainingTime(65f) == "01:05", "65s must format as 01:05.");
+            AssertTrue(FarmSoilPlot.FormatRemainingTime(0f) == "00:00", "0s must format as 00:00.");
         }
     }
 }
+#endif

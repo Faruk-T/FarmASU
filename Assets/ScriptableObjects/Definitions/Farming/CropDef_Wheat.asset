@@ -16,8 +16,14 @@ MonoBehaviour:
   _displayName: "Bu\u011Fday"
   _seedItem: {fileID: 11400000, guid: 9e98444e7be4b364abc75e2c022983cd, type: 2}
   _harvestItem: {fileID: 11400000, guid: 8ab974981fa6eca48bb3d3cac2f44dc9, type: 2}
-  _growthDays: 3
-  _minYield: 2
-  _maxYield: 3
+  _growthDurationSeconds: 120
+  _waterSpeedMultiplier: 1.5
+  _growthDays: 2
+  _minYield: 1
+  _maxYield: 2
+  _minSeedReturn: 1
+  _maxSeedReturn: 2
+  _unlockLevel: 1
+  _harvestXP: 2
   _requiresSickle: 1
   _visualPrefab: {fileID: 3684815489857984283, guid: 4e16be76ce4cf9d488f66c01385b191f, type: 3}

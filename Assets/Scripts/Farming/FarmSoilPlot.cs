@@ -366,6 +366,14 @@ namespace FarmASU.Farming
                 ToastType.Success,
                 harvested.HarvestItem != null ? harvested.HarvestItem.Icon : null);
 
+            // Hay Day bonus drop: periodically drop a Silo/Barn upgrade material (Çivi, Vida, Kalas, Cıvata, Bant)
+            ItemDatabase itemDb = _hotbar != null ? _hotbar.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+            ItemDefinition bonusMat = FarmStorageManager.EnsureInstance()?.RollHarvestBonusMaterial(_inventory, itemDb);
+            if (bonusMat != null)
+            {
+                ToastNotificationUI.Show($"Bonus Yükseltme Malzemesi: +1 {bonusMat.DisplayName}!", ToastType.Info, bonusMat.Icon);
+            }
+
             ClearCropVisual();
             _plantedCrop = null;
             _elapsedGrowthSeconds = 0f;
