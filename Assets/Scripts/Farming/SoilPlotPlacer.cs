@@ -17,7 +17,7 @@ namespace FarmASU.Farming
     public class SoilPlotPlacer : MonoBehaviour
     {
         public const string DrySoilItemId = "soil_untilled";
-        private const float GridStep = 1.44f;
+        private const float GridStep = 1.50f;
 
         public static SoilPlotPlacer Instance { get; private set; }
 

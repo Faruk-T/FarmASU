@@ -457,8 +457,8 @@ namespace FarmASU.UI
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
             Vector3 hitPt = RaycastTerrainSurface(ray);
-            float gx = Mathf.Round(hitPt.x / 1.44f) * 1.44f;
-            float gz = Mathf.Round(hitPt.z / 1.44f) * 1.44f;
+            float gx = Mathf.Round(hitPt.x / 1.50f) * 1.50f;
+            float gz = Mathf.Round(hitPt.z / 1.50f) * 1.50f;
 
             SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
 
