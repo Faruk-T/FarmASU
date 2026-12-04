@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Inventory;
@@ -79,21 +80,14 @@ namespace FarmASU.Farming
         private void OnEnable()
         {
             ActivePlots.Add(this);
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            SubscribeToDayChanges();
         }
 
         private void Start()
         {
             ResolvePlayerReferences();
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            SubscribeToDayChanges();
+            StartCoroutine(EnsureDayChangeSubscriptionWhenReady());
 
             EnsureOrganicTerrainSurface();
             ApplySoilVisualState();
@@ -292,16 +286,55 @@ namespace FarmASU.Farming
             // Watered crops advance 1 growth day overnight!
             if (_plantedCrop != null && !IsMature && _state == SoilPlotState.TilledWet)
             {
+                int previousGrowth = _growthDay;
                 _growthDay = Mathf.Min(_plantedCrop.GrowthDays, _growthDay + 1);
                 UpdateCropStageVisual();
-            }
 
+                if (_growthDay > previousGrowth)
+                {
+                    if (IsMature)
+                    {
+                        ToastNotificationUI.Show(
+                            $"{_plantedCrop.DisplayName} olgunlaştı! Hasat edebilirsin.",
+                            ToastType.Success,
+                            _plantedCrop.HarvestItem != null ? _plantedCrop.HarvestItem.Icon : null);
+                    }
+                    else
+                    {
+                        ToastNotificationUI.Show(
+                            $"{_plantedCrop.DisplayName} büyüdü ({_growthDay}/{_plantedCrop.GrowthDays} gün).",
+                            ToastType.Info);
+                    }
+                }
+            }
             // Morning evaporation: watered tilled soil returns to TilledDry (unless crop just matured, still TilledDry)
             if (_state == SoilPlotState.TilledWet)
             {
                 _state = SoilPlotState.TilledDry;
                 ApplySoilVisualState();
             }
+        }
+
+        private void SubscribeToDayChanges()
+        {
+            if (TimeManager.Instance == null)
+            {
+                return;
+            }
+
+            TimeManager.Instance.OnDayChanged -= HandleDayChanged;
+            TimeManager.Instance.OnDayChanged += HandleDayChanged;
+        }
+
+        private IEnumerator EnsureDayChangeSubscriptionWhenReady()
+        {
+            const int maxFrames = 180;
+            for (int i = 0; i < maxFrames && TimeManager.Instance == null; i++)
+            {
+                yield return null;
+            }
+
+            SubscribeToDayChanges();
         }
 
         private void UpdateCropStageVisual()
