@@ -242,16 +242,28 @@ namespace FarmASU.UI
             }
         }
 
+        public void RefreshInputLockState()
+        {
+            ApplyGameplayOrModalState();
+        }
+
         private void ApplyGameplayOrModalState()
         {
             ResolvePlayer();
             bool modalOpen = IsAnyModalOpen;
+            bool isBuildPlacingOnly = modalOpen
+                && _openModals.Count == 1
+                && BuildMenuUI.Instance != null
+                && ReferenceEquals(_openModals[0], BuildMenuUI.Instance)
+                && BuildMenuUI.Instance.IsPlacing;
+
+            bool lockGameplay = modalOpen && !isBuildPlacingOnly;
 
             if (_playerController != null)
             {
-                _playerController.SetInputLocked(modalOpen);
-                Cursor.lockState = modalOpen ? CursorLockMode.None : CursorLockMode.Locked;
-                Cursor.visible = modalOpen;
+                _playerController.SetInputLocked(lockGameplay);
+                Cursor.lockState = lockGameplay ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = lockGameplay;
             }
             else
             {
