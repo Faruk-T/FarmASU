@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FarmASU.Core;
 using FarmASU.Player;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -50,6 +51,7 @@ namespace FarmASU.UI
         {
             ResolvePlayer();
             ApplyGameplayOrModalState();
+            GameplayClockCoordinator.SyncFromOpenModals(_openModals);
         }
 
         private void OnDestroy()
@@ -129,6 +131,7 @@ namespace FarmASU.UI
             }
 
             ApplyGameplayOrModalState();
+            GameplayClockCoordinator.SyncFromOpenModals(_openModals);
             OnModalStateChanged?.Invoke(IsAnyModalOpen);
         }
 
@@ -147,6 +150,7 @@ namespace FarmASU.UI
             }
 
             ApplyGameplayOrModalState();
+            GameplayClockCoordinator.SyncFromOpenModals(_openModals);
             OnModalStateChanged?.Invoke(IsAnyModalOpen);
         }
 
@@ -198,6 +202,7 @@ namespace FarmASU.UI
 
             _openModals.Clear();
             ApplyGameplayOrModalState();
+            GameplayClockCoordinator.SyncFromOpenModals(_openModals);
             OnModalStateChanged?.Invoke(false);
         }
 

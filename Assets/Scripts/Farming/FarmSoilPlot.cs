@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Inventory;
@@ -30,6 +31,11 @@ namespace FarmASU.Farming
         public const string SickleItemId = "scythe";
         public const float PlotGridStep = 1.50f;
 
+        public const float HoldTillSeconds = 0.85f;
+        public const float HoldWaterSeconds = 0.7f;
+        public const float HoldPlantSeconds = 0.8f;
+        public const float HoldHarvestSeconds = 1.0f;
+
         private static readonly HashSet<FarmSoilPlot> ActivePlots = new HashSet<FarmSoilPlot>();
         private static readonly int NeighborsPropId = Shader.PropertyToID("_Neighbors");
         private static Material s_organicUntilledMat;
@@ -50,6 +56,7 @@ namespace FarmASU.Farming
         [SerializeField] private CropDefinition _plantedCrop;
         [SerializeField] private float _elapsedGrowthSeconds;
         [SerializeField] private int _growthDay;
+        [SerializeField] private int _wateredHoursAccumulated;
 
         private CropVisualizer _activeCropVisualizer;
         private HotbarController _hotbar;
@@ -81,7 +88,42 @@ namespace FarmASU.Farming
         public string CropDisplayName => _plantedCrop != null ? _plantedCrop.DisplayName : GetSoilStateTitle();
         public string FormattedRemainingTime => FormatRemainingTime(EffectiveRemainingSeconds);
 
-        public string InteractionPrompt => BuildContextualPrompt();
+        public string InteractionPrompt
+        {
+            get
+            {
+                ResolvePlayerReferences();
+                string prompt = BuildContextualPrompt();
+                GameObject interactor = _playerController != null ? _playerController.gameObject : null;
+                if (interactor != null && GetInteractHoldDuration(interactor) > 0.01f)
+                {
+                    return $"{prompt} · Basılı tut";
+                }
+
+                return prompt;
+            }
+        }
+
+        /// <summary>True when another plot already occupies this 1.5m farm grid cell.</summary>
+        public static bool IsGridCellOccupied(Vector3 worldPos)
+        {
+            float sx = Mathf.Round(worldPos.x / PlotGridStep) * PlotGridStep;
+            float sz = Mathf.Round(worldPos.z / PlotGridStep) * PlotGridStep;
+            float tol = PlotGridStep * 0.35f;
+
+            foreach (FarmSoilPlot plot in ActivePlots)
+            {
+                if (plot == null) continue;
+                float dx = Mathf.Abs(plot.transform.position.x - sx);
+                float dz = Mathf.Abs(plot.transform.position.z - sz);
+                if (dx < tol && dz < tol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         public static string FormatRemainingTime(float seconds)
         {
@@ -160,6 +202,84 @@ namespace FarmASU.Farming
         public bool CanInteract(GameObject interactor)
         {
             return true;
+        }
+
+        /// <summary>Seconds to hold Interact; 0 means instant (info toasts, wrong tool).</summary>
+        public float GetInteractHoldDuration(GameObject interactor)
+        {
+            return TryGetChargedFarmAction(interactor, out FarmChargedAction action)
+                ? action.HoldSeconds
+                : 0f;
+        }
+
+        private struct FarmChargedAction
+        {
+            public float HoldSeconds;
+        }
+
+        private bool TryGetChargedFarmAction(GameObject interactor, out FarmChargedAction action)
+        {
+            action = default;
+            ResolvePlayerReferences();
+            ItemDefinition heldItem = GetCurrentlyHeldItem();
+            string heldId = heldItem != null ? heldItem.Id : string.Empty;
+
+            if (_state == SoilPlotState.Untilled)
+            {
+                if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    action.HoldSeconds = HoldTillSeconds;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (_plantedCrop != null && IsMature)
+            {
+                if (_plantedCrop.RequiresSickle &&
+                    !string.Equals(heldId, SickleItemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                action.HoldSeconds = HoldHarvestSeconds;
+                return true;
+            }
+
+            if (string.Equals(heldId, WateringCanItemId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_state == SoilPlotState.TilledWet)
+                {
+                    return false;
+                }
+
+                if (_wateringCan != null && _wateringCan.CurrentWater <= 0)
+                {
+                    return false;
+                }
+
+                action.HoldSeconds = HoldWaterSeconds;
+                return true;
+            }
+
+            if (_plantedCrop == null)
+            {
+                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
+                if (seedCrop != null)
+                {
+                    if (!GameTestMode.UnlimitedResources &&
+                        (_inventory == null || !_inventory.HasItem(heldId, 1)))
+                    {
+                        return false;
+                    }
+
+                    action.HoldSeconds = HoldPlantSeconds;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void Interact(GameObject interactor)
@@ -297,6 +417,7 @@ namespace FarmASU.Farming
             _plantedCrop = crop;
             _elapsedGrowthSeconds = 0f;
             _growthDay = 0;
+            _wateredHoursAccumulated = 0;
 
             ClearCropVisual();
 

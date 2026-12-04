@@ -178,17 +178,7 @@ namespace FarmASU.Editor
             GameObject soilPlotPrefab = BuildThreeStateSoilPlotPrefab(matUntilled, matTilledDry, matTilledWet, cropDb);
 
             // 8. Wire ShopUI catalog (both Prefab and Scene instance)
-            ShopUI.ShopCatalogItem[] shopCatalog =
-            {
-                new ShopUI.ShopCatalogItem { Item = itemDrySoil, BuyPrice = 15 },
-                new ShopUI.ShopCatalogItem { Item = itemHoe, BuyPrice = 40 },
-                new ShopUI.ShopCatalogItem { Item = itemWateringCan, BuyPrice = 60 },
-                new ShopUI.ShopCatalogItem { Item = itemSickle, BuyPrice = 50 },
-                new ShopUI.ShopCatalogItem { Item = seedWheat, BuyPrice = 10 },
-                new ShopUI.ShopCatalogItem { Item = seedBarley, BuyPrice = 12 },
-                new ShopUI.ShopCatalogItem { Item = seedCorn, BuyPrice = 18 },
-                new ShopUI.ShopCatalogItem { Item = seedTomato, BuyPrice = 20 }
-            };
+            ShopUI.ShopCatalogItem[] shopCatalog = ShopCatalogDefaults.BuildFromDatabase(itemDb);
             WireShopCatalog(shopCatalog, itemDb);
 
             // 9. Wire BuildMenuUI real 3D Aletheia prefabs

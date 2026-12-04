@@ -22,17 +22,21 @@ namespace FarmASU.Farming
         [SerializeField] private ItemDefinition _harvestItem;
 
         [Header("Growth & Harvest Rules (Hay Day Real-Time)")]
-        [Tooltip("Real-time seconds required to reach full maturity without watering boost (e.g. 120 = 2 min).")]
+        [Tooltip("Real-time seconds required to reach full maturity while watered (e.g. 120 = 2 min).")]
         [Range(10f, 7200f)]
         [SerializeField] private float _growthDurationSeconds = 120f;
 
-        [Tooltip("Growth speed multiplier when the soil is tilled and watered (1.5 = +50% faster).")]
+        [Tooltip("Growth speed multiplier when soil is watered.")]
         [Range(1.0f, 3.0f)]
         [SerializeField] private float _waterSpeedMultiplier = 1.5f;
 
-        [Tooltip("Legacy day count retained for backwards compatibility with existing assets.")]
+        [Tooltip("Legacy day/stage count retained for backwards compatibility with existing assets.")]
         [Range(1, 14)]
         [SerializeField] private int _growthDays = 2;
+
+        [Tooltip("Legacy game hours per growth stage (retained for compatibility).")]
+        [Range(1, 12)]
+        [SerializeField] private int _gameHoursPerGrowthStage = 2;
 
         [Tooltip("Minimum crop units yielded upon harvest.")]
         [Range(1, 10)]
@@ -72,6 +76,7 @@ namespace FarmASU.Farming
         public float GrowthDurationSeconds => Mathf.Max(5f, _growthDurationSeconds > 0f ? _growthDurationSeconds : _growthDays * 60f);
         public float WaterSpeedMultiplier => Mathf.Max(1.0f, _waterSpeedMultiplier);
         public int GrowthDays => Mathf.Max(1, _growthDays);
+        public int GameHoursPerGrowthStage => Mathf.Max(1, _gameHoursPerGrowthStage);
         public int MinYield => Mathf.Max(1, _minYield);
         public int MaxYield => Mathf.Max(_minYield, _maxYield);
         public int MinSeedReturn => Mathf.Max(1, _minSeedReturn);
