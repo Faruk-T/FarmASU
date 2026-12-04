@@ -943,6 +943,230 @@
           "smoothness": 0.14
         }
       ]
+    },
+    {
+      "id": "chicken_coop_custom",
+      "replaceId": "",
+      "displayName": "Tavuk Kümesi",
+      "category": 2,
+      "woodCost": 30,
+      "stoneCost": 10,
+      "wheatCost": 0,
+      "goldCost": 180,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        7.02,
+        3.588,
+        4.827
+      ],
+      "modelResourcePath": "BuildModels/chicken_coop_custom/chicken_coop_custom",
+      "iconResourcePath": "BuildModels/chicken_coop_custom/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.24
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.28
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.72,
+          "smoothness": 0.62
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.35
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.75,
+          "smoothness": 0.58
+        },
+        {
+          "matName": "Mat_6",
+          "texFile": "tex_6.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_6",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        }
+      ]
+    },
+    {
+      "id": "animal_barn_custom",
+      "replaceId": "",
+      "displayName": "Hayvan Ahırı",
+      "category": 2,
+      "woodCost": 55,
+      "stoneCost": 25,
+      "wheatCost": 0,
+      "goldCost": 320,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        6.289,
+        6.51,
+        10.236
+      ],
+      "modelResourcePath": "BuildModels/animal_barn_custom/animal_barn_custom",
+      "iconResourcePath": "BuildModels/animal_barn_custom/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.22
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.35
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.78,
+          "smoothness": 0.64
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.26
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.14
+        },
+        {
+          "matName": "Mat_6",
+          "texFile": "tex_6.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_6",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.65,
+          "smoothness": 0.55
+        }
+      ]
     }
   ]
 }
