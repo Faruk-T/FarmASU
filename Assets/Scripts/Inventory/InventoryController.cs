@@ -309,5 +309,33 @@ namespace FarmASU.Inventory
             _state.Clear();
             OnInventoryUpdated?.Invoke();
         }
+
+        /// <summary>
+        /// Removes quantity from a slot without spawning a world pickup (player discard from UI).
+        /// </summary>
+        public bool DiscardFromSlot(int slotIndex, int quantity = 1)
+        {
+            EnsureInitialized();
+            if (slotIndex < 0 || slotIndex >= SlotCount || quantity <= 0)
+            {
+                return false;
+            }
+
+            InventorySlot slot = _state.GetSlot(slotIndex);
+            if (slot.IsEmpty)
+            {
+                return false;
+            }
+
+            int removeCount = Mathf.Min(quantity, slot.Quantity);
+            slot.Quantity -= removeCount;
+            if (slot.Quantity <= 0)
+            {
+                slot.Clear();
+            }
+
+            SetSlot(slotIndex, slot);
+            return true;
+        }
     }
 }

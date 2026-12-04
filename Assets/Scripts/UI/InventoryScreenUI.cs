@@ -62,6 +62,8 @@ namespace FarmASU.UI
         [SerializeField] private GameObject _sellValueBox;
         [SerializeField] private Button _sellValueButton;
         [SerializeField] private TextMeshProUGUI _sellValueText;
+        [SerializeField] private Button _discardButton;
+        [SerializeField] private TextMeshProUGUI _discardButtonText;
 
         [Header("Drag Ghost")]
         [SerializeField] private RectTransform _dragGhostRect;
@@ -85,6 +87,19 @@ namespace FarmASU.UI
         {
             InitializeIfNeeded();
             RefreshAll();
+        }
+
+        private void Update()
+        {
+            if (!IsOpen || _inventory == null) return;
+
+            Keyboard keyboard = Keyboard.current;
+            if (keyboard == null) return;
+
+            if (keyboard.deleteKey.wasPressedThisFrame || keyboard.backspaceKey.wasPressedThisFrame)
+            {
+                DiscardInspectedItem();
+            }
         }
 
         private void OnDestroy()
@@ -165,6 +180,10 @@ namespace FarmASU.UI
                 _sellValueButton.onClick.RemoveAllListeners();
                 _sellValueButton.onClick.AddListener(SellOneInspectedItem);
             }
+
+            EnsureDiscardButton();
+            ApplyComfortLayout();
+            ConfigureDetailTypography();
 
             WireSlotEvents(_gridSlots, isQuickAccess: false);
             WireSlotEvents(_quickAccessSlots, isQuickAccess: true);
@@ -375,7 +394,8 @@ namespace FarmASU.UI
                 _equippedDescText,
                 emptyTitle: "BOŞ EL",
                 emptyCategory: "Alet",
-                emptyDesc: "Hızlı erişim çubuğundan bir alet veya eşya seçin.");
+                emptyDesc: "Hızlı erişim çubuğundan bir alet veya eşya seçin.",
+                descriptionCharacterLimit: 72);
 
             // Bottom Card: Inspected Grid Item
             EnsureDefaultInspectedSlot();
@@ -391,7 +411,8 @@ namespace FarmASU.UI
                 _inspectedDescText,
                 emptyTitle: "EŞYA SEÇİLMEDİ",
                 emptyCategory: "Bilgi",
-                emptyDesc: "Detaylarını görmek için çantadaki bir eşyaya tıklayın.");
+                emptyDesc: "Detaylarını görmek için çantadaki bir eşyaya tıklayın.",
+                descriptionCharacterLimit: 140);
 
             if (_sellValueBox != null && _sellValueText != null)
             {
@@ -410,6 +431,8 @@ namespace FarmASU.UI
                     _sellValueBox.SetActive(false);
                 }
             }
+
+            RefreshDiscardButton(inspectedSlot, inspectedDef);
         }
 
         private static void PopulateCard(
@@ -421,7 +444,8 @@ namespace FarmASU.UI
             TextMeshProUGUI descTxt,
             string emptyTitle,
             string emptyCategory,
-            string emptyDesc)
+            string emptyDesc,
+            int descriptionCharacterLimit = 120)
         {
             if (def == null)
             {
@@ -460,10 +484,122 @@ namespace FarmASU.UI
 
             if (descTxt != null)
             {
-                descTxt.text = string.IsNullOrEmpty(def.Description)
+                string raw = string.IsNullOrEmpty(def.Description)
                     ? $"{def.DisplayName} ({def.CategoryDisplayName})"
                     : def.Description;
+                descTxt.text = InventoryDetailTypography.TrimDescription(raw, descriptionCharacterLimit);
             }
+        }
+
+        private void ConfigureDetailTypography()
+        {
+            InventoryDetailTypography.ApplyTitleStyle(_equippedNameText);
+            InventoryDetailTypography.ApplyTitleStyle(_inspectedNameText);
+            InventoryDetailTypography.ApplyDescriptionStyle(_equippedDescText, compact: true);
+            InventoryDetailTypography.ApplyDescriptionStyle(_inspectedDescText, compact: false);
+        }
+
+        private void ApplyComfortLayout()
+        {
+            Transform rightPanel = transform.Find("WindowBackdrop/MainWoodFrame/RightDetailParchment");
+            if (rightPanel is RectTransform rightRect)
+            {
+                rightRect.sizeDelta = new Vector2(368f, 492f);
+            }
+
+            Transform mainPanel = transform.Find("WindowBackdrop/MainWoodFrame");
+            if (mainPanel is RectTransform mainRect)
+            {
+                mainRect.offsetMin = new Vector2(mainRect.offsetMin.x, 12f);
+                mainRect.offsetMax = new Vector2(mainRect.offsetMax.x, -8f);
+            }
+        }
+
+        private void EnsureDiscardButton()
+        {
+            if (_discardButton != null)
+            {
+                _discardButton.onClick.RemoveAllListeners();
+                _discardButton.onClick.AddListener(DiscardInspectedItem);
+                return;
+            }
+
+            if (_sellValueButton == null) return;
+
+            GameObject clone = Instantiate(_sellValueButton.gameObject, _sellValueButton.transform.parent);
+            clone.name = "DiscardButton";
+            _discardButton = clone.GetComponent<Button>();
+            _discardButtonText = clone.GetComponentInChildren<TextMeshProUGUI>();
+
+            if (_discardButton != null)
+            {
+                _discardButton.onClick.RemoveAllListeners();
+                _discardButton.onClick.AddListener(DiscardInspectedItem);
+            }
+
+            if (_discardButtonText != null)
+            {
+                _discardButtonText.text = "At";
+            }
+
+            if (clone.TryGetComponent(out RectTransform discardRect) &&
+                _sellValueButton.TryGetComponent(out RectTransform sellRect))
+            {
+                discardRect.anchorMin = sellRect.anchorMin;
+                discardRect.anchorMax = sellRect.anchorMax;
+                discardRect.pivot = sellRect.pivot;
+                discardRect.sizeDelta = sellRect.sizeDelta;
+                discardRect.anchoredPosition = sellRect.anchoredPosition + new Vector2(-sellRect.sizeDelta.x - 10f, 0f);
+            }
+        }
+
+        private void RefreshDiscardButton(InventorySlot inspectedSlot, ItemDefinition inspectedDef)
+        {
+            if (_discardButton == null) return;
+
+            bool canDiscard = inspectedDef != null && !inspectedSlot.IsEmpty;
+            _discardButton.gameObject.SetActive(canDiscard);
+            if (!canDiscard || _discardButtonText == null) return;
+
+            bool shiftHeld = Keyboard.current != null &&
+                             (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+            if (shiftHeld && inspectedSlot.Quantity > 1)
+            {
+                _discardButtonText.text = $"Hepsini At ({inspectedSlot.Quantity})";
+            }
+            else if (inspectedSlot.Quantity > 1)
+            {
+                _discardButtonText.text = "1 Adet At";
+            }
+            else
+            {
+                _discardButtonText.text = "At";
+            }
+        }
+
+        private void DiscardInspectedItem()
+        {
+            if (_inventory == null || _inspectedSlotIndex < 0) return;
+
+            InventorySlot slot = _inventory.GetSlot(_inspectedSlotIndex);
+            if (slot.IsEmpty) return;
+
+            ItemDefinition def = ResolveItem(slot.ItemId);
+            if (def == null) return;
+
+            Keyboard keyboard = Keyboard.current;
+            bool discardAll = keyboard != null &&
+                              (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed);
+            int quantity = discardAll ? slot.Quantity : 1;
+
+            if (!_inventory.DiscardFromSlot(_inspectedSlotIndex, quantity))
+            {
+                return;
+            }
+
+            string suffix = quantity > 1 ? $" x{quantity}" : string.Empty;
+            ToastNotificationUI.Show($"{def.DisplayName}{suffix} çantadan atıldı.", ToastType.Info);
+            RefreshAll();
         }
 
         private void HandleSlotClicked(InventorySlotUI slotUI, PointerEventData eventData)

@@ -59,6 +59,11 @@ namespace FarmASU.UI
             _currentItem = itemDef;
             _isSelected = isSelected;
 
+            if (_quantityText != null)
+            {
+                InventoryDetailTypography.ApplyQuantityStyle(_quantityText);
+            }
+
             if (_selectionBorder != null)
             {
                 _selectionBorder.gameObject.SetActive(isSelected);
