@@ -1,4 +1,5 @@
 using System;
+using FarmASU.Core;
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
@@ -307,7 +308,7 @@ namespace FarmASU.UI
                     IngredientRequirement req = recipe.Ingredients[i];
                     int requiredTotal = Mathf.Max(1, req.Quantity) * _batchCount;
                     int owned = _inventory != null ? _inventory.CountItem(req.Item.Id) : 0;
-                    bool enough = owned >= requiredTotal;
+                    bool enough = GameTestMode.UnlimitedResources || owned >= requiredTotal;
 
                     if (row.Icon != null)
                     {
@@ -322,7 +323,7 @@ namespace FarmASU.UI
 
                     if (row.OwnedCountText != null)
                     {
-                        row.OwnedCountText.text = owned.ToString();
+                        row.OwnedCountText.text = GameTestMode.UnlimitedResources ? "Sınırsız" : owned.ToString();
                         row.OwnedCountText.color = enough ? UITheme.LeafGreen : UITheme.WarningRed;
                     }
                 }
@@ -358,7 +359,7 @@ namespace FarmASU.UI
                 return false;
             }
 
-            if (recipe.Ingredients == null || recipe.Ingredients.Length == 0)
+            if (GameTestMode.UnlimitedResources || recipe.Ingredients == null || recipe.Ingredients.Length == 0)
             {
                 return true;
             }
@@ -379,6 +380,11 @@ namespace FarmASU.UI
 
         private int GetMaxCraftableBatches(CraftingRecipe recipe)
         {
+            if (GameTestMode.UnlimitedResources)
+            {
+                return 99;
+            }
+
             if (recipe == null || _inventory == null || recipe.Ingredients == null || recipe.Ingredients.Length == 0)
             {
                 return 1;
@@ -408,8 +414,8 @@ namespace FarmASU.UI
                 return;
             }
 
-            // Consume ingredients
-            if (recipe.Ingredients != null)
+            // Consume ingredients (skipped in unlimited test mode)
+            if (!GameTestMode.UnlimitedResources && recipe.Ingredients != null)
             {
                 for (int i = 0; i < recipe.Ingredients.Length; i++)
                 {

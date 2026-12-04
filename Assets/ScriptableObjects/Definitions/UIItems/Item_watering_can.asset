@@ -13,10 +13,10 @@ MonoBehaviour:
   m_Name: Item_watering_can
   m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
   _id: watering_can
-  _displayName: "Sulama Kab\u0131"
+  _displayName: "Sulama Mataras\u0131"
   _category: 0
-  _description: "Ekili tohumlar\u0131 ve b\xFCy\xFCyen ekinleri sulamak i\xE7in kullan\u0131l\u0131r."
+  _description: "\xC7apalanm\u0131\u015F topra\u011F\u0131 sular (10 kapasite). Bittik\xE7e Su Kuyusu'ndan doldurulur."
   _icon: {fileID: 21300000, guid: 1b63fdd922894f74abfa3fd880c81e46, type: 3}
-  _heldPrefab: {fileID: 0}
+  _heldPrefab: {fileID: 2851241703648112753, guid: 8e36909a067c98b4b90329cdac7551cf, type: 3}
   _maxStack: 1
   _sellPrice: 0

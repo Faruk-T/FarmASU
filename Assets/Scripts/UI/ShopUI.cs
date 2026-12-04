@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FarmASU.Core;
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
@@ -456,7 +457,7 @@ namespace FarmASU.UI
             if (_activeTab == ShopTab.Buy)
             {
                 int playerGold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
-                if (playerGold < total)
+                if (!GameTestMode.UnlimitedResources && playerGold < total)
                 {
                     ToastNotificationUI.Show("Yetersiz Altın!", ToastType.Warning);
                     return;
@@ -472,7 +473,7 @@ namespace FarmASU.UI
                     }
 
                     int paid = actuallyAdded * row.UnitPrice;
-                    if (ClockAndGoldHUD.Instance != null)
+                    if (!GameTestMode.UnlimitedResources && ClockAndGoldHUD.Instance != null)
                     {
                         ClockAndGoldHUD.Instance.AddGold(-paid);
                     }

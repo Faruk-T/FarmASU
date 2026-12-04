@@ -14412,18 +14412,22 @@ MonoBehaviour:
   _sellTabImage: {fileID: 3432969674163761369}
   _sellTabRect: {fileID: 8341413356744438843}
   _buyCatalog:
+  - Item: {fileID: 11400000, guid: 1efb833913524964fae47a136b054830, type: 2}
+    BuyPrice: 15
+  - Item: {fileID: 11400000, guid: 8ebb9138653e43d40961e8fe10ee1ab4, type: 2}
+    BuyPrice: 40
+  - Item: {fileID: 11400000, guid: 868de2edbe4c69140a133955c462e93a, type: 2}
+    BuyPrice: 60
+  - Item: {fileID: 11400000, guid: c70adb9a9a91db642879a895b0c90f3c, type: 2}
+    BuyPrice: 50
+  - Item: {fileID: 11400000, guid: 9e98444e7be4b364abc75e2c022983cd, type: 2}
+    BuyPrice: 10
+  - Item: {fileID: 11400000, guid: 5db9e5f8f82526a44a01081fc661f74a, type: 2}
+    BuyPrice: 12
+  - Item: {fileID: 11400000, guid: b8df01c4d90b15b4fae53f60b0d622c6, type: 2}
+    BuyPrice: 18
   - Item: {fileID: 11400000, guid: a846744d4d52a434bacd93183d703dd8, type: 2}
     BuyPrice: 20
-  - Item: {fileID: 11400000, guid: 98ccff0a12df92846b0f9ae0bb9f789a, type: 2}
-    BuyPrice: 150
-  - Item: {fileID: 11400000, guid: 3bbdca1c79affd749bbc5a7602980829, type: 2}
-    BuyPrice: 110
-  - Item: {fileID: 11400000, guid: f253087e5ddcd1c449b306a3f60a8b36, type: 2}
-    BuyPrice: 40
-  - Item: {fileID: 11400000, guid: 9e98444e7be4b364abc75e2c022983cd, type: 2}
-    BuyPrice: 12
-  - Item: {fileID: 11400000, guid: 3e364fa0fd183b847ba5eadd9980b992, type: 2}
-    BuyPrice: 15
   _rowPool:
   - Root: {fileID: 4029613601506713072}
     ItemIcon: {fileID: 6391169158445578853}

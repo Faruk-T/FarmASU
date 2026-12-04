@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using FarmASU.Core;
+using FarmASU.Farming;
 using FarmASU.Inventory;
+using FarmASU.Player;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -42,6 +45,7 @@ namespace FarmASU.UI
             public int GoldCost;
             public Vector3 WorldSize = new Vector3(2.2f, 1.8f, 2.2f);
             public Color StructureColor = new Color32(168, 92, 62, 255);
+            public GameObject StructurePrefab;
         }
 
         [Serializable]
@@ -427,25 +431,55 @@ namespace FarmASU.UI
 
         private void UpdateGhostPlacementPosition()
         {
-            if (_ghostPreview == null) return;
+            if (_ghostPreview == null || _selectedBuildItem == null) return;
             Camera cam = Camera.main;
             if (cam == null) return;
 
-            Vector3 targetPos = new Vector3(0f, _selectedBuildItem.WorldSize.y * 0.5f, 1.5f);
             Mouse mouse = Mouse.current;
             Ray ray = mouse != null
                 ? cam.ScreenPointToRay(mouse.position.ReadValue())
                 : new Ray(cam.transform.position, cam.transform.forward);
 
-            Plane groundPlane = new Plane(Vector3.up, Vector3.zero);
-            if (groundPlane.Raycast(ray, out float enter) && enter > 0f && enter < 40f)
+            Vector3 hitPt = RaycastTerrainSurface(ray);
+            float gx = Mathf.Round(hitPt.x / 1.6f) * 1.6f;
+            float gz = Mathf.Round(hitPt.z / 1.6f) * 1.6f;
+
+            SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
+
+            bool alignToSlope = (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path");
+            Quaternion targetRot = alignToSlope
+                ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
+                : Quaternion.Euler(0f, _placementRotationY, 0f);
+
+            Vector3 upAxis = alignToSlope ? groundNormal : Vector3.up;
+            _ghostPreview.transform.position = groundPos + upAxis * (_selectedBuildItem.WorldSize.y * 0.5f);
+            _ghostPreview.transform.rotation = targetRot;
+        }
+
+        private static Vector3 RaycastTerrainSurface(Ray ray)
+        {
+            Terrain terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindAnyObjectByType<Terrain>();
+            if (terrain != null)
             {
-                Vector3 hitPt = ray.GetPoint(enter);
-                targetPos = new Vector3(Mathf.Round(hitPt.x), _selectedBuildItem.WorldSize.y * 0.5f, Mathf.Round(hitPt.z));
+                TerrainCollider tc = terrain.GetComponent<TerrainCollider>();
+                if (tc != null && tc.Raycast(ray, out RaycastHit tHit, 80f))
+                {
+                    return tHit.point;
+                }
             }
 
-            _ghostPreview.transform.position = targetPos;
-            _ghostPreview.transform.rotation = Quaternion.Euler(0f, _placementRotationY, 0f);
+            if (Physics.Raycast(ray, out RaycastHit hitInfo, 80f))
+            {
+                return hitInfo.point;
+            }
+
+            Plane fallbackPlane = new Plane(Vector3.up, Vector3.zero);
+            if (fallbackPlane.Raycast(ray, out float enter) && enter > 0f && enter < 80f)
+            {
+                return ray.GetPoint(enter);
+            }
+
+            return Vector3.zero;
         }
 
         private void TryPlaceSelectedStructure()
@@ -458,32 +492,73 @@ namespace FarmASU.UI
                 return;
             }
 
-            // Deduct resources & gold
-            if (_inventory != null)
+            Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
+            SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 spawnPos, out Vector3 groundNormal);
+
+            // Prevent building a solid structure directly on top of the player (trapping them inside!)
+            if (_selectedBuildItem.Id != "soil_plot" && _selectedBuildItem.Id != "stone_path")
             {
-                if (_selectedBuildItem.WoodCost > 0) _inventory.RemoveItem("wood", _selectedBuildItem.WoodCost);
-                if (_selectedBuildItem.StoneCost > 0) _inventory.RemoveItem("stone", _selectedBuildItem.StoneCost);
-                if (_selectedBuildItem.WheatCost > 0) _inventory.RemoveItem("wheat", _selectedBuildItem.WheatCost);
+                PlayerController player = FindAnyObjectByType<PlayerController>();
+                if (player != null)
+                {
+                    float minClearance = Mathf.Max(1.3f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.55f);
+                    Vector2 pXZ = new Vector2(player.transform.position.x, player.transform.position.z);
+                    Vector2 sXZ = new Vector2(spawnPos.x, spawnPos.z);
+                    if (Vector2.Distance(pXZ, sXZ) < minClearance)
+                    {
+                        ToastNotificationUI.Show("Karakterin tam üzerine inşa edilemez, biraz uzağa yerleştir!", ToastType.Warning);
+                        return;
+                    }
+                }
             }
 
-            if (_selectedBuildItem.GoldCost > 0 && ClockAndGoldHUD.Instance != null)
+            // Deduct resources & gold (skipped in unlimited test mode)
+            if (!GameTestMode.UnlimitedResources)
             {
-                ClockAndGoldHUD.Instance.AddGold(-_selectedBuildItem.GoldCost);
+                if (_inventory != null)
+                {
+                    if (_selectedBuildItem.WoodCost > 0) _inventory.RemoveItem("wood", _selectedBuildItem.WoodCost);
+                    if (_selectedBuildItem.StoneCost > 0) _inventory.RemoveItem("stone", _selectedBuildItem.StoneCost);
+                    if (_selectedBuildItem.WheatCost > 0) _inventory.RemoveItem("wheat", _selectedBuildItem.WheatCost);
+                }
+
+                if (_selectedBuildItem.GoldCost > 0 && ClockAndGoldHUD.Instance != null)
+                {
+                    ClockAndGoldHUD.Instance.AddGold(-_selectedBuildItem.GoldCost);
+                }
             }
 
-            // Spawn placed structure in scene
-            GameObject placed = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            placed.name = $"Built_{_selectedBuildItem.DisplayName}";
-            placed.transform.position = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.up;
-            placed.transform.rotation = Quaternion.Euler(0f, _placementRotationY, 0f);
-            placed.transform.localScale = _selectedBuildItem.WorldSize;
+            bool alignToSlope = (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path");
+            Quaternion spawnRot = alignToSlope
+                ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
+                : Quaternion.Euler(0f, _placementRotationY, 0f);
 
-            Renderer r = placed.GetComponent<Renderer>();
-            if (r != null && r.sharedMaterial != null)
+            // Spawn real 3D soil plot or structure prefab if assigned, otherwise fallback primitive
+            if (_selectedBuildItem.Id == "soil_plot" && SoilPlotPlacer.Instance != null && SoilPlotPlacer.Instance.SoilPlotPrefab != null)
             {
-                Material mat = new Material(r.sharedMaterial) { color = _selectedBuildItem.StructureColor };
-                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", _selectedBuildItem.StructureColor);
-                r.sharedMaterial = mat;
+                SoilPlotPlacer.Instance.SpawnSoilPlotInstance(spawnPos, Quaternion.Euler(0f, _placementRotationY, 0f));
+            }
+            else if (_selectedBuildItem.StructurePrefab != null)
+            {
+                GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
+                placedPrefab.name = $"Built_{_selectedBuildItem.DisplayName}";
+                GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, alignToSlope);
+            }
+            else
+            {
+                GameObject placed = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                placed.name = $"Built_{_selectedBuildItem.DisplayName}";
+                placed.transform.position = spawnPos + Vector3.up * (_selectedBuildItem.WorldSize.y * 0.5f);
+                placed.transform.rotation = spawnRot;
+                placed.transform.localScale = _selectedBuildItem.WorldSize;
+
+                Renderer r = placed.GetComponent<Renderer>();
+                if (r != null && r.sharedMaterial != null)
+                {
+                    Material mat = new Material(r.sharedMaterial) { color = _selectedBuildItem.StructureColor };
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", _selectedBuildItem.StructureColor);
+                    r.sharedMaterial = mat;
+                }
             }
 
             ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
@@ -501,14 +576,57 @@ namespace FarmASU.UI
 
         private bool HasResource(string id, int amount)
         {
-            if (amount <= 0) return true;
+            if (GameTestMode.UnlimitedResources || amount <= 0) return true;
             return _inventory != null && _inventory.CountItem(id) >= amount;
         }
 
         private static bool HasGold(int amount)
         {
-            if (amount <= 0) return true;
+            if (GameTestMode.UnlimitedResources || amount <= 0) return true;
             return ClockAndGoldHUD.Instance != null && ClockAndGoldHUD.Instance.CurrentGold >= amount;
+        }
+
+        private static void GroundStructureBottomAndEnsureCollider(GameObject instance, Vector3 targetGroundPos, bool isFlatGroundTile)
+        {
+            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) return;
+
+            Bounds worldBounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++)
+            {
+                worldBounds.Encapsulate(renderers[i].bounds);
+            }
+
+            // Sample lowest ground height under the 4 footprint corners so buildings never float on hillsides
+            float seatY = targetGroundPos.y;
+            if (!isFlatGroundTile)
+            {
+                Vector3 ext = worldBounds.extents;
+                float h1 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x - ext.x, 0f, worldBounds.center.z - ext.z)).y;
+                float h2 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x + ext.x, 0f, worldBounds.center.z - ext.z)).y;
+                float h3 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x - ext.x, 0f, worldBounds.center.z + ext.z)).y;
+                float h4 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x + ext.x, 0f, worldBounds.center.z + ext.z)).y;
+                seatY = Mathf.Min(seatY, Mathf.Min(Mathf.Min(h1, h2), Mathf.Min(h3, h4)));
+            }
+
+            // Lift/lower instance so the exact bottom of its 3D mesh (bounds.min.y) sits right on seatY!
+            float liftY = (seatY - 0.02f) - worldBounds.min.y;
+            instance.transform.position += new Vector3(0f, liftY, 0f);
+
+            // Add solid physics collider if prefab lacks one (so player never walks inside walls/roofs)
+            if (!isFlatGroundTile && instance.GetComponentInChildren<Collider>() == null)
+            {
+                Bounds updatedBounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) updatedBounds.Encapsulate(renderers[i].bounds);
+
+                BoxCollider bc = instance.AddComponent<BoxCollider>();
+                bc.center = instance.transform.InverseTransformPoint(updatedBounds.center);
+                Vector3 lossy = instance.transform.lossyScale;
+                bc.size = new Vector3(
+                    updatedBounds.size.x / Mathf.Max(0.001f, Mathf.Abs(lossy.x)),
+                    updatedBounds.size.y / Mathf.Max(0.001f, Mathf.Abs(lossy.y)),
+                    updatedBounds.size.z / Mathf.Max(0.001f, Mathf.Abs(lossy.z)));
+            }
         }
 
         private void HandleGoldChanged(int _)

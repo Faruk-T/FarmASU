@@ -216,8 +216,34 @@ namespace FarmASU.UI
         {
             if (slot.MessageText != null)
             {
+                slot.MessageText.enableAutoSizing = true;
+                slot.MessageText.fontSizeMin = 13f;
+                slot.MessageText.fontSizeMax = 21f;
+                slot.MessageText.textWrappingMode = TextWrappingModes.Normal;
+                slot.MessageText.overflowMode = TextOverflowModes.Ellipsis;
                 slot.MessageText.text = req.Message;
                 slot.MessageText.color = GetTextColor(req.Type);
+
+                // Dynamically expand banner width & height for longer messages so text never spills outside parchment
+                if (slot.Root != null)
+                {
+                    RectTransform holderRt = slot.Root.GetComponent<RectTransform>();
+                    if (holderRt != null)
+                    {
+                        bool isLong = !string.IsNullOrEmpty(req.Message) && req.Message.Length > 28;
+                        holderRt.sizeDelta = new Vector2(isLong ? 520f : 400f, isLong ? 76f : 68f);
+
+                        Transform strip = slot.RectTransform != null ? slot.RectTransform.Find("ParchmentStrip") : null;
+                        if (strip != null)
+                        {
+                            RectTransform stripRt = strip.GetComponent<RectTransform>();
+                            if (stripRt != null)
+                            {
+                                stripRt.sizeDelta = new Vector2(-16f, isLong ? 68f : 58f);
+                            }
+                        }
+                    }
+                }
             }
 
             if (slot.IconImage != null)

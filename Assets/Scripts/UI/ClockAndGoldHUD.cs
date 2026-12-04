@@ -57,6 +57,10 @@ namespace FarmASU.UI
 
         private void Start()
         {
+            if (GameTestMode.UnlimitedResources && _currentGold < 99999)
+            {
+                _currentGold = 99999;
+            }
             BindTimeManager();
             RefreshTimeDisplay(force: true);
             RefreshGoldDisplay();

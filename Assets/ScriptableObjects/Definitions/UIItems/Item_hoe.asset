@@ -15,8 +15,8 @@ MonoBehaviour:
   _id: hoe
   _displayName: "\xC7apa"
   _category: 0
-  _description: "Topra\u011F\u0131 s\xFCr\xFCp ekime haz\u0131r hale getirmek i\xE7in kullan\u0131l\u0131r."
+  _description: "Kuru ham topra\u011F\u0131 \xE7apalayarak ekime haz\u0131r hale getirir."
   _icon: {fileID: 21300000, guid: 86151ba310c0237409b2feec18e3049b, type: 3}
-  _heldPrefab: {fileID: 0}
+  _heldPrefab: {fileID: 7345289132191870477, guid: d4c26a4142594d047a9457dbba9f2e18, type: 3}
   _maxStack: 1
   _sellPrice: 0
