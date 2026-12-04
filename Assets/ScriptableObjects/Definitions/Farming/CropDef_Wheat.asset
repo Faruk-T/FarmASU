@@ -16,7 +16,8 @@ MonoBehaviour:
   _displayName: "Bu\u011Fday"
   _seedItem: {fileID: 11400000, guid: 9e98444e7be4b364abc75e2c022983cd, type: 2}
   _harvestItem: {fileID: 11400000, guid: 8ab974981fa6eca48bb3d3cac2f44dc9, type: 2}
-  _growthDays: 3
+  _growthDays: 2
+  _gameHoursPerGrowthStage: 2
   _minYield: 2
   _maxYield: 3
   _requiresSickle: 1

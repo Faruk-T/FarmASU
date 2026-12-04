@@ -14,7 +14,7 @@ namespace FarmASU.UI
             if (text == null) return;
 
             text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.overflowMode = TextOverflowModes.Truncate;
             text.enableAutoSizing = true;
             text.fontSizeMin = 14f;
             text.fontSizeMax = 22f;
@@ -25,7 +25,7 @@ namespace FarmASU.UI
             if (text == null) return;
 
             text.textWrappingMode = TextWrappingModes.Normal;
-            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.overflowMode = TextOverflowModes.Truncate;
             text.enableAutoSizing = true;
             text.fontSizeMin = compact ? 10f : 11f;
             text.fontSizeMax = compact ? 14f : 16f;
@@ -50,7 +50,7 @@ namespace FarmASU.UI
                 return description;
             }
 
-            return description.Substring(0, Mathf.Max(0, maxCharacters - 1)).TrimEnd() + "…";
+            return description.Substring(0, Mathf.Max(0, maxCharacters - 3)).TrimEnd() + "...";
         }
     }
 }

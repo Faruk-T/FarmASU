@@ -182,8 +182,8 @@ namespace FarmASU.UI
             }
 
             EnsureDiscardButton();
-            ApplyComfortLayout();
             ConfigureDetailTypography();
+            InventoryScreenLayout.Apply(transform);
 
             WireSlotEvents(_gridSlots, isQuickAccess: false);
             WireSlotEvents(_quickAccessSlots, isQuickAccess: true);
@@ -235,6 +235,7 @@ namespace FarmASU.UI
             }
 
             EnsureDefaultInspectedSlot();
+            InventoryScreenLayout.Apply(transform);
             RefreshTabVisuals();
             RefreshAll();
         }
@@ -385,6 +386,7 @@ namespace FarmASU.UI
             InventorySlot equippedSlot = _inventory.GetSlot(equippedIdx);
             ItemDefinition equippedDef = !equippedSlot.IsEmpty ? ResolveItem(equippedSlot.ItemId) : null;
 
+            int equippedTotal = equippedDef != null ? _inventory.CountItem(equippedDef.Id) : 0;
             PopulateCard(
                 equippedDef,
                 _equippedIcon,
@@ -395,13 +397,16 @@ namespace FarmASU.UI
                 emptyTitle: "BOŞ EL",
                 emptyCategory: "Alet",
                 emptyDesc: "Hızlı erişim çubuğundan bir alet veya eşya seçin.",
-                descriptionCharacterLimit: 72);
+                descriptionCharacterLimit: 72,
+                slotQuantity: equippedSlot.Quantity,
+                totalOwned: equippedTotal);
 
             // Bottom Card: Inspected Grid Item
             EnsureDefaultInspectedSlot();
             InventorySlot inspectedSlot = _inspectedSlotIndex >= 0 ? _inventory.GetSlot(_inspectedSlotIndex) : new InventorySlot(string.Empty, 0);
             ItemDefinition inspectedDef = !inspectedSlot.IsEmpty ? ResolveItem(inspectedSlot.ItemId) : null;
 
+            int inspectedTotal = inspectedDef != null ? _inventory.CountItem(inspectedDef.Id) : 0;
             PopulateCard(
                 inspectedDef,
                 _inspectedIcon,
@@ -412,7 +417,9 @@ namespace FarmASU.UI
                 emptyTitle: "EŞYA SEÇİLMEDİ",
                 emptyCategory: "Bilgi",
                 emptyDesc: "Detaylarını görmek için çantadaki bir eşyaya tıklayın.",
-                descriptionCharacterLimit: 140);
+                descriptionCharacterLimit: 140,
+                slotQuantity: inspectedSlot.Quantity,
+                totalOwned: inspectedTotal);
 
             if (_sellValueBox != null && _sellValueText != null)
             {
@@ -445,7 +452,9 @@ namespace FarmASU.UI
             string emptyTitle,
             string emptyCategory,
             string emptyDesc,
-            int descriptionCharacterLimit = 120)
+            int descriptionCharacterLimit = 120,
+            int slotQuantity = 0,
+            int totalOwned = 0)
         {
             if (def == null)
             {
@@ -487,8 +496,27 @@ namespace FarmASU.UI
                 string raw = string.IsNullOrEmpty(def.Description)
                     ? $"{def.DisplayName} ({def.CategoryDisplayName})"
                     : def.Description;
-                descTxt.text = InventoryDetailTypography.TrimDescription(raw, descriptionCharacterLimit);
+                string ownership = BuildOwnershipLine(slotQuantity, totalOwned);
+                string merged = string.IsNullOrEmpty(ownership) ? raw : $"{ownership}\n{raw}";
+                descTxt.text = InventoryDetailTypography.TrimDescription(merged, descriptionCharacterLimit + 40);
             }
+        }
+
+        private static string BuildOwnershipLine(int slotQuantity, int totalOwned)
+        {
+            if (totalOwned <= 0 && slotQuantity <= 0)
+            {
+                return string.Empty;
+            }
+
+            if (slotQuantity > 0 && totalOwned > 0)
+            {
+                return slotQuantity == totalOwned
+                    ? $"Çantada toplam: {totalOwned} adet"
+                    : $"Bu yığında: {slotQuantity} · Çantada toplam: {totalOwned} adet";
+            }
+
+            return totalOwned > 0 ? $"Çantada toplam: {totalOwned} adet" : $"Bu yığında: {slotQuantity} adet";
         }
 
         private void ConfigureDetailTypography()
@@ -497,22 +525,6 @@ namespace FarmASU.UI
             InventoryDetailTypography.ApplyTitleStyle(_inspectedNameText);
             InventoryDetailTypography.ApplyDescriptionStyle(_equippedDescText, compact: true);
             InventoryDetailTypography.ApplyDescriptionStyle(_inspectedDescText, compact: false);
-        }
-
-        private void ApplyComfortLayout()
-        {
-            Transform rightPanel = transform.Find("WindowBackdrop/MainWoodFrame/RightDetailParchment");
-            if (rightPanel is RectTransform rightRect)
-            {
-                rightRect.sizeDelta = new Vector2(368f, 492f);
-            }
-
-            Transform mainPanel = transform.Find("WindowBackdrop/MainWoodFrame");
-            if (mainPanel is RectTransform mainRect)
-            {
-                mainRect.offsetMin = new Vector2(mainRect.offsetMin.x, 12f);
-                mainRect.offsetMax = new Vector2(mainRect.offsetMax.x, -8f);
-            }
         }
 
         private void EnsureDiscardButton()
@@ -542,15 +554,6 @@ namespace FarmASU.UI
                 _discardButtonText.text = "At";
             }
 
-            if (clone.TryGetComponent(out RectTransform discardRect) &&
-                _sellValueButton.TryGetComponent(out RectTransform sellRect))
-            {
-                discardRect.anchorMin = sellRect.anchorMin;
-                discardRect.anchorMax = sellRect.anchorMax;
-                discardRect.pivot = sellRect.pivot;
-                discardRect.sizeDelta = sellRect.sizeDelta;
-                discardRect.anchoredPosition = sellRect.anchoredPosition + new Vector2(-sellRect.sizeDelta.x - 10f, 0f);
-            }
         }
 
         private void RefreshDiscardButton(InventorySlot inspectedSlot, ItemDefinition inspectedDef)
