@@ -1371,6 +1371,7 @@ namespace FarmASU.UI
             public int wheatCost;
             public int goldCost;
             public bool alignToSlope;
+            public bool hiddenFromCatalog;
             public float[] worldSize;
             public string modelResourcePath;
             public string iconResourcePath;
@@ -1408,6 +1409,9 @@ namespace FarmASU.UI
             Destroy(tempCube);
 
             List<BuildItemDef> catalogList = _catalog != null ? new List<BuildItemDef>(_catalog) : new List<BuildItemDef>();
+            GameObject barnExteriorTemplate = null;
+            GameObject barnInteriorTemplate = null;
+            BuildItemDef barnItemDef = null;
 
             for (int i = 0; i < manifest.items.Length; i++)
             {
@@ -1499,6 +1503,14 @@ namespace FarmASU.UI
                     }
                 }
 
+                if (entry.id == "barn_custom_interior")
+                {
+                    barnInteriorTemplate = template;
+                    continue;
+                }
+
+                if (entry.hiddenFromCatalog) continue;
+
                 Vector3 wSize = (entry.worldSize != null && entry.worldSize.Length >= 3)
                     ? new Vector3(entry.worldSize[0], entry.worldSize[1], entry.worldSize[2])
                     : new Vector3(1.5f, 1.5f, 1.5f);
@@ -1533,9 +1545,50 @@ namespace FarmASU.UI
                 targetDef.WorldSize = wSize;
                 targetDef.StructurePrefab = template;
                 targetDef.IsUserAddedModel = true;
+
+                if (entry.id == "barn_custom")
+                {
+                    barnExteriorTemplate = template;
+                    barnItemDef = targetDef;
+                }
+            }
+
+            if (barnItemDef != null && barnExteriorTemplate != null && barnInteriorTemplate != null)
+            {
+                GameObject combinedBarn = new GameObject("Template_barn_custom_combined");
+                combinedBarn.transform.SetParent(_runtimeTemplatesRoot.transform, false);
+
+                barnExteriorTemplate.name = "Exterior";
+                barnExteriorTemplate.transform.SetParent(combinedBarn.transform, false);
+                barnExteriorTemplate.transform.localPosition = Vector3.zero;
+                barnExteriorTemplate.SetActive(true);
+
+                barnInteriorTemplate.name = "Interior";
+                barnInteriorTemplate.transform.SetParent(combinedBarn.transform, false);
+                barnInteriorTemplate.transform.localPosition = new Vector3(0f, 0f, -0.10f);
+                barnInteriorTemplate.SetActive(false);
+
+                // U-shaped solid colliders so when interior is opened, player can walk inside!
+                AddBoxCol(combinedBarn, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), isTrigger: false);
+                AddBoxCol(combinedBarn, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), isTrigger: false);
+                AddBoxCol(combinedBarn, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), isTrigger: false);
+                AddBoxCol(combinedBarn, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), isTrigger: false);
+
+                barnItemDef.StructurePrefab = combinedBarn;
             }
 
             _catalog = catalogList.ToArray();
+        }
+
+        private static BoxCollider AddBoxCol(GameObject parent, string childName, Vector3 center, Vector3 size, bool isTrigger)
+        {
+            GameObject go = new GameObject(childName);
+            go.transform.SetParent(parent.transform, false);
+            BoxCollider bc = go.AddComponent<BoxCollider>();
+            bc.center = center;
+            bc.size = size;
+            bc.isTrigger = isTrigger;
+            return bc;
         }
 
         private static void AttachStructureInteractionIfApplicable(GameObject instance, string itemId)
@@ -1563,6 +1616,20 @@ namespace FarmASU.UI
                 WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.WaterWell);
+            }
+            else if (itemId == "barn_custom")
+            {
+                Transform extTr = instance.transform.Find("Exterior");
+                Transform intTr = instance.transform.Find("Interior");
+                if (extTr != null && intTr != null)
+                {
+                    BoxCollider frontDoorBlocker = AddBoxCol(instance, "FrontDoorCol", new Vector3(0f, 2.4f, 2.52f), new Vector3(4.96f, 4.8f, 0.24f), isTrigger: false);
+                    AddBoxCol(instance, "BarnInteractTrigger", new Vector3(0f, 1.5f, 2.65f), new Vector3(4.6f, 3.0f, 3.4f), isTrigger: true);
+
+                    BarnInteractable barn = instance.GetComponent<BarnInteractable>();
+                    if (barn == null) barn = instance.AddComponent<BarnInteractable>();
+                    barn.Initialize(extTr.gameObject, intTr.gameObject, frontDoorBlocker);
+                }
             }
         }
 
