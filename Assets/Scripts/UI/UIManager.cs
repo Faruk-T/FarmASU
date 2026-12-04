@@ -203,8 +203,9 @@ namespace FarmASU.UI
 
         private void HandleEscapePressed()
         {
-            // If BuildMenu is actively placing a 3D ghost, cancel placement first before closing the menu
-            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen && BuildMenuUI.Instance.IsPlacing)
+            // If BuildMenu has its 20-slot Tab catalog open or is actively placing a 3D ghost, handle Esc there first
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen &&
+                (BuildMenuUI.Instance.IsCatalogOpen || BuildMenuUI.Instance.IsPlacing))
             {
                 BuildMenuUI.Instance.HandleEscape();
                 return;

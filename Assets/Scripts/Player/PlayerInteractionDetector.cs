@@ -97,8 +97,13 @@ namespace FarmASU.Player
                     continue;
                 }
 
-                // Direction and angle from player facing vector
-                Vector3 toTarget = col.transform.position - transform.position;
+                // Direction and angle from player facing vector (use closest point on collider so large buildings like Merchant Shop work from any counter point)
+                Vector3 probePos = transform.position + (Vector3.up * _heightOffset);
+                Vector3 closestPt = (col is BoxCollider || col is SphereCollider || col is CapsuleCollider || (col is MeshCollider mc && mc.convex))
+                    ? col.ClosestPoint(probePos)
+                    : col.bounds.ClosestPoint(probePos);
+
+                Vector3 toTarget = closestPt - transform.position;
                 toTarget.y = 0.0f; // Horizontal projection
                 float horizontalDist = toTarget.magnitude;
 
