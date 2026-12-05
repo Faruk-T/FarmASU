@@ -10,7 +10,9 @@ namespace FarmASU.Farming
         MerchantShop = 0,
         WaterWell = 1,
         SleepHouse = 2,
-        CraftingTable = 3
+        CraftingTable = 3,
+        FarmSilo = 4,
+        FarmBarn = 5
     }
 
     /// <summary>
@@ -37,6 +39,14 @@ namespace FarmASU.Farming
                         return "Eve Gir ve Uyu (Yeni Gün)";
                     case WorldStationKind.CraftingTable:
                         return "Üretim Tezgahı";
+                    case WorldStationKind.FarmSilo:
+                        FarmStorageManager siloMgr = FarmStorageManager.Instance;
+                        string siloStat = siloMgr != null ? $" ({siloMgr.GetUsedCapacity(FarmStorageKind.Silo)}/{siloMgr.SiloCapacity})" : "";
+                        return $"Silo — Ekin Deposu{siloStat}";
+                    case WorldStationKind.FarmBarn:
+                        FarmStorageManager barnMgr = FarmStorageManager.Instance;
+                        string barnStat = barnMgr != null ? $" ({barnMgr.GetUsedCapacity(FarmStorageKind.Barn)}/{barnMgr.BarnCapacity})" : "";
+                        return $"Ambar — Malzeme Deposu{barnStat}";
                     default:
                         return "Etkileşim";
                 }
@@ -105,6 +115,22 @@ namespace FarmASU.Farming
                     if (craft != null && UIManager.Instance != null)
                     {
                         UIManager.Instance.OpenModal(craft);
+                    }
+                    break;
+
+                case WorldStationKind.FarmSilo:
+                    FarmStorageUI siloUi = FarmStorageUI.EnsureInstance();
+                    if (siloUi != null)
+                    {
+                        siloUi.OpenFor(FarmStorageKind.Silo);
+                    }
+                    break;
+
+                case WorldStationKind.FarmBarn:
+                    FarmStorageUI barnUi = FarmStorageUI.EnsureInstance();
+                    if (barnUi != null)
+                    {
+                        barnUi.OpenFor(FarmStorageKind.Barn);
                     }
                     break;
             }
