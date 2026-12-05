@@ -16,8 +16,14 @@ MonoBehaviour:
   _displayName: "M\u0131s\u0131r"
   _seedItem: {fileID: 11400000, guid: b8df01c4d90b15b4fae53f60b0d622c6, type: 2}
   _harvestItem: {fileID: 11400000, guid: 3eeee5545a36ec649849a1d6b05a0655, type: 2}
+  _growthDurationSeconds: 300
+  _waterSpeedMultiplier: 1.5
   _growthDays: 4
-  _minYield: 2
-  _maxYield: 3
+  _minYield: 1
+  _maxYield: 2
+  _minSeedReturn: 1
+  _maxSeedReturn: 2
+  _unlockLevel: 2
+  _harvestXP: 4
   _requiresSickle: 0
   _visualPrefab: {fileID: 6106859402762246728, guid: 122504b07a810f64cafcc3ed746c75d0, type: 3}

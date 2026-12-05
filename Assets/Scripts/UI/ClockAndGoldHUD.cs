@@ -34,6 +34,9 @@ namespace FarmASU.UI
         [SerializeField] private int _currentGold = 500;
 
         private TimeManager _timeManager;
+        private FarmProgressionManager _progression;
+        private Image _xpFillImage;
+        private TextMeshProUGUI _levelXpText;
         private int _previewDay = 1;
         private int _previewHour = 6;
         private int _previewMinute = 0;
@@ -62,8 +65,11 @@ namespace FarmASU.UI
                 _currentGold = 99999;
             }
             BindTimeManager();
+            BindProgressionManager();
+            EnsureLevelXpBar();
             RefreshTimeDisplay(force: true);
             RefreshGoldDisplay();
+            RefreshProgressionDisplay();
         }
 
         private void OnDestroy()
@@ -78,6 +84,11 @@ namespace FarmASU.UI
                 _timeManager.OnMinuteChanged -= HandleMinuteChanged;
                 _timeManager.OnHourChanged -= HandleHourChanged;
                 _timeManager.OnDayChanged -= HandleDayChanged;
+            }
+
+            if (_progression != null)
+            {
+                _progression.OnXPChanged -= HandleXPChanged;
             }
         }
 
@@ -243,6 +254,224 @@ namespace FarmASU.UI
             if (_goldIcon != null)
             {
                 _goldIcon.color = Color.white;
+            }
+        }
+
+        private void BindProgressionManager()
+        {
+            _progression = FarmProgressionManager.EnsureInstance();
+            if (_progression == null) return;
+
+            _progression.OnXPChanged -= HandleXPChanged;
+            _progression.OnXPChanged += HandleXPChanged;
+        }
+
+        private void HandleXPChanged(int level, int currentXp, int requiredXp)
+        {
+            RefreshProgressionDisplay();
+        }
+
+        private static Sprite s_xpBezelSprite;
+        private static Sprite s_xpFillSprite;
+
+        private void EnsureLevelXpBar()
+        {
+            if (_levelXpText != null) return;
+
+            RectTransform hostRect = GetComponent<RectTransform>();
+            if (hostRect == null) return;
+
+            EnsureRusticXpSprites();
+
+            // Outer brass-bezel rounded capsule bar matching the Cozy Rustic Clock & Gold card
+            GameObject barObj = new GameObject("FarmLevelXPBar", typeof(RectTransform), typeof(Image));
+            barObj.transform.SetParent(transform, false);
+
+            RectTransform barRect = barObj.GetComponent<RectTransform>();
+            barRect.anchorMin = new Vector2(0f, 0f);
+            barRect.anchorMax = new Vector2(1f, 0f);
+            barRect.pivot = new Vector2(0.5f, 1f);
+            barRect.anchoredPosition = new Vector2(0f, -8f);
+            barRect.sizeDelta = new Vector2(0f, 30f);
+
+            Image bgImg = barObj.GetComponent<Image>();
+            bgImg.sprite = s_xpBezelSprite;
+            bgImg.type = Image.Type.Sliced;
+            bgImg.color = Color.white;
+            bgImg.raycastTarget = false;
+
+            // Inner track mask so the sage-green fill stays neatly inside the brass bezel
+            GameObject trackMask = new GameObject("XPTrackMask", typeof(RectTransform), typeof(RectMask2D));
+            trackMask.transform.SetParent(barObj.transform, false);
+            RectTransform maskRect = trackMask.GetComponent<RectTransform>();
+            maskRect.anchorMin = Vector2.zero;
+            maskRect.anchorMax = Vector2.one;
+            maskRect.offsetMin = new Vector2(4f, 4f);
+            maskRect.offsetMax = new Vector2(-4f, -4f);
+
+            GameObject fillObj = new GameObject("XPFill", typeof(RectTransform), typeof(Image));
+            fillObj.transform.SetParent(trackMask.transform, false);
+            RectTransform fillRect = fillObj.GetComponent<RectTransform>();
+            fillRect.anchorMin = new Vector2(0f, 0f);
+            fillRect.anchorMax = new Vector2(0f, 1f);
+            fillRect.offsetMin = Vector2.zero;
+            fillRect.offsetMax = Vector2.zero;
+
+            _xpFillImage = fillObj.GetComponent<Image>();
+            _xpFillImage.sprite = s_xpFillSprite;
+            _xpFillImage.type = Image.Type.Sliced;
+            _xpFillImage.color = Color.white;
+            _xpFillImage.raycastTarget = false;
+
+            // Crisp centered white label ("Sv.1 • 0/20 XP") with subtle dark shadow
+            GameObject txtObj = new GameObject("LevelXPText", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(Shadow));
+            txtObj.transform.SetParent(barObj.transform, false);
+            RectTransform txtRect = txtObj.GetComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(10f, 1f);
+            txtRect.offsetMax = new Vector2(-10f, -1f);
+
+            _levelXpText = txtObj.GetComponent<TextMeshProUGUI>();
+            if (_dayText != null && _dayText.font != null)
+            {
+                _levelXpText.font = _dayText.font;
+            }
+            _levelXpText.alignment = TextAlignmentOptions.Center;
+            _levelXpText.fontStyle = FontStyles.Bold;
+            _levelXpText.enableAutoSizing = true;
+            _levelXpText.fontSizeMin = 11f;
+            _levelXpText.fontSizeMax = 16f;
+            _levelXpText.color = new Color32(252, 249, 240, 255);
+            _levelXpText.raycastTarget = false;
+
+            Shadow shadow = txtObj.GetComponent<Shadow>();
+            shadow.effectColor = new Color32(20, 26, 18, 210);
+            shadow.effectDistance = new Vector2(1f, -1.2f);
+        }
+
+        private static void EnsureRusticXpSprites()
+        {
+            if (s_xpBezelSprite == null)
+            {
+                s_xpBezelSprite = BuildCapsuleSprite(
+                    width: 128,
+                    height: 44,
+                    borderWidth: 5.5f,
+                    outerStroke: new Color32(58, 36, 18, 255),
+                    bezelTop: new Color32(236, 206, 138, 255),
+                    bezelBottom: new Color32(138, 96, 46, 255),
+                    innerTop: new Color32(43, 58, 45, 255),
+                    innerBottom: new Color32(56, 74, 57, 255));
+            }
+
+            if (s_xpFillSprite == null)
+            {
+                s_xpFillSprite = BuildCapsuleSprite(
+                    width: 96,
+                    height: 36,
+                    borderWidth: 1.5f,
+                    outerStroke: new Color32(84, 104, 72, 255),
+                    bezelTop: new Color32(142, 166, 122, 255),
+                    bezelBottom: new Color32(102, 126, 86, 255),
+                    innerTop: new Color32(126, 150, 108, 255),
+                    innerBottom: new Color32(108, 132, 92, 255));
+            }
+        }
+
+        private static Sprite BuildCapsuleSprite(
+            int width,
+            int height,
+            float borderWidth,
+            Color outerStroke,
+            Color bezelTop,
+            Color bezelBottom,
+            Color innerTop,
+            Color innerBottom)
+        {
+            Texture2D tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.filterMode = FilterMode.Bilinear;
+
+            float radius = (height - 2f) * 0.5f;
+            float cxLeft = radius + 1f;
+            float cxRight = width - radius - 1f;
+            float cy = (height - 1f) * 0.5f;
+
+            Color[] pixels = new Color[width * height];
+            for (int y = 0; y < height; y++)
+            {
+                float v = (float)y / Mathf.Max(1, height - 1);
+                Color bezelCol = Color.Lerp(bezelBottom, bezelTop, v);
+                Color innerCol = Color.Lerp(innerBottom, innerTop, v);
+
+                for (int x = 0; x < width; x++)
+                {
+                    float clampedX = Mathf.Clamp(x, cxLeft, cxRight);
+                    float dx = x - clampedX;
+                    float dy = y - cy;
+                    float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                    float sdf = dist - radius; // <= 0 inside capsule
+
+                    if (sdf > 1.0f)
+                    {
+                        pixels[y * width + x] = Color.clear;
+                        continue;
+                    }
+
+                    float alpha = Mathf.Clamp01(0.5f - sdf);
+                    Color col;
+                    if (sdf > -1.6f)
+                    {
+                        col = outerStroke;
+                    }
+                    else if (sdf > -borderWidth)
+                    {
+                        col = bezelCol;
+                    }
+                    else if (sdf > -(borderWidth + 1.4f))
+                    {
+                        col = Color.Lerp(innerCol, outerStroke, 0.55f);
+                    }
+                    else
+                    {
+                        col = innerCol;
+                    }
+
+                    col.a *= alpha;
+                    pixels[y * width + x] = col;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+
+            float sliceX = radius + 2f;
+            return Sprite.Create(
+                tex,
+                new Rect(0f, 0f, width, height),
+                new Vector2(0.5f, 0.5f),
+                100f,
+                0,
+                SpriteMeshType.FullRect,
+                new Vector4(sliceX, 4f, sliceX, 4f));
+        }
+
+        private void RefreshProgressionDisplay()
+        {
+            if (_progression == null) return;
+
+            if (_levelXpText != null)
+            {
+                _levelXpText.text = $"Sv.{_progression.Level} • {_progression.CurrentXP}/{_progression.RequiredXPForNextLevel} XP";
+            }
+
+            if (_xpFillImage != null)
+            {
+                float pct = _progression.LevelProgress01;
+                RectTransform fillRect = _xpFillImage.rectTransform;
+                fillRect.anchorMax = new Vector2(pct, 1f);
+                _xpFillImage.enabled = pct > 0.001f;
             }
         }
     }

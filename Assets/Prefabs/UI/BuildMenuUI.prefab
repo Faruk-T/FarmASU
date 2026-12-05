@@ -5518,17 +5518,20 @@ MonoBehaviour:
     GoldCostGroup: {fileID: 5076349703199383195}
     GoldCostText: {fileID: 4901926440915910346}
   _catalog:
-  - Id: barn
-    DisplayName: "Ah\u0131r"
+  - Id: barn_custom
+    DisplayName: Ambar
     Category: 2
-    Icon: {fileID: 21300000, guid: 0dc9a33e4330e24469bb79f4987034d5, type: 3}
+    Icon: {fileID: 21300000, guid: 76c5fd3fa446b8f4cb26302408292b06, type: 3}
     WoodCost: 50
     StoneCost: 20
     WheatCost: 0
     GoldCost: 250
-    WorldSize: {x: 3.2, y: 2.4, z: 3.2}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 4.96, y: 4.85, z: 5.28}
     StructureColor: {r: 0.68235296, g: 0.24313726, b: 0.1882353, a: 1}
-    StructurePrefab: {fileID: 999493941019708863, guid: b21c5c30ee76d5c40b4542ae2d7a7efb, type: 3}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 6394374096702975102, guid: cc3d6fee8c14ba44283d1376a0178b4b, type: 3}
   - Id: house_upgrade
     DisplayName: "Ev Y\xFCkseltme"
     Category: 2
@@ -5537,8 +5540,11 @@ MonoBehaviour:
     StoneCost: 50
     WheatCost: 0
     GoldCost: 1000
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 3.6, y: 2.8, z: 3.6}
     StructureColor: {r: 0.83137256, g: 0.69803923, b: 0.5254902, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 7412152356491488860, guid: d8e2f034cd3329747ab166a9aec56263, type: 3}
   - Id: well
     DisplayName: Kuyu
@@ -5548,8 +5554,11 @@ MonoBehaviour:
     StoneCost: 30
     WheatCost: 0
     GoldCost: 150
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.5, y: 1.8, z: 1.5}
     StructureColor: {r: 0.57254905, g: 0.59607846, b: 0.627451, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
   - Id: scarecrow
     DisplayName: Korkuluk
@@ -5559,8 +5568,11 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 10
     GoldCost: 50
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 0.8, y: 1.9, z: 0.8}
     StructureColor: {r: 0.7764706, g: 0.5411765, b: 0.25882354, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
   - Id: wood_fence
     DisplayName: "Ah\u015Fap \xC7it"
@@ -5570,20 +5582,26 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 0
     GoldCost: 10
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.8, y: 1.1, z: 0.25}
     StructureColor: {r: 0.57254905, g: 0.38431373, b: 0.21176471, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 4931928089716381425, guid: 656b6163bad746047a1600341273ce43, type: 3}
-  - Id: fence_gate
+  - Id: fence_gate_wood
     DisplayName: "\xC7it Kap\u0131s\u0131"
     Category: 0
-    Icon: {fileID: 21300000, guid: 4560d01f8e92d1b428de57e1830950c8, type: 3}
+    Icon: {fileID: 21300000, guid: dde486b3d2b4abf459b4e22d21b7c178, type: 3}
     WoodCost: 6
     StoneCost: 0
     WheatCost: 0
     GoldCost: 20
-    WorldSize: {x: 1.8, y: 1.2, z: 0.3}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 2.008, y: 1.34, z: 0.25}
     StructureColor: {r: 0.65882355, g: 0.44705883, b: 0.2509804, a: 1}
-    StructurePrefab: {fileID: 9165928994429405189, guid: 711c3152014d6264c8f34e11675a7fea, type: 3}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 5713311327995383161, guid: 15a3fe627251a724a86a3d78f38dc920, type: 3}
   - Id: stone_wall
     DisplayName: "Ta\u015F Duvar"
     Category: 0
@@ -5592,20 +5610,26 @@ MonoBehaviour:
     StoneCost: 6
     WheatCost: 0
     GoldCost: 25
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.8, y: 1.2, z: 0.4}
     StructureColor: {r: 0.5568628, g: 0.5803922, b: 0.6117647, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
-  - Id: corner_post
-    DisplayName: "K\xF6\u015Fe Dire\u011Fi"
+  - Id: fence_post_single
+    DisplayName: "Bah\xE7e \xC7iti (Tek)"
     Category: 0
-    Icon: {fileID: 21300000, guid: 8ead8d0e89c4e0542bd69de9df04d20e, type: 3}
-    WoodCost: 2
+    Icon: {fileID: 21300000, guid: 987fa0a04f7a6224ebec96e2d0a14015, type: 3}
+    WoodCost: 3
     StoneCost: 0
     WheatCost: 0
-    GoldCost: 5
-    WorldSize: {x: 0.4, y: 1.3, z: 0.4}
+    GoldCost: 8
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 0.25, y: 1.24, z: 0.25}
     StructureColor: {r: 0.49411765, g: 0.32156864, b: 0.16470589, a: 1}
-    StructurePrefab: {fileID: 0}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 8438363895184672491, guid: ed9058e0461dcfc4e9bee778217487ef, type: 3}
   - Id: soil_plot
     DisplayName: Toprak
     Category: 1
@@ -5618,29 +5642,36 @@ MonoBehaviour:
     InventoryItemCost: 1
     WorldSize: {x: 1.5, y: 0.2, z: 1.5}
     StructureColor: {r: 0.4, g: 0.2784314, b: 0.16862746, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 3229283027492508693, guid: 9018c66844beb7e40bbbb6514d05d8a2, type: 3}
-  - Id: compost_bin
-    DisplayName: "G\xFCbre Kutusu"
+  - Id: compost_barrel
+    DisplayName: "G\xFCbre Varili"
     Category: 1
-    Icon: {fileID: 21300000, guid: 3d3664d6dd8a1ee4399aca0a95dfe05b, type: 3}
+    Icon: {fileID: 21300000, guid: 5a44bd696f3e73742811a4990ff3ca75, type: 3}
     WoodCost: 10
-    StoneCost: 0
+    StoneCost: 2
     WheatCost: 4
-    GoldCost: 40
-    WorldSize: {x: 1.2, y: 1, z: 1.2}
+    GoldCost: 45
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 0.774, y: 1.07, z: 0.73}
     StructureColor: {r: 0.5411765, g: 0.3764706, b: 0.21176471, a: 1}
-    StructurePrefab: {fileID: 0}
-  - Id: water_trough
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 5183917516675299636, guid: 32a95f33bc85f294b9dbd464a7c55ae6, type: 3}
+  - Id: watering_trough
     DisplayName: "Sulama Yala\u011F\u0131"
     Category: 1
-    Icon: {fileID: 21300000, guid: 9b96bf8571fe7fd4aaed5186ad379dc9, type: 3}
-    WoodCost: 0
-    StoneCost: 12
+    Icon: {fileID: 21300000, guid: 282bb886902212e42907c9466fbf00c9, type: 3}
+    WoodCost: 6
+    StoneCost: 8
     WheatCost: 0
     GoldCost: 60
-    WorldSize: {x: 1.8, y: 0.7, z: 0.9}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 1.679, y: 0.62, z: 0.72}
     StructureColor: {r: 0.5019608, g: 0.5647059, b: 0.61960787, a: 1}
-    StructurePrefab: {fileID: 0}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 1104285649340833183, guid: 272da0ed821bff1469da7308d2007b7e, type: 3}
   - Id: storage_chest
     DisplayName: "Tarla Sand\u0131\u011F\u0131"
     Category: 1
@@ -5649,20 +5680,26 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 0
     GoldCost: 50
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.1, y: 0.8, z: 0.8}
     StructureColor: {r: 0.61960787, g: 0.41568628, b: 0.21960784, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
-  - Id: stone_path
+  - Id: stone_path_tile
     DisplayName: "Ta\u015F Yol"
     Category: 3
-    Icon: {fileID: 21300000, guid: 428c7b9d318e90a49810f0f69a01cbc0, type: 3}
+    Icon: {fileID: 21300000, guid: 72a41ebbe20350348aff9e5d556af9d3, type: 3}
     WoodCost: 0
     StoneCost: 3
     WheatCost: 0
     GoldCost: 5
-    WorldSize: {x: 1.4, y: 0.1, z: 1.4}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 2, y: 0.08, z: 2}
     StructureColor: {r: 0.65882355, g: 0.68235296, b: 0.7137255, a: 1}
-    StructurePrefab: {fileID: 6056076436944573850, guid: a90a2b9871d26fa4cac56088d33ecb01, type: 3}
+    AlignToSlope: 1
+    StructurePrefab: {fileID: 8300723894579926383, guid: 78cd6034f7b215c4d9e6626cda95d7ba, type: 3}
   - Id: wood_bench
     DisplayName: "Ah\u015Fap Bank"
     Category: 3
@@ -5671,20 +5708,26 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 0
     GoldCost: 30
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.8, y: 0.8, z: 0.7}
     StructureColor: {r: 0.5647059, g: 0.36862746, b: 0.20392157, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 3385296856160597436, guid: 911fba9752591434e86b6428739eabfd, type: 3}
-  - Id: lantern_post
+  - Id: lantern_post_iron
     DisplayName: "Fener Dire\u011Fi"
     Category: 3
-    Icon: {fileID: 21300000, guid: a45605032173a22419edf1557d790b95, type: 3}
+    Icon: {fileID: 21300000, guid: 9f625638a0030524b9ac73e58dc21d18, type: 3}
     WoodCost: 6
     StoneCost: 4
     WheatCost: 0
     GoldCost: 45
-    WorldSize: {x: 0.4, y: 2.2, z: 0.4}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 0.268, y: 2.59, z: 0.765}
     StructureColor: {r: 0.9098039, g: 0.7372549, b: 0.3372549, a: 1}
-    StructurePrefab: {fileID: 0}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 6170131105241603682, guid: 889c841a31d427c428c409beba623b0a, type: 3}
   - Id: flower_box
     DisplayName: "\xC7i\xE7eklik"
     Category: 3
@@ -5693,20 +5736,26 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 2
     GoldCost: 20
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.2, y: 0.6, z: 0.6}
     StructureColor: {r: 0.4627451, g: 0.65882355, b: 0.2901961, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
-  - Id: chicken_coop
+  - Id: chicken_coop_custom
     DisplayName: "Tavuk K\xFCmesi"
     Category: 4
-    Icon: {fileID: 21300000, guid: d954e5f33a64be4429d6466116b67724, type: 3}
+    Icon: {fileID: 21300000, guid: 03e1665ebf56df8429578eaed4451f50, type: 3}
     WoodCost: 30
     StoneCost: 10
     WheatCost: 0
     GoldCost: 180
-    WorldSize: {x: 2.4, y: 1.8, z: 2.2}
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 7.02, y: 3.588, z: 4.827}
     StructureColor: {r: 0.7764706, g: 0.5019608, b: 0.28235295, a: 1}
-    StructurePrefab: {fileID: 969850097127651978, guid: 2f8925fcc1ab6b544be92821844391b8, type: 3}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 2852599661836203105, guid: c7ea6fdff1de7274daa210562fbb59c3, type: 3}
   - Id: feed_trough
     DisplayName: Yemlik
     Category: 4
@@ -5715,8 +5764,11 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 5
     GoldCost: 35
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 1.6, y: 0.6, z: 0.7}
     StructureColor: {r: 0.63529414, g: 0.44705883, b: 0.24313726, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 0}
   - Id: beehive
     DisplayName: "Ar\u0131 Kovan\u0131"
@@ -5726,20 +5778,110 @@ MonoBehaviour:
     StoneCost: 0
     WheatCost: 0
     GoldCost: 90
+    InventoryItemId: 
+    InventoryItemCost: 0
     WorldSize: {x: 0.9, y: 1.2, z: 0.9}
     StructureColor: {r: 0.85490197, g: 0.68235296, b: 0.28235295, a: 1}
+    AlignToSlope: 0
     StructurePrefab: {fileID: 4538015939788733979, guid: 5d1e67ad996f77e4a87a9b6e68707f07, type: 3}
-  - Id: animal_pen
-    DisplayName: "Hayvan A\u011F\u0131l\u0131"
+  - Id: animal_barn_custom
+    DisplayName: "Hayvan Ah\u0131r\u0131"
     Category: 4
-    Icon: {fileID: 21300000, guid: 0dc9a33e4330e24469bb79f4987034d5, type: 3}
-    WoodCost: 40
-    StoneCost: 15
+    Icon: {fileID: 21300000, guid: 8dd1a06a30072294e9d6f795e7c0d6fa, type: 3}
+    WoodCost: 55
+    StoneCost: 25
     WheatCost: 0
-    GoldCost: 220
-    WorldSize: {x: 3, y: 1.4, z: 3}
+    GoldCost: 320
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 6.289, y: 6.51, z: 10.236}
     StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
-    StructurePrefab: {fileID: 0}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 4560064847619202454, guid: 47c9466920b2b6b428c6a9948a0a2d06, type: 3}
+  - Id: raised_garden_bed
+    DisplayName: "Y\xFCkseltilmi\u015F Sebze Yata\u011F\u0131"
+    Category: 1
+    Icon: {fileID: 21300000, guid: 944a29b1be1512342ac3720ec1fab2a6, type: 3}
+    WoodCost: 8
+    StoneCost: 2
+    WheatCost: 0
+    GoldCost: 35
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 2.014, y: 0.473, z: 1.014}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 4714642137086695439, guid: 61c101a554b38d848b75076654c148ca, type: 3}
+  - Id: sprinkler_basic
+    DisplayName: "Sulama F\u0131skiyesi"
+    Category: 1
+    Icon: {fileID: 21300000, guid: 5304dc32807e0a74fa43ab23a48b74ce, type: 3}
+    WoodCost: 2
+    StoneCost: 4
+    WheatCost: 0
+    GoldCost: 65
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 0.322, y: 0.463, z: 0.25}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 3248812271156797607, guid: 4e7b8601e254a1e4f9164e468ad92776, type: 3}
+  - Id: harvest_wheelbarrow
+    DisplayName: "El Arabas\u0131"
+    Category: 1
+    Icon: {fileID: 21300000, guid: 25faf438f660b1c4d8031c5b67ecc9f7, type: 3}
+    WoodCost: 10
+    StoneCost: 4
+    WheatCost: 0
+    GoldCost: 55
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 0.706, y: 0.732, z: 1.546}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 4066551988636669098, guid: 6ecef0c9e1091ca458c859d095a52a5b, type: 3}
+  - Id: farm_scarecrow
+    DisplayName: Korkuluk
+    Category: 1
+    Icon: {fileID: 21300000, guid: 903db60959b0fdb40923c991fa946980, type: 3}
+    WoodCost: 5
+    StoneCost: 0
+    WheatCost: 10
+    GoldCost: 50
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 1.685, y: 2.04, z: 0.644}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 327415904297265547, guid: 2876acf1f456c5c44868a80eb832a2b7, type: 3}
+  - Id: merchant_shop
+    DisplayName: "T\xFCccar Ma\u011Fazas\u0131"
+    Category: 2
+    Icon: {fileID: 21300000, guid: 2f65118e9b455a74cb113576f03c4d32, type: 3}
+    WoodCost: 45
+    StoneCost: 20
+    WheatCost: 0
+    GoldCost: 250
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 4.543, y: 3.847, z: 3.561}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 3418346378541150025, guid: 6655c4825397eff44878e060c8ad3166, type: 3}
+  - Id: silo
+    DisplayName: "Tah\u0131l Silosu"
+    Category: 2
+    Icon: {fileID: 21300000, guid: 6ef560490f682144cb7a972f5bcdb5e3, type: 3}
+    WoodCost: 30
+    StoneCost: 40
+    WheatCost: 0
+    GoldCost: 320
+    InventoryItemId: 
+    InventoryItemCost: 0
+    WorldSize: {x: 3.159, y: 5.46, z: 3.339}
+    StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
+    AlignToSlope: 0
+    StructurePrefab: {fileID: 3576370918120827458, guid: bd8519b351e296a448f3f2e57150f237, type: 3}
 --- !u!1 &5309355285403929464
 GameObject:
   m_ObjectHideFlags: 0

@@ -16,8 +16,14 @@ MonoBehaviour:
   _displayName: Arpa
   _seedItem: {fileID: 11400000, guid: 5db9e5f8f82526a44a01081fc661f74a, type: 2}
   _harvestItem: {fileID: 11400000, guid: c8b4143f8b0b901489532bb1007fc611, type: 2}
+  _growthDurationSeconds: 240
+  _waterSpeedMultiplier: 1.5
   _growthDays: 3
-  _minYield: 2
-  _maxYield: 3
+  _minYield: 1
+  _maxYield: 2
+  _minSeedReturn: 1
+  _maxSeedReturn: 2
+  _unlockLevel: 2
+  _harvestXP: 3
   _requiresSickle: 1
   _visualPrefab: {fileID: 3185215868733670168, guid: b394511c7089f0d42bf601590242afeb, type: 3}

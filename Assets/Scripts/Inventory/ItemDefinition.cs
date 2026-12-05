@@ -7,7 +7,11 @@ namespace FarmASU.Inventory
         Tool,
         Seed,
         Crop,
-        Resource
+        Resource,
+        Feed,
+        AnimalProduct,
+        ProcessedGood,
+        UpgradeMaterial
     }
 
     /// <summary>
@@ -66,6 +70,10 @@ namespace FarmASU.Inventory
                     case ItemCategory.Tool: return "Alet";
                     case ItemCategory.Seed: return "Tohum";
                     case ItemCategory.Crop: return "Mahsul";
+                    case ItemCategory.Feed: return "Yem";
+                    case ItemCategory.AnimalProduct: return "Hayvansal";
+                    case ItemCategory.ProcessedGood: return "İşlenmiş";
+                    case ItemCategory.UpgradeMaterial: return "Yükseltme";
                     default: return "Malzeme";
                 }
             }

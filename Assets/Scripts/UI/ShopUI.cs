@@ -127,24 +127,9 @@ namespace FarmASU.UI
             }
         }
 
-        private void Update()
-        {
-            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) return;
-            if (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind) return;
-
-            Keyboard kb = Keyboard.current;
-            if (kb != null && kb.vKey.wasPressedThisFrame)
-            {
-                if (IsOpen)
-                {
-                    RequestClose();
-                }
-                else if (UIManager.Instance == null || !UIManager.Instance.IsAnyModalOpen)
-                {
-                    OpenShop();
-                }
-            }
-        }
+        // Remote [V] hotkey intentionally disabled: players must visit the Merchant shop
+        // in the world (WorldStationInteractable) and press [E] to open the shop.
+        // Closing is handled via the Close button or [ESC] through UIManager.
 
         private void InitializeIfNeeded()
         {
