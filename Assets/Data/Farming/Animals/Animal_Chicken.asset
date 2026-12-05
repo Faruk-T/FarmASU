@@ -9,7 +9,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b267de11845339f438b287b12e4f59e8, type: 3}
+  m_Script: {fileID: 11500000, guid: c8d34685be0b0c14998e0638c2fb866b, type: 3}
   m_Name: Animal_Chicken
   m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.Animals.AnimalDefinition
   _animalId: chicken
