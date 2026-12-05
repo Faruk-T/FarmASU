@@ -402,5 +402,38 @@ namespace FarmASU.Inventory
             OnStorageChanged?.Invoke(FarmStorageKind.Silo);
             OnStorageChanged?.Invoke(FarmStorageKind.Barn);
         }
+
+        public void LoadFullState(
+            int siloLevel,
+            int barnLevel,
+            IEnumerable<KeyValuePair<string, int>> siloItems,
+            IEnumerable<KeyValuePair<string, int>> barnItems)
+        {
+            _siloLevel = Mathf.Max(1, siloLevel);
+            _barnLevel = Mathf.Max(1, barnLevel);
+            _siloItems.Clear();
+            _barnItems.Clear();
+
+            if (siloItems != null)
+            {
+                foreach (var kv in siloItems)
+                {
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                        _siloItems[kv.Key] = kv.Value;
+                }
+            }
+
+            if (barnItems != null)
+            {
+                foreach (var kv in barnItems)
+                {
+                    if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                        _barnItems[kv.Key] = kv.Value;
+                }
+            }
+
+            OnStorageChanged?.Invoke(FarmStorageKind.Silo);
+            OnStorageChanged?.Invoke(FarmStorageKind.Barn);
+        }
     }
 }

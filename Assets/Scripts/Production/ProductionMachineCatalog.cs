@@ -187,6 +187,15 @@ namespace FarmASU.Production
                 AddPart(root.transform, PrimitiveType.Cylinder, new Vector3(-1.15f, 0.62f, 1.35f), new Vector3(0.38f, 0.42f, 0.38f), new Color32(204, 212, 220, 255));
                 AddPart(root.transform, PrimitiveType.Cylinder, new Vector3(1.15f, 0.62f, 1.35f), new Vector3(0.38f, 0.42f, 0.38f), new Color32(204, 212, 220, 255));
             }
+            else if (machineId == FeedMillId)
+            {
+                // Cozy rustic feed mill tower with timber roof & spinning sail blades
+                AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, 0.2f, 0f), new Vector3(3.4f, 0.4f, 3.4f), new Color32(124, 118, 110, 255));
+                AddPart(root.transform, PrimitiveType.Cylinder, new Vector3(0f, 2.0f, 0f), new Vector3(2.5f, 1.8f, 2.5f), new Color32(166, 116, 68, 255));
+                AddPart(root.transform, PrimitiveType.Sphere, new Vector3(0f, 3.85f, 0f), new Vector3(2.8f, 1.4f, 2.8f), new Color32(142, 62, 42, 255));
+                AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, 2.75f, 1.38f), new Vector3(2.9f, 0.24f, 0.08f), new Color32(236, 224, 194, 255));
+                AddPart(root.transform, PrimitiveType.Cube, new Vector3(0f, 2.75f, 1.38f), new Vector3(0.24f, 2.9f, 0.08f), new Color32(236, 224, 194, 255));
+            }
             else // SugarMillId
             {
                 // Timber-framed sugar crusher with warm terracotta roof & brass rollers

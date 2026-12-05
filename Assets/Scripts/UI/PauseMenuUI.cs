@@ -151,7 +151,7 @@ namespace FarmASU.UI
             bool ok = sm.SaveGame(_defaultSaveSlot);
             if (ok)
             {
-                ToastNotificationUI.Show("Oyun Kaydedildi!", ToastType.Success);
+                ToastNotificationUI.Show($"Dünya Kaydedildi! ({sm.LastSavedStructureCount} yapı, {sm.LastSavedPlotCount} toprak)", ToastType.Success);
             }
             else
             {

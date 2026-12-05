@@ -123,14 +123,18 @@ namespace FarmASU.UI
         public bool IsRemoving => _isRemoveMode;
         public bool IsCatalogOpen => _catalogOverlayRoot != null && _catalogOverlayRoot.activeSelf;
 
+        public const string PackedItemPrefix = "packed_";
+
         private bool _isRemoveMode;
         private bool _openedDirectlyForRemove;
         private GameObject _highlightedTarget;
         private readonly Dictionary<Renderer, Material[]> _savedTargetMaterials = new Dictionary<Renderer, Material[]>();
+        private readonly Dictionary<string, ItemDefinition> _packedItemCache = new Dictionary<string, ItemDefinition>(StringComparer.OrdinalIgnoreCase);
         private Material _removeHighlightMat;
         private Button _removeModeButton;
         private GameObject _removeBannerRoot;
         private TextMeshProUGUI _removeBannerText;
+        private string _hotbarPackedIdActive;
 
         private void Awake()
         {
@@ -220,7 +224,13 @@ namespace FarmASU.UI
                 }
             }
 
-            if (!IsOpen) return;
+            if (!IsOpen)
+            {
+                UpdateHotbarPackedStructurePlacement();
+                return;
+            }
+
+            ClearHotbarPackedGhostIfNeeded();
 
             if (_isRemoveMode)
             {
@@ -308,6 +318,7 @@ namespace FarmASU.UI
             }
 
             LoadExternalBuildModelsFromResources();
+            RegisterAllPackedStructureItems();
             EnsureCatalogBadgeOnBottomBar();
             EnsureRemoveModeButtonOnBottomBar();
         }
@@ -844,6 +855,7 @@ namespace FarmASU.UI
         private bool CanAfford(BuildItemDef def)
         {
             if (def == null) return false;
+            if (HasPackedStructureItem(def.Id)) return true;
             return HasInventoryItem(def.InventoryItemId, def.InventoryItemCost) &&
                    HasResource("wood", def.WoodCost) &&
                    HasResource("stone", def.StoneCost) &&
@@ -872,6 +884,12 @@ namespace FarmASU.UI
         private bool ConsumeBuildMaterialCosts(BuildItemDef def)
         {
             if (def == null) return false;
+
+            // If player holds a packed copy of this structure (picked up via Remove Mode [X]), place it for FREE!
+            if (TryConsumePackedStructureItem(def.Id))
+            {
+                return true;
+            }
 
             if (!string.IsNullOrEmpty(def.InventoryItemId) && def.InventoryItemCost > 0)
             {
@@ -1638,7 +1656,8 @@ namespace FarmASU.UI
                 SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
             }
 
-            // Phase 4: Register Hay Day Production Buildings (Fırın, Mandıra, Şeker Değirmeni) in Build Menu
+            // Phase 4: Register Hay Day Production Buildings (Yem Değirmeni, Fırın, Mandıra, Şeker Değirmeni) in Build Menu
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.FeedMillId, "Yem Değirmeni", 140, new Vector3(3.4f, 3.6f, 3.4f), new Color32(166, 116, 68, 255));
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.BakeryId, "Fırın", 120, new Vector3(3.4f, 2.8f, 3.0f), new Color32(198, 122, 68, 255));
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.DairyId, "Mandıra", 180, new Vector3(3.6f, 2.8f, 3.2f), new Color32(108, 152, 196, 255));
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
@@ -1956,7 +1975,8 @@ namespace FarmASU.UI
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.FarmSilo);
             }
-            else if (itemId == ProductionMachineCatalog.BakeryId ||
+            else if (itemId == ProductionMachineCatalog.FeedMillId ||
+                     itemId == ProductionMachineCatalog.BakeryId ||
                      itemId == ProductionMachineCatalog.DairyId ||
                      itemId == ProductionMachineCatalog.SugarMillId)
             {
@@ -2011,15 +2031,198 @@ namespace FarmASU.UI
             if (target == null || def == null) return;
             RemovableStructure rem = target.GetComponent<RemovableStructure>();
             if (rem == null) rem = target.AddComponent<RemovableStructure>();
-            rem.ConfigureRefund(
-                def.Id,
-                def.DisplayName,
-                def.WoodCost,
-                def.StoneCost,
-                def.WheatCost,
-                def.GoldCost,
-                def.InventoryItemId,
-                def.InventoryItemCost);
+            rem.Configure(def.Id, def.DisplayName);
+        }
+
+        public BuildItemDef FindBuildDefById(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId)) return null;
+            InitializeIfNeeded();
+            if (_catalog == null) return null;
+
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                if (_catalog[i] != null && string.Equals(_catalog[i].Id, structureId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _catalog[i];
+                }
+            }
+            return null;
+        }
+
+        public ItemDefinition GetOrCreatePackedStructureItem(string structureId, string fallbackDisplayName = null)
+        {
+            if (string.IsNullOrEmpty(structureId)) return null;
+
+            string packedId = PackedItemPrefix + structureId;
+            if (_packedItemCache.TryGetValue(packedId, out ItemDefinition cached) && cached != null)
+            {
+                return cached;
+            }
+
+            BuildItemDef def = FindBuildDefById(structureId);
+            string display = def != null && !string.IsNullOrEmpty(def.DisplayName)
+                ? def.DisplayName
+                : (!string.IsNullOrEmpty(fallbackDisplayName) ? fallbackDisplayName : structureId);
+
+            ItemDefinition item = ScriptableObject.CreateInstance<ItemDefinition>();
+            item.name = $"Item_{packedId}";
+            item.Initialize(
+                packedId,
+                display,
+                maxStack: 20,
+                icon: def != null ? def.Icon : null,
+                heldPrefab: null,
+                category: ItemCategory.Resource,
+                description: $"Paketli yapı ({display}). Eline alıp Sol Tık ile tekrar yerleştirebilirsin.",
+                sellPrice: 0);
+
+            _packedItemCache[packedId] = item;
+
+            ItemDatabase db = _hotbarRef != null ? _hotbarRef.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+            if (db != null)
+            {
+                db.RegisterRuntimeItem(item);
+            }
+
+            return item;
+        }
+
+        public void RegisterAllPackedStructureItems()
+        {
+            if (_catalog == null) return;
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                if (_catalog[i] != null && !string.IsNullOrEmpty(_catalog[i].Id) && _catalog[i].Id != "soil_plot")
+                {
+                    GetOrCreatePackedStructureItem(_catalog[i].Id, _catalog[i].DisplayName);
+                }
+            }
+        }
+
+        private bool HasPackedStructureItem(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId) || _inventory == null) return false;
+            return _inventory.CountItem(PackedItemPrefix + structureId) > 0;
+        }
+
+        private bool TryConsumePackedStructureItem(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId) || _inventory == null) return false;
+            return _inventory.RemoveItem(PackedItemPrefix + structureId, 1);
+        }
+
+        /// <summary>
+        /// Spawns a previously saved structure cleanly with ground seating, colliders, interactables, and RemovableStructure.
+        /// Used by SaveManager.LoadGame().
+        /// </summary>
+        public GameObject SpawnSavedStructure(string structureId, Vector3 worldPos, float rotationY)
+        {
+            InitializeIfNeeded();
+            BuildItemDef def = FindBuildDefById(structureId);
+            if (def == null)
+            {
+                Debug.LogWarning($"[BuildMenuUI] Saved structure '{structureId}' not found in catalog.");
+                return null;
+            }
+
+            bool alignToSlope = def.AlignToSlope || def.Id == "stone_path";
+            SoilPlotPlacer.SampleGroundPointAndNormal(worldPos, out Vector3 groundedPos, out Vector3 groundNormal);
+            Quaternion spawnRot = alignToSlope
+                ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, rotationY)
+                : Quaternion.Euler(0f, rotationY, 0f);
+
+            GameObject instance;
+            if (def.StructurePrefab != null)
+            {
+                instance = Instantiate(def.StructurePrefab, groundedPos, spawnRot);
+                instance.name = $"Built_{def.DisplayName}";
+                instance.SetActive(true);
+                GroundStructureBottomAndEnsureCollider(instance, groundedPos, alignToSlope);
+                AttachStructureInteractionIfApplicable(instance, def.Id);
+            }
+            else
+            {
+                instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                instance.name = $"Built_{def.DisplayName}";
+                instance.transform.position = groundedPos + Vector3.up * (def.WorldSize.y * 0.5f);
+                instance.transform.rotation = spawnRot;
+                instance.transform.localScale = def.WorldSize;
+            }
+
+            AttachRemovableMetadata(instance, def);
+            return instance;
+        }
+
+        private void UpdateHotbarPackedStructurePlacement()
+        {
+            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            if (_hotbarRef == null) _hotbarRef = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+            if (_hotbarRef == null) return;
+
+            var (slot, def) = _hotbarRef.GetSelectedItem();
+            if (slot.IsEmpty || string.IsNullOrEmpty(slot.ItemId) || !slot.ItemId.StartsWith(PackedItemPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            string structureId = slot.ItemId.Substring(PackedItemPrefix.Length);
+            BuildItemDef buildDef = FindBuildDefById(structureId);
+            if (buildDef == null)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            if (_hotbarPackedIdActive != structureId || _ghostPreview == null)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                _hotbarPackedIdActive = structureId;
+                _selectedBuildItem = buildDef;
+                _placementRotationY = 0f;
+                CreateGhostPreview(buildDef);
+            }
+
+            UpdateGhostPlacementPosition();
+
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.rKey.wasPressedThisFrame)
+            {
+                _placementRotationY = (_placementRotationY + 90f) % 360f;
+                if (_ghostPreview != null)
+                {
+                    _ghostPreview.transform.rotation = Quaternion.Euler(0f, _placementRotationY, 0f);
+                }
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+                TryPlaceSelectedStructure();
+                if (!HasPackedStructureItem(structureId))
+                {
+                    ClearHotbarPackedGhostIfNeeded();
+                }
+            }
+        }
+
+        private void ClearHotbarPackedGhostIfNeeded()
+        {
+            if (string.IsNullOrEmpty(_hotbarPackedIdActive)) return;
+            _hotbarPackedIdActive = null;
+            _selectedBuildItem = null;
+            if (_ghostPreview != null)
+            {
+                Destroy(_ghostPreview);
+                _ghostPreview = null;
+            }
         }
 
         private void EnsureRemoveModeButtonOnBottomBar()
@@ -2255,9 +2458,18 @@ namespace FarmASU.UI
             if (rem != null)
             {
                 string name = rem.DisplayName;
-                string refundText = rem.GrantFullRefund(_inventory, itemDb, ClockAndGoldHUD.Instance);
+                bool packed = rem.PackIntoInventory(this, _inventory, out ItemDefinition packedItem);
+                if (!packed)
+                {
+                    ToastNotificationUI.Show("Çanta ve Ambar dolu! Önce yer açmalısın.", ToastType.Warning);
+                    return;
+                }
+
                 Destroy(target);
-                ToastNotificationUI.Show($"{name} kaldırıldı{refundText}", ToastType.Success);
+                ToastNotificationUI.Show(
+                    $"{name} eline/çantana alındı! Hotbar'dan seçip tekrar koyabilirsin.",
+                    ToastType.Success,
+                    packedItem != null ? packedItem.Icon : null);
                 return;
             }
 
@@ -2329,7 +2541,7 @@ namespace FarmASU.UI
 
             if (!string.IsNullOrEmpty(hoveredTargetName))
             {
-                _removeBannerText.text = $"KALDIR: {hoveredTargetName} (%100 İade)  •  [Sol Tık] Kaldır  •  [Sağ Tık / X / ESC] Çık";
+                _removeBannerText.text = $"KALDIR: {hoveredTargetName} (Çantana Alınır)  •  [Sol Tık] Al  •  [Sağ Tık / X / ESC] Çık";
             }
             else
             {

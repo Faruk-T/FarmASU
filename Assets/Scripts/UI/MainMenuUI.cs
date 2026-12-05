@@ -158,6 +158,7 @@ namespace FarmASU.UI
 
         private void OnNewGameClicked()
         {
+            SaveManager.StartFreshNewGame = true;
             SaveManager.PendingLoadSlotOnStart = -1;
             LoadGameplayScene();
         }
@@ -211,6 +212,7 @@ namespace FarmASU.UI
 
         private void LoadSlotAndStart(int slotIndex)
         {
+            SaveManager.StartFreshNewGame = false;
             SaveManager.PendingLoadSlotOnStart = slotIndex;
             LoadGameplayScene();
         }

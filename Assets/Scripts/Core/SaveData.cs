@@ -4,14 +4,13 @@ using UnityEngine;
 namespace FarmASU.Core
 {
     /// <summary>
-    /// Root data-transfer object (DTO) for saving and loading the game state in FarmASU.
+    /// Root data-transfer object (DTO) for saving and loading the full game & world state in FarmASU.
     /// Pure C# serializable class compatible with Unity JsonUtility.
-    /// Completely isolated from scene hierarchies, MonoBehaviours, and visual transforms.
     /// </summary>
     [Serializable]
     public class SaveData
     {
-        public const int CurrentSaveVersion = 1;
+        public const int CurrentSaveVersion = 2;
 
         [Tooltip("Schema version number for backwards compatibility and migrations.")]
         public int SaveVersion = CurrentSaveVersion;
@@ -22,6 +21,7 @@ namespace FarmASU.Core
         public PlayerSaveData Player = new PlayerSaveData();
         public InventorySaveData Inventory = new InventorySaveData();
         public TimeSaveData Time = new TimeSaveData();
+        public FarmWorldSaveData World = new FarmWorldSaveData();
     }
 
     [Serializable]
@@ -103,6 +103,57 @@ namespace FarmASU.Core
             Day = day;
             Hour = hour;
             Minute = minute;
+        }
+    }
+
+    [Serializable]
+    public class FarmWorldSaveData
+    {
+        public int FarmLevel = 1;
+        public int FarmXP = 0;
+        public int SiloLevel = 1;
+        public int BarnLevel = 1;
+        public InventorySlotSaveData[] SiloItems = Array.Empty<InventorySlotSaveData>();
+        public InventorySlotSaveData[] BarnItems = Array.Empty<InventorySlotSaveData>();
+        public PlacedStructureSaveData[] PlacedStructures = Array.Empty<PlacedStructureSaveData>();
+        public SoilPlotSaveData[] SoilPlots = Array.Empty<SoilPlotSaveData>();
+    }
+
+    [Serializable]
+    public class PlacedStructureSaveData
+    {
+        public string StructureId;
+        public Vector3 Position;
+        public float RotationY;
+
+        public PlacedStructureSaveData() { }
+
+        public PlacedStructureSaveData(string structureId, Vector3 position, float rotationY)
+        {
+            StructureId = structureId ?? string.Empty;
+            Position = position;
+            RotationY = rotationY;
+        }
+    }
+
+    [Serializable]
+    public class SoilPlotSaveData
+    {
+        public Vector3 Position;
+        public float RotationY;
+        public int State;
+        public string PlantedCropId;
+        public float ElapsedGrowthSeconds;
+
+        public SoilPlotSaveData() { }
+
+        public SoilPlotSaveData(Vector3 position, float rotationY, int state, string plantedCropId, float elapsedGrowthSeconds)
+        {
+            Position = position;
+            RotationY = rotationY;
+            State = state;
+            PlantedCropId = plantedCropId ?? string.Empty;
+            ElapsedGrowthSeconds = Mathf.Max(0f, elapsedGrowthSeconds);
         }
     }
 }

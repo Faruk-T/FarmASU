@@ -531,6 +531,32 @@ namespace FarmASU.Farming
             ApplySoilVisualState();
         }
 
+        /// <summary>
+        /// Restores a soil plot's exact saved state (Untilled/TilledDry/TilledWet, planted crop & elapsed seconds).
+        /// </summary>
+        public void RestoreSavedState(SoilPlotState savedState, string plantedCropId, float elapsedGrowthSeconds)
+        {
+            _state = savedState;
+            ClearCropVisual();
+            _plantedCrop = null;
+            _elapsedGrowthSeconds = 0f;
+            _growthDay = 0;
+
+            if (!string.IsNullOrEmpty(plantedCropId) && _cropDatabase != null)
+            {
+                CropDefinition crop = _cropDatabase.FindByCropId(plantedCropId);
+                if (crop != null)
+                {
+                    PlantCrop(crop);
+                    _elapsedGrowthSeconds = Mathf.Clamp(elapsedGrowthSeconds, 0f, TotalGrowthSeconds);
+                    _growthDay = Mathf.FloorToInt(GrowthProgress01 * crop.GrowthDays);
+                    UpdateCropStageVisual();
+                }
+            }
+
+            ApplySoilVisualState();
+        }
+
         private void UpdateCropStageVisual()
         {
             if (_activeCropVisualizer == null || _plantedCrop == null) return;

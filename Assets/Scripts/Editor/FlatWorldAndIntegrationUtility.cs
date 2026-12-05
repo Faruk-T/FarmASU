@@ -1,4 +1,5 @@
 #if UNITY_EDITOR
+using System;
 using FarmASU.Farming;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -7,33 +8,43 @@ using UnityEngine;
 namespace FarmASU.Editor
 {
     /// <summary>
-    /// Central Integration Hub Utility:
-    /// 1) Flattens the entire FarmValley terrain to Y = 0 so building, soil placement,
-    ///    and testing new team 3D models is effortless while terrain sculpting is deferred.
-    /// 2) Re-grounds Player, Farmstead, FarmPlots, and pickups cleanly onto Y = 0.
-    /// 3) Integrates all shared team building prefabs (Mustafa's Silo, Barn, Chicken Coop, Animal Barn)
-    ///    and Faz 2-4 farming stations cleanly onto the flat world.
+    /// Central Integration Hub World Utility:
+    /// - Flattens the entire FarmValley terrain to Y = 0.
+    /// - Removes ALL extra pre-placed farm buildings/clutter from the scene, keeping ONLY the starter
+    ///   [Farmstead] cottage + well + table props, Player, cameras, lights, UI, and [GameRoot].
+    ///   (The player builds Silo, Barn, Coops, Bakery, Dairy, Sugar Mill, Feed Mill freely from [B] and saves!)
     /// </summary>
     public static class FlatWorldAndIntegrationUtility
     {
         private const string TerrainDataAssetPath = "Assets/Art/Valley/FarmValleyTerrainData.asset";
 
-        [MenuItem("FarmASU/Dunya/Dunyayi Duzlestir ve Tum Yapilari Entegre Et", false, -20)]
-        public static void FlattenWorldAndIntegrateAllBuildings()
+        private static readonly string[] ExtraSceneObjectNamesToRemove =
+        {
+            "Farm_Ambar_Station",
+            "Farm_Silo_Station",
+            "Farm_FeedMill_Machine",
+            "Farm_ChickenCoop_Pen",
+            "Farm_CowPasture_Pen",
+            "Farm_SheepPasture_Pen",
+            "Farm_Bakery_Machine",
+            "Farm_Dairy_Machine",
+            "Farm_SugarMill_Machine",
+            "Merchant_Cart_Shop",
+            "Pickup_Wood",
+            "Pickup_Stone",
+            "[FarmPlots]"
+        };
+
+        [MenuItem("FarmASU/Dunya/Dunyayi Duzlestir ve Temiz Baslangic Kur", false, -20)]
+        public static void FlattenWorldAndCleanStarterScene()
         {
             FlattenTerrainOnly();
-            SnapExistingSceneObjectsToFlatGround();
-
-            // Re-run Phases 2, 3, and 4 setup utilities so all shared 3D building prefabs
-            // (Silo, Barn, Chicken Coop, Animal Barn, Feed Mill, Bakery, Dairy, Sugar Mill)
-            // sit flush on Y = 0 with clean non-overlapping spacing!
-            FarmStorageSetupUtility.SetupSiloAndBarnInActiveScene();
-            FarmAnimalsAndFeedMillSetupUtility.SetupFeedMillAndAnimalsInActiveScene();
-            FarmProductionPhase4SetupUtility.SetupPhase4ProductionInActiveScene();
+            RemoveExtraSceneClutterKeepStarterCottage();
+            SnapStarterObjectsToFlatGround();
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
-            Debug.Log("[FlatWorldIntegration] === DUNYA TAMAMEN DUZLESTIRILDI (Y=0) VE TUM YENI 3D YAPILAR ENTEGRE EDILDI! ===");
+            Debug.Log("[FlatWorld] === DUNYA DUZLESTIRILDI (Y=0) VE SADECE BASLANGIC EVI + KUYU + MASA BIRAKILDI! ===");
         }
 
         [MenuItem("FarmASU/Dunya/Sadece Dunyayi Duzlestir (Y = 0)", false, -19)]
@@ -41,7 +52,7 @@ namespace FarmASU.Editor
         {
             Terrain terrain = Terrain.activeTerrain != null
                 ? Terrain.activeTerrain
-                : Object.FindAnyObjectByType<Terrain>();
+                : UnityEngine.Object.FindAnyObjectByType<Terrain>();
 
             TerrainData td = terrain != null ? terrain.terrainData : null;
             if (td == null)
@@ -56,7 +67,7 @@ namespace FarmASU.Editor
             }
 
             int res = td.heightmapResolution;
-            float[,] flatHeights = new float[res, res]; // All zeros -> perfectly flat Y = 0!
+            float[,] flatHeights = new float[res, res];
             td.SetHeights(0, 0, flatHeights);
             EditorUtility.SetDirty(td);
 
@@ -73,9 +84,41 @@ namespace FarmASU.Editor
             Debug.Log($"[FlatWorld] Terrain '{td.name}' completely flattened to Y = 0 ({res}x{res} heightmap).");
         }
 
-        private static void SnapExistingSceneObjectsToFlatGround()
+        private static void RemoveExtraSceneClutterKeepStarterCottage()
         {
-            // 1. Player
+            int removed = 0;
+
+            for (int i = 0; i < ExtraSceneObjectNamesToRemove.Length; i++)
+            {
+                GameObject obj = GameObject.Find(ExtraSceneObjectNamesToRemove[i]);
+                while (obj != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(obj);
+                    removed++;
+                    obj = GameObject.Find(ExtraSceneObjectNamesToRemove[i]);
+                }
+            }
+
+            // Also remove any previously built runtime/test structures or loose soil plots in Edit Mode
+            GameObject[] roots = EditorSceneManager.GetActiveScene().GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                GameObject r = roots[i];
+                if (r == null) continue;
+                if (r.name.StartsWith("Built_", StringComparison.OrdinalIgnoreCase) ||
+                    r.name.StartsWith("FarmSoilPlot_", StringComparison.OrdinalIgnoreCase) ||
+                    r.name.StartsWith("Pickup_", StringComparison.OrdinalIgnoreCase))
+                {
+                    UnityEngine.Object.DestroyImmediate(r);
+                    removed++;
+                }
+            }
+
+            Debug.Log($"[FlatWorld] Cleaned {removed} extra world objects. Kept starter [Farmstead] cottage, well & table props intact.");
+        }
+
+        private static void SnapStarterObjectsToFlatGround()
+        {
             GameObject player = GameObject.Find("Player") ?? GameObject.FindWithTag("Player");
             if (player != null)
             {
@@ -83,33 +126,11 @@ namespace FarmASU.Editor
                 player.transform.position = new Vector3(p.x, 0.05f, p.z);
             }
 
-            // 2. Farmstead root
             GameObject farmstead = GameObject.Find("[Farmstead]");
             if (farmstead != null)
             {
                 Vector3 f = farmstead.transform.position;
                 farmstead.transform.position = new Vector3(f.x, 0f, f.z);
-            }
-
-            // 3. Any placed FarmSoilPlot instances
-            FarmSoilPlot[] plots = Object.FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Include);
-            for (int i = 0; i < plots.Length; i++)
-            {
-                if (plots[i] == null) continue;
-                Vector3 pp = plots[i].transform.position;
-                plots[i].transform.position = new Vector3(pp.x, 0f, pp.z);
-                plots[i].transform.rotation = Quaternion.identity;
-            }
-
-            // 4. World pickups
-            GameObject[] rootObjs = EditorSceneManager.GetActiveScene().GetRootGameObjects();
-            for (int i = 0; i < rootObjs.Length; i++)
-            {
-                if (rootObjs[i].name.StartsWith("Pickup_"))
-                {
-                    Vector3 pos = rootObjs[i].transform.position;
-                    rootObjs[i].transform.position = new Vector3(pos.x, 0.35f, pos.z);
-                }
             }
         }
     }
