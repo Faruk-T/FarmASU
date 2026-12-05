@@ -1377,6 +1377,17 @@ namespace FarmASU.UI
             public string modelResourcePath;
             public string iconResourcePath;
             public ExternalMaterialEntry[] materials;
+            public ExternalDoorEntry[] doors;
+        }
+
+        [Serializable]
+        private class ExternalDoorEntry
+        {
+            public string name;
+            public string resourcePath;
+            public float[] hingeLocalPos;
+            public float[] closedEuler;
+            public float[] openEuler;
         }
 
         [Serializable]
@@ -1410,9 +1421,6 @@ namespace FarmASU.UI
             Destroy(tempCube);
 
             List<BuildItemDef> catalogList = _catalog != null ? new List<BuildItemDef>(_catalog) : new List<BuildItemDef>();
-            GameObject barnExteriorTemplate = null;
-            GameObject barnInteriorTemplate = null;
-            BuildItemDef barnItemDef = null;
 
             for (int i = 0; i < manifest.items.Length; i++)
             {
@@ -1428,10 +1436,11 @@ namespace FarmASU.UI
                 template.transform.localRotation = Quaternion.identity;
                 template.transform.localScale = Vector3.one;
 
+                Material[] builtMats = null;
                 // Build URP Lit materials for all submeshes
                 if (entry.materials != null && entry.materials.Length > 0 && baseLitMat != null)
                 {
-                    Material[] builtMats = new Material[entry.materials.Length];
+                    builtMats = new Material[entry.materials.Length];
                     for (int m = 0; m < entry.materials.Length; m++)
                     {
                         ExternalMaterialEntry ms = entry.materials[m];
@@ -1485,6 +1494,12 @@ namespace FarmASU.UI
                     }
                 }
 
+                // Instantiate hinged door leaves if defined in manifest
+                if (entry.doors != null && entry.doors.Length > 0)
+                {
+                    AttachHingedDoorLeavesFromResources(template, entry.doors, builtMats);
+                }
+
                 // Resolve 2D icon Sprite (works whether imported as Sprite or Texture2D)
                 Sprite iconSprite = null;
                 if (!string.IsNullOrEmpty(entry.iconResourcePath))
@@ -1504,17 +1519,18 @@ namespace FarmASU.UI
                     }
                 }
 
-                if (entry.id == "barn_custom_interior")
-                {
-                    barnInteriorTemplate = template;
-                    continue;
-                }
-
-                if (entry.hiddenFromCatalog) continue;
+                if (entry.hiddenFromCatalog || entry.id == "barn_custom_interior") continue;
 
                 Vector3 wSize = (entry.worldSize != null && entry.worldSize.Length >= 3)
                     ? new Vector3(entry.worldSize[0], entry.worldSize[1], entry.worldSize[2])
                     : new Vector3(1.5f, 1.5f, 1.5f);
+
+                float scaleFactor = GetEnterableScaleFactor(entry.id);
+                if (scaleFactor > 1.01f)
+                {
+                    template.transform.localScale = Vector3.one * scaleFactor;
+                    wSize *= scaleFactor;
+                }
 
                 BuildItemDef targetDef = null;
                 for (int c = 0; c < catalogList.Count; c++)
@@ -1547,35 +1563,8 @@ namespace FarmASU.UI
                 targetDef.StructurePrefab = template;
                 targetDef.IsUserAddedModel = true;
 
-                if (entry.id == "barn_custom")
-                {
-                    barnExteriorTemplate = template;
-                    barnItemDef = targetDef;
-                }
-            }
-
-            if (barnItemDef != null && barnExteriorTemplate != null && barnInteriorTemplate != null)
-            {
-                GameObject combinedBarn = new GameObject("Template_barn_custom_combined");
-                combinedBarn.transform.SetParent(_runtimeTemplatesRoot.transform, false);
-
-                barnExteriorTemplate.name = "Exterior";
-                barnExteriorTemplate.transform.SetParent(combinedBarn.transform, false);
-                barnExteriorTemplate.transform.localPosition = Vector3.zero;
-                barnExteriorTemplate.SetActive(true);
-
-                barnInteriorTemplate.name = "Interior";
-                barnInteriorTemplate.transform.SetParent(combinedBarn.transform, false);
-                barnInteriorTemplate.transform.localPosition = new Vector3(0f, 0f, -0.10f);
-                barnInteriorTemplate.SetActive(false);
-
-                // U-shaped solid colliders so when interior is opened, player can walk inside!
-                AddBoxCol(combinedBarn, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), isTrigger: false);
-                AddBoxCol(combinedBarn, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), isTrigger: false);
-                AddBoxCol(combinedBarn, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), isTrigger: false);
-                AddBoxCol(combinedBarn, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), isTrigger: false);
-
-                barnItemDef.StructurePrefab = combinedBarn;
+                // Pre-attach walkable perimeter colliders so GroundStructureBottomAndEnsureCollider preserves open doorways
+                SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
             }
 
             // Phase 4: Register Hay Day Production Buildings (Fırın, Mandıra, Şeker Değirmeni) in Build Menu
@@ -1607,6 +1596,238 @@ namespace FarmASU.UI
                 StructureColor = color,
                 StructurePrefab = template
             });
+        }
+
+        private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
+        {
+            for (int d = 0; d < doors.Length; d++)
+            {
+                ExternalDoorEntry de = doors[d];
+                if (de == null || string.IsNullOrEmpty(de.resourcePath)) continue;
+
+                GameObject doorAsset = Resources.Load<GameObject>(de.resourcePath);
+                if (doorAsset == null) continue;
+
+                GameObject hingeGo = new GameObject($"Hinge_{de.name}");
+                hingeGo.transform.SetParent(template.transform, false);
+                Vector3 hp = (de.hingeLocalPos != null && de.hingeLocalPos.Length >= 3)
+                    ? new Vector3(de.hingeLocalPos[0], de.hingeLocalPos[1], de.hingeLocalPos[2])
+                    : Vector3.zero;
+                hingeGo.transform.localPosition = hp;
+                hingeGo.transform.localRotation = Quaternion.identity;
+
+                GameObject leafObj = Instantiate(doorAsset, hingeGo.transform, false);
+                leafObj.name = de.name;
+                leafObj.transform.localPosition = Vector3.zero;
+                leafObj.transform.localRotation = Quaternion.identity;
+
+                if (builtMats != null && builtMats.Length > 0)
+                {
+                    Renderer[] renderers = leafObj.GetComponentsInChildren<Renderer>(true);
+                    for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
+                    {
+                        Renderer r = renderers[rIdx];
+                        Material[] cur = r.sharedMaterials;
+                        Material[] next = new Material[cur.Length];
+                        for (int s = 0; s < cur.Length; s++)
+                        {
+                            Material matched = null;
+                            string slotName = cur[s] != null ? cur[s].name : string.Empty;
+                            for (int b = 0; b < builtMats.Length; b++)
+                            {
+                                if (builtMats[b] != null && slotName.StartsWith(builtMats[b].name))
+                                {
+                                    matched = builtMats[b];
+                                    break;
+                                }
+                            }
+                            next[s] = matched != null ? matched : builtMats[Mathf.Min(s, builtMats.Length - 1)];
+                        }
+                        r.sharedMaterials = next;
+                    }
+                }
+            }
+        }
+
+        private static void SetupWalkableCollidersAndDoors(GameObject target, string itemId, ExternalDoorEntry[] doorSpecs, Material[] builtMats)
+        {
+            if (target == null || doorSpecs == null || doorSpecs.Length == 0) return;
+
+            var leaves = new List<HingedDoorInteractable.DoorLeaf>();
+            for (int i = 0; i < doorSpecs.Length; i++)
+            {
+                ExternalDoorEntry de = doorSpecs[i];
+                if (de == null) continue;
+                Transform hinge = target.transform.Find($"Hinge_{de.name}");
+                if (hinge == null) continue;
+
+                Vector3 closedE = (de.closedEuler != null && de.closedEuler.Length >= 3)
+                    ? new Vector3(de.closedEuler[0], de.closedEuler[1], de.closedEuler[2])
+                    : Vector3.zero;
+                Vector3 openE = (de.openEuler != null && de.openEuler.Length >= 3)
+                    ? new Vector3(de.openEuler[0], de.openEuler[1], de.openEuler[2])
+                    : new Vector3(0f, 95f, 0f);
+
+                leaves.Add(new HingedDoorInteractable.DoorLeaf
+                {
+                    Hinge = hinge,
+                    ClosedEuler = closedE,
+                    OpenEuler = openE
+                });
+            }
+
+            if (leaves.Count == 0) return;
+
+            Material wallMat = (builtMats != null && builtMats.Length > 0) ? builtMats[0] : null;
+            Material rampMat = (builtMats != null && builtMats.Length > 1) ? builtMats[1] : wallMat;
+
+            var blockers = new List<Collider>();
+            string openPrompt = "Kapıyı Aç";
+            string closePrompt = "Kapıyı Kapat";
+
+            if (itemId == "barn_custom")
+            {
+                openPrompt = "Ambar Kapısını Aç";
+                closePrompt = "Ambar Kapısını Kapat";
+
+                Material barnWallMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : wallMat;
+                Material barnPlinthMat = (builtMats != null && builtMats.Length > 4) ? builtMats[4] : rampMat;
+
+                // Scale doors to ~2.5m world height (0.285x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_left", new Vector3(-0.25f, 0.33f, 2.34f), 0.285f);
+                ResizeDoorHinge(target, "Hinge_door_right", new Vector3(0.25f, 0.33f, 2.34f), 0.285f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.59f, 2.32f), new Vector3(1.86f, 1.28f, 0.14f), barnWallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), false);
+                AddBoxCol(target, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
+                AddBoxCol(target, "FrontWallLeftCol", new Vector3(-1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
+                AddBoxCol(target, "FrontWallRightCol", new Vector3(1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.58f, 0.28f, 2.36f, 3.55f, barnPlinthMat);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.72f, 2.34f), new Vector3(0.54f, 0.60f, 0.24f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.70f, 2.65f), new Vector3(1.10f, 1.00f, 1.25f), true);
+            }
+            else if (itemId == "animal_barn_custom")
+            {
+                openPrompt = "Ahır Kapısını Aç";
+                closePrompt = "Ahır Kapısını Kapat";
+
+                // Scale doors to ~2.55m world height (0.24x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_back_left", new Vector3(-0.29f, 0.27f, -4.00f), 0.24f);
+                ResizeDoorHinge(target, "Hinge_door_back_right", new Vector3(0.29f, 0.27f, -4.00f), 0.24f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.71f, -4.00f), new Vector3(2.44f, 1.66f, 0.16f), wallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.76f, 0.62f, -4.00f), new Vector3(0.94f, 0.56f, 0.16f), wallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.76f, 0.62f, -4.00f), new Vector3(0.94f, 0.56f, 0.16f), wallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.18f, 0f), new Vector3(5.80f, 0.36f, 8.20f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-2.85f, 2.6f, 0f), new Vector3(0.26f, 5.2f, 8.20f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(2.85f, 2.6f, 0f), new Vector3(0.26f, 5.2f, 8.20f), false);
+                AddBoxCol(target, "FrontWallCol", new Vector3(0f, 2.6f, 4.00f), new Vector3(5.80f, 5.2f, 0.26f), false);
+                AddBoxCol(target, "BackWallLeftCol", new Vector3(-1.60f, 2.6f, -4.00f), new Vector3(2.60f, 5.2f, 0.26f), false);
+                AddBoxCol(target, "BackWallRightCol", new Vector3(1.60f, 2.6f, -4.00f), new Vector3(2.60f, 5.2f, 0.26f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.66f, 0.36f, -4.00f, -5.45f, rampMat);
+                blockers.Add(AddBoxCol(target, "DoorBlockerBack", new Vector3(0f, 0.65f, -4.00f), new Vector3(0.62f, 0.60f, 0.24f), false));
+                AddBoxCol(target, "DoorInteractTriggerBack", new Vector3(0f, 0.65f, -4.35f), new Vector3(1.20f, 1.00f, 1.30f), true);
+            }
+            else if (itemId == "chicken_coop_custom")
+            {
+                openPrompt = "Kümes Kapısını Aç";
+                closePrompt = "Kümes Kapısını Kapat";
+
+                Material coopPlinthMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : rampMat;
+
+                // Scale gate to ~2.44m world height (0.29x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_gate", new Vector3(0.17f, 0.17f, 0.98f), 0.29f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.22f, 0.98f), new Vector3(1.20f, 1.16f, 0.12f), wallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.10f, -0.45f), new Vector3(6.80f, 0.20f, 3.20f), false);
+                AddBoxCol(target, "BackWallCol", new Vector3(0f, 1.5f, -2.05f), new Vector3(6.80f, 3.0f, 0.22f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
+                AddBoxCol(target, "FrontLeftCol", new Vector3(-1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
+                AddBoxCol(target, "FrontRightCol", new Vector3(1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.44f, 0.20f, 0.98f, 1.95f, coopPlinthMat);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.45f, 0.98f), new Vector3(0.38f, 0.55f, 0.20f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.50f, 1.30f), new Vector3(0.95f, 0.90f, 1.15f), true);
+            }
+            else if (itemId == "fence_gate_wood")
+            {
+                openPrompt = "Çit Kapısını Aç";
+                closePrompt = "Çit Kapısını Kapat";
+                AddBoxCol(target, "LeftPostCol", new Vector3(-0.92f, 0.67f, 0f), new Vector3(0.18f, 1.34f, 0.20f), false);
+                AddBoxCol(target, "RightPostCol", new Vector3(0.92f, 0.67f, 0f), new Vector3(0.18f, 1.34f, 0.20f), false);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.65f, 0f), new Vector3(1.68f, 1.30f, 0.22f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.8f, 2.2f), true);
+            }
+
+            HingedDoorInteractable doorCtrl = target.GetComponent<HingedDoorInteractable>() ?? target.AddComponent<HingedDoorInteractable>();
+            doorCtrl.Configure(openPrompt, closePrompt, leaves.ToArray(), blockers.ToArray(), startOpen: false);
+        }
+
+        private static void ResizeDoorHinge(GameObject parent, string hingeName, Vector3 localPos, float uniformScale)
+        {
+            Transform t = parent.transform.Find(hingeName);
+            if (t == null) return;
+            t.localPosition = localPos;
+            t.localScale = Vector3.one * uniformScale;
+        }
+
+        private static void AddVisualPanel(GameObject parent, string name, Vector3 localPos, Vector3 size, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            Collider c = go.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = size;
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+        }
+
+        private static void AddSlopedRampFromThresholdToGround(GameObject parent, string childName, float width, float yThresh, float zThresh, float zGround, Material mat)
+        {
+            Vector3 topPt = new Vector3(0f, yThresh, zThresh);
+            Vector3 botPt = new Vector3(0f, -0.05f, zGround);
+            Vector3 dir = botPt - topPt;
+            float length = dir.magnitude;
+            if (length < 0.01f) return;
+
+            Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            float thickness = 0.14f;
+            Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
+
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = childName;
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = mid;
+            go.transform.localRotation = rot;
+            go.transform.localScale = new Vector3(width, thickness, length);
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+        }
+
+        private static float GetEnterableScaleFactor(string itemId)
+        {
+            return (itemId == "barn_custom" || itemId == "animal_barn_custom" || itemId == "chicken_coop_custom")
+                ? 5.0f
+                : 1.0f;
+        }
+
+        private static void AddEntranceRampCol(GameObject parent, string childName, Vector3 localPos, Vector3 size, Vector3 localEuler)
+        {
+            GameObject go = new GameObject(childName);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            BoxCollider bc = go.AddComponent<BoxCollider>();
+            bc.center = Vector3.zero;
+            bc.size = size;
         }
 
         private static BoxCollider AddBoxCol(GameObject parent, string childName, Vector3 center, Vector3 size, bool isTrigger)
@@ -1645,20 +1866,6 @@ namespace FarmASU.UI
                 WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.WaterWell);
-            }
-            else if (itemId == "barn_custom")
-            {
-                Transform extTr = instance.transform.Find("Exterior");
-                Transform intTr = instance.transform.Find("Interior");
-                if (extTr != null && intTr != null)
-                {
-                    BoxCollider frontDoorBlocker = AddBoxCol(instance, "FrontDoorCol", new Vector3(0f, 2.4f, 2.52f), new Vector3(4.96f, 4.8f, 0.24f), isTrigger: false);
-                    AddBoxCol(instance, "BarnInteractTrigger", new Vector3(0f, 1.5f, 2.65f), new Vector3(4.6f, 3.0f, 3.4f), isTrigger: true);
-
-                    BarnInteractable barn = instance.GetComponent<BarnInteractable>();
-                    if (barn == null) barn = instance.AddComponent<BarnInteractable>();
-                    barn.Initialize(extTr.gameObject, intTr.gameObject, frontDoorBlocker);
-                }
             }
             else if (itemId == "silo")
             {
