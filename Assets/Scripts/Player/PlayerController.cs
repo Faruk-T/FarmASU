@@ -138,6 +138,14 @@ namespace FarmASU.Player
         {
             if (!_isInputLocked)
             {
+                if (Keyboard.current != null && Keyboard.current.vKey.wasPressedThisFrame && _cameraTarget != null)
+                {
+                    _cameraTarget.ToggleFirstPerson();
+                    FarmASU.UI.ToastNotificationUI.Show(
+                        _cameraTarget.IsFirstPerson ? "Birinci Şahıs Görüşü (FP) [V]" : "Üçüncü Şahıs Görüşü (TP) [V]",
+                        FarmASU.UI.ToastType.Info);
+                }
+
                 ReadInput();
                 HandleLook();
                 HandleMovement();
@@ -273,8 +281,14 @@ namespace FarmASU.Player
             float accelRate = targetSpeed > _currentSpeed ? _acceleration : _deceleration;
             _currentSpeed = Mathf.MoveTowards(_currentSpeed, targetSpeed, accelRate * Time.deltaTime);
 
-            // 3. Rotate character towards movement direction
-            if (hasMovementInput && targetDirection.sqrMagnitude > 0.001f)
+            bool isFirstPerson = _cameraTarget != null && _cameraTarget.IsFirstPerson;
+
+            // 3. Rotate character towards look yaw (First-Person) or movement direction (Third-Person)
+            if (isFirstPerson)
+            {
+                transform.rotation = Quaternion.Euler(0f, _cameraTarget.Yaw, 0f);
+            }
+            else if (hasMovementInput && targetDirection.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(targetDirection.normalized, Vector3.up);
                 transform.rotation = Quaternion.RotateTowards(
@@ -310,7 +324,10 @@ namespace FarmASU.Player
             }
 
             // 5. Construct final physical motion
-            Vector3 horizontalVelocity = transform.forward * _currentSpeed;
+            Vector3 moveDir = isFirstPerson && targetDirection.sqrMagnitude > 0.001f
+                ? targetDirection.normalized
+                : transform.forward;
+            Vector3 horizontalVelocity = moveDir * _currentSpeed;
             Vector3 motion = (horizontalVelocity * Time.deltaTime) + (Vector3.up * (_verticalVelocity * Time.deltaTime));
 
             _characterController.Move(motion);

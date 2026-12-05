@@ -92,6 +92,46 @@
           "metallic": 0.85,
           "smoothness": 0.56
         }
+      ],
+      "doors": [
+        {
+          "name": "door_left",
+          "resourcePath": "BuildModels/fence_gate_wood/door_left",
+          "hingeLocalPos": [
+            -0.84,
+            0.0,
+            0.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -95.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_right",
+          "resourcePath": "BuildModels/fence_gate_wood/door_right",
+          "hingeLocalPos": [
+            0.84,
+            0.0,
+            0.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        }
       ]
     },
     {
@@ -770,6 +810,46 @@
           "metallic": 0.0,
           "smoothness": 0.2
         }
+      ],
+      "doors": [
+        {
+          "name": "door_left",
+          "resourcePath": "BuildModels/barn_custom/door_left",
+          "hingeLocalPos": [
+            -0.9,
+            0.0,
+            2.34
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -105.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_right",
+          "resourcePath": "BuildModels/barn_custom/door_right",
+          "hingeLocalPos": [
+            0.9,
+            0.0,
+            2.34
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            105.0,
+            0.0
+          ]
+        }
       ]
     },
     {
@@ -1054,6 +1134,27 @@
           "metallic": 0.0,
           "smoothness": 0.12
         }
+      ],
+      "doors": [
+        {
+          "name": "door_gate",
+          "resourcePath": "BuildModels/chicken_coop_custom/door_gate",
+          "hingeLocalPos": [
+            0.58,
+            0.0,
+            0.98
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        }
       ]
     },
     {
@@ -1165,6 +1266,46 @@
           ],
           "metallic": 0.65,
           "smoothness": 0.55
+        }
+      ],
+      "doors": [
+        {
+          "name": "door_back_left",
+          "resourcePath": "BuildModels/animal_barn_custom/door_back_left",
+          "hingeLocalPos": [
+            -1.2,
+            0.0,
+            -4.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_back_right",
+          "resourcePath": "BuildModels/animal_barn_custom/door_back_right",
+          "hingeLocalPos": [
+            1.2,
+            0.0,
+            -4.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -95.0,
+            0.0
+          ]
         }
       ]
     }

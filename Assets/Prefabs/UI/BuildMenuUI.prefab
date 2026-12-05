@@ -5528,7 +5528,7 @@ MonoBehaviour:
     GoldCost: 250
     InventoryItemId: 
     InventoryItemCost: 0
-    WorldSize: {x: 4.96, y: 4.85, z: 5.28}
+    WorldSize: {x: 24.8, y: 24.25, z: 26.400002}
     StructureColor: {r: 0.68235296, g: 0.24313726, b: 0.1882353, a: 1}
     AlignToSlope: 0
     StructurePrefab: {fileID: 6394374096702975102, guid: cc3d6fee8c14ba44283d1376a0178b4b, type: 3}
@@ -5744,7 +5744,7 @@ MonoBehaviour:
     StructurePrefab: {fileID: 0}
   - Id: chicken_coop_custom
     DisplayName: "Tavuk K\xFCmesi"
-    Category: 4
+    Category: 2
     Icon: {fileID: 21300000, guid: 03e1665ebf56df8429578eaed4451f50, type: 3}
     WoodCost: 30
     StoneCost: 10
@@ -5752,7 +5752,7 @@ MonoBehaviour:
     GoldCost: 180
     InventoryItemId: 
     InventoryItemCost: 0
-    WorldSize: {x: 7.02, y: 3.588, z: 4.827}
+    WorldSize: {x: 35.1, y: 17.94, z: 24.135}
     StructureColor: {r: 0.7764706, g: 0.5019608, b: 0.28235295, a: 1}
     AlignToSlope: 0
     StructurePrefab: {fileID: 2852599661836203105, guid: c7ea6fdff1de7274daa210562fbb59c3, type: 3}
@@ -5786,7 +5786,7 @@ MonoBehaviour:
     StructurePrefab: {fileID: 4538015939788733979, guid: 5d1e67ad996f77e4a87a9b6e68707f07, type: 3}
   - Id: animal_barn_custom
     DisplayName: "Hayvan Ah\u0131r\u0131"
-    Category: 4
+    Category: 2
     Icon: {fileID: 21300000, guid: 8dd1a06a30072294e9d6f795e7c0d6fa, type: 3}
     WoodCost: 55
     StoneCost: 25
@@ -5794,7 +5794,7 @@ MonoBehaviour:
     GoldCost: 320
     InventoryItemId: 
     InventoryItemCost: 0
-    WorldSize: {x: 6.289, y: 6.51, z: 10.236}
+    WorldSize: {x: 31.445, y: 32.550003, z: 51.18}
     StructureColor: {r: 0.61960787, g: 0.36078432, b: 0.21176471, a: 1}
     AlignToSlope: 0
     StructurePrefab: {fileID: 4560064847619202454, guid: 47c9466920b2b6b428c6a9948a0a2d06, type: 3}
