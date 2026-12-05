@@ -135,7 +135,11 @@ namespace FarmASU.UI
         private GameObject _removeBannerRoot;
         private TextMeshProUGUI _removeBannerText;
         private string _hotbarPackedIdActive;
+        private float _ghostBottomYOffset;
+        private float _ghostPanelSpan = 2.0f;
+        private bool _ghostPanelSpansAlongX = true;
         private bool _isLineDragging;
+        private float _lineDragAppliedYaw;
         private Vector3 _dragStartWorldPos;
         private readonly List<GameObject> _lineDragGhosts = new List<GameObject>();
         private readonly List<Vector3> _lineDragPositions = new List<Vector3>();
@@ -616,12 +620,18 @@ namespace FarmASU.UI
                 _ghostPreview = Instantiate(def.StructurePrefab);
                 _ghostPreview.name = $"BuildGhost_{def.Id}";
                 _ghostPreview.SetActive(true);
+                _ghostPreview.transform.position = Vector3.zero;
+                _ghostPreview.transform.rotation = Quaternion.identity;
 
                 Collider[] cols = _ghostPreview.GetComponentsInChildren<Collider>(true);
                 for (int i = 0; i < cols.Length; i++)
                 {
                     if (cols[i] != null) Destroy(cols[i]);
                 }
+
+                // Measure exact unrotated bottom lift & panel span so EVERY ghost sits flush ON TOP of ground
+                // and multi-post fence panels (wood_fence) chain end-to-end with zero overlap!
+                CacheGhostBoundsMetrics(_ghostPreview, def);
 
                 Color tint = CanAfford(def) ? new Color(0.72f, 1.0f, 0.76f, 1.0f) : new Color(1.0f, 0.45f, 0.42f, 1.0f);
                 Renderer[] renderers = _ghostPreview.GetComponentsInChildren<Renderer>(true);
@@ -660,6 +670,36 @@ namespace FarmASU.UI
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
                 _ghostRenderer.sharedMaterial = mat;
             }
+
+            _ghostBottomYOffset = def.WorldSize.y * 0.5f;
+            _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
+            _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+        }
+
+        private void CacheGhostBoundsMetrics(GameObject ghost, BuildItemDef def)
+        {
+            _ghostBottomYOffset = 0f;
+            _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
+            _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+
+            Renderer[] rends = ghost.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) return;
+
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+            }
+
+            // Exact bottom lift (works whether pivot is centered, below, or above mesh base!)
+            _ghostBottomYOffset = -b.min.y + 0.01f;
+            float sx = b.size.x;
+            float sz = b.size.z;
+            if (sx > 0.2f || sz > 0.2f)
+            {
+                _ghostPanelSpan = Mathf.Max(sx, sz);
+                _ghostPanelSpansAlongX = sx >= sz;
+            }
         }
 
         private void DestroyGhostPreview()
@@ -675,7 +715,14 @@ namespace FarmASU.UI
 
         private static bool IsModularFenceItem(string id)
         {
-            return id == "fence_post_single" || id == "wood_fence" || id == "corner_post";
+            // Single vertical posts auto-connect 4-way horizontal wooden rails via ModularFenceNode
+            return id == "fence_post_single" || id == "corner_post";
+        }
+
+        private static bool IsPanelFenceItem(string id)
+        {
+            // Pre-built multi-post picket fence panels chain end-to-end by exact panel span (NO extra floating rails!)
+            return id == "wood_fence";
         }
 
         private static bool IsModularFenceGateItem(string id)
@@ -691,13 +738,18 @@ namespace FarmASU.UI
         private static bool IsLineDraggableItem(BuildItemDef def)
         {
             if (def == null) return false;
-            return def.Id == "soil_plot" || IsModularPathItem(def.Id) || IsModularFenceItem(def.Id);
+            return def.Id == "soil_plot" || IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsPanelFenceItem(def.Id);
         }
 
-        private static float GetSnapStepForItem(BuildItemDef def)
+        private float GetSnapStepForItem(BuildItemDef def)
         {
             if (def == null) return 0.50f;
             if (def.Id == "soil_plot") return FarmSoilPlot.PlotGridStep; // 1.50m
+            if (IsPanelFenceItem(def.Id))
+            {
+                // Exact real-world length of the fence panel prefab so piece #2 starts right where piece #1 ends!
+                return Mathf.Max(1.0f, _ghostPanelSpan);
+            }
             if (IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsModularFenceGateItem(def.Id))
             {
                 return ModularGridOccupant.ModularGridStep; // 2.00m exact modular alignment!
@@ -705,7 +757,7 @@ namespace FarmASU.UI
             return 0.50f;
         }
 
-        private static Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
+        private Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
         {
             float step = GetSnapStepForItem(def);
             float sx = Mathf.Round(worldPos.x / step) * step;
@@ -738,14 +790,7 @@ namespace FarmASU.UI
                 : Quaternion.Euler(0f, _placementRotationY, 0f);
 
             Vector3 upAxis = alignToSlope ? groundNormal : Vector3.up;
-            if (_selectedBuildItem.StructurePrefab != null)
-            {
-                _ghostPreview.transform.position = groundPos;
-            }
-            else
-            {
-                _ghostPreview.transform.position = groundPos + upAxis * (_selectedBuildItem.WorldSize.y * 0.5f);
-            }
+            _ghostPreview.transform.position = groundPos + upAxis * _ghostBottomYOffset;
             _ghostPreview.transform.rotation = targetRot;
 
             bool placementOk = CanAfford(_selectedBuildItem) && !IsSelectedPlacementBlocked(groundPos);
@@ -798,10 +843,33 @@ namespace FarmASU.UI
             float step = GetSnapStepForItem(_selectedBuildItem);
             List<Vector3> pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
 
+            // Auto-align panel fences (wood_fence) along the dragged X or Z axis so panels join seamlessly end-to-end!
+            float rowYaw = _placementRotationY;
+            if (IsPanelFenceItem(_selectedBuildItem.Id) && pts.Count > 1)
+            {
+                Vector3 delta = pts[pts.Count - 1] - pts[0];
+                bool dragRunsAlongX = Mathf.Abs(delta.x) >= Mathf.Abs(delta.z);
+                if (dragRunsAlongX)
+                {
+                    rowYaw = _ghostPanelSpansAlongX ? 0f : 90f;
+                }
+                else
+                {
+                    rowYaw = _ghostPanelSpansAlongX ? 90f : 0f;
+                }
+            }
+            _lineDragAppliedYaw = rowYaw;
+
             _lineDragPositions.Clear();
             _lineDragPositions.AddRange(pts);
 
-            // Reuse/grow extra ghost clones for tiles 1..N-1 (tile 0 is shown via _ghostPreview or clone)
+            // Hide the single-cursor ghost while dragging > 1 tile so it never overlaps a line clone
+            if (_ghostPreview != null)
+            {
+                _ghostPreview.SetActive(pts.Count <= 1);
+            }
+
+            // Reuse/grow extra ghost clones for tiles 0..N-1 (and hide the single preview while dragging > 1)
             while (_lineDragGhosts.Count < pts.Count)
             {
                 GameObject clone = Instantiate(_ghostPreview);
@@ -822,12 +890,11 @@ namespace FarmASU.UI
 
                 SoilPlotPlacer.SampleGroundPointAndNormal(pts[i], out Vector3 gPos, out Vector3 gNorm);
                 Quaternion rot = alignToSlope
-                    ? SoilPlotPlacer.AlignRotationToSurface(gNorm, _placementRotationY)
-                    : Quaternion.Euler(0f, _placementRotationY, 0f);
+                    ? SoilPlotPlacer.AlignRotationToSurface(gNorm, rowYaw)
+                    : Quaternion.Euler(0f, rowYaw, 0f);
 
-                _lineDragGhosts[i].transform.position = _selectedBuildItem.StructurePrefab != null
-                    ? gPos
-                    : gPos + Vector3.up * (_selectedBuildItem.WorldSize.y * 0.5f);
+                Vector3 upAxis = alignToSlope ? gNorm : Vector3.up;
+                _lineDragGhosts[i].transform.position = gPos + upAxis * _ghostBottomYOffset;
                 _lineDragGhosts[i].transform.rotation = rot;
 
                 bool ok = !IsSelectedPlacementBlocked(gPos);
@@ -855,6 +922,7 @@ namespace FarmASU.UI
             }
 
             List<Vector3> pointsToPlace = new List<Vector3>(_lineDragPositions);
+            float appliedYaw = _lineDragAppliedYaw;
             CancelLineDrag();
 
             if (pointsToPlace.Count <= 1)
@@ -862,6 +930,9 @@ namespace FarmASU.UI
                 TryPlaceSelectedStructure();
                 return;
             }
+
+            float prevYaw = _placementRotationY;
+            _placementRotationY = appliedYaw;
 
             int placedCount = 0;
             for (int i = 0; i < pointsToPlace.Count; i++)
@@ -871,6 +942,8 @@ namespace FarmASU.UI
                     placedCount++;
                 }
             }
+
+            _placementRotationY = prevYaw;
 
             if (placedCount > 0)
             {
@@ -895,6 +968,7 @@ namespace FarmASU.UI
                 if (_lineDragGhosts[i] != null) Destroy(_lineDragGhosts[i]);
             }
             _lineDragGhosts.Clear();
+            if (_ghostPreview != null) _ghostPreview.SetActive(true);
         }
 
         private static Vector3 SnapToFarmGrid(Vector3 worldPos)
@@ -998,7 +1072,7 @@ namespace FarmASU.UI
             bool alignToSlope = _selectedBuildItem.AlignToSlope || IsModularPathItem(_selectedBuildItem.Id);
 
             // Prevent building a solid large structure directly on top of the player (skip small fences & flat paths!)
-            if (!alignToSlope && !IsModularFenceItem(_selectedBuildItem.Id) && !IsModularFenceGateItem(_selectedBuildItem.Id))
+            if (!alignToSlope && !IsModularFenceItem(_selectedBuildItem.Id) && !IsPanelFenceItem(_selectedBuildItem.Id) && !IsModularFenceGateItem(_selectedBuildItem.Id))
             {
                 PlayerController player = FindAnyObjectByType<PlayerController>();
                 if (player != null)

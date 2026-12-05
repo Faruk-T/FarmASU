@@ -14,6 +14,9 @@ namespace FarmASU.Player
         [Tooltip("Height offset from player pivot (chest/shoulder level).")]
         [SerializeField] private float _targetHeight = 1.4f;
 
+        [Tooltip("Horizontal right shoulder offset in 3rd-person so character sits slightly left of the center crosshair.")]
+        [SerializeField] private float _thirdPersonShoulderOffsetX = 0.58f;
+
         [Header("Sensitivity Settings")]
         [Tooltip("Horizontal look sensitivity (mouse/gamepad).")]
         [SerializeField] private float _mouseSensitivityX = 0.15f;
@@ -199,9 +202,12 @@ namespace FarmASU.Player
                 }
             }
 
-            // Maintain stable height offset relative to tracked character transform
+            // Maintain stable height & over-the-shoulder right offset in 3rd-person so character stays slightly left of center dot
             float height = _isFirstPerson ? _firstPersonEyeHeight : _targetHeight;
-            transform.position = _targetToFollow.position + Vector3.up * height;
+            Vector3 shoulderRight = _isFirstPerson
+                ? Vector3.zero
+                : (Quaternion.Euler(0f, _yaw, 0f) * Vector3.right * _thirdPersonShoulderOffsetX);
+            transform.position = _targetToFollow.position + Vector3.up * height + shoulderRight;
 
             // Always enforce world rotation every frame so character body rotation never drags camera
             UpdateRotation();

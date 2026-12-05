@@ -19,13 +19,9 @@ namespace FarmASU.UI
         private RectTransform _dotRect;
         private Image _dotImage;
         private PlayerInteractionDetector _detector;
-        private float _currentSize = 7f;
-        private Color _currentColor = new Color(1f, 1f, 1f, 0.88f);
+        private float _currentSize = 7.5f;
 
-        private static readonly Color DefaultColor = new Color(1f, 1f, 1f, 0.88f);
-        private static readonly Color InteractColor = new Color32(255, 218, 92, 255);
-        private static readonly Color PlaceColor = new Color32(98, 232, 114, 245);
-        private static readonly Color RemoveColor = new Color32(244, 72, 62, 255);
+        private static readonly Color AlwaysWhiteColor = new Color(1f, 1f, 1f, 0.92f);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
@@ -95,7 +91,7 @@ namespace FarmASU.UI
 
             _dotImage = dotObj.GetComponent<Image>();
             _dotImage.sprite = s_dotSprite;
-            _dotImage.color = _currentColor;
+            _dotImage.color = AlwaysWhiteColor;
             _dotImage.raycastTarget = false;
         }
 
@@ -120,36 +116,13 @@ namespace FarmASU.UI
                 _detector = FindAnyObjectByType<PlayerInteractionDetector>();
             }
 
-            float targetSize;
-            Color targetColor;
+            // Keep crosshair ALWAYS crisp white; only subtly expand when aiming at an interactable/removable target
+            bool hasFocusTarget = buildRemoving || (_detector != null && _detector.CurrentTarget != null);
+            float targetSize = hasFocusTarget ? 9.5f : 7.5f;
 
-            if (buildRemoving)
-            {
-                targetSize = 11f;
-                targetColor = RemoveColor;
-            }
-            else if (buildPlacing)
-            {
-                targetSize = 9.5f;
-                targetColor = PlaceColor;
-            }
-            else if (_detector != null && _detector.CurrentTarget != null)
-            {
-                targetSize = 10.5f;
-                targetColor = InteractColor;
-            }
-            else
-            {
-                targetSize = 7.5f;
-                targetColor = DefaultColor;
-            }
-
-            float lerp = Time.unscaledDeltaTime * 16f;
-            _currentSize = Mathf.Lerp(_currentSize, targetSize, lerp);
-            _currentColor = Color.Lerp(_currentColor, targetColor, lerp);
-
+            _currentSize = Mathf.Lerp(_currentSize, targetSize, Time.unscaledDeltaTime * 16f);
             _dotRect.sizeDelta = new Vector2(_currentSize, _currentSize);
-            _dotImage.color = _currentColor;
+            _dotImage.color = AlwaysWhiteColor;
         }
 
         private static Sprite CreateCrispDotSprite(int size)
