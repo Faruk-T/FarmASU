@@ -18,7 +18,9 @@ namespace FarmASU.Editor
     {
         private const string ItemsDir = "Assets/Data/Items";
         private const string ItemDatabasePath = "Assets/Resources/ItemDatabase.asset";
-        private const string BarnPrefabPath = "Assets/Aletheia/Prefabs/barn_01.prefab";
+        private const string CustomBarnPrefabPath = "Assets/Prefabs/Buildings/barn_custom.prefab";
+        private const string LegacyBarnPrefabPath = "Assets/Aletheia/Prefabs/barn_01.prefab";
+        private const string CustomSiloPrefabPath = "Assets/Prefabs/Buildings/silo.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 2 - Silo ve Ambar Kur", false, 1)]
         public static void SetupSiloAndBarnInActiveScene()
@@ -43,10 +45,10 @@ namespace FarmASU.Editor
 
             RegisterInItemDatabase(new[] { nail, screw, plank, bolt, tape });
 
-            // Place physical 3D Silo & Ambar near the farmstead
+            // Place physical 3D Silo & Ambar near the farmstead with clean flat-world spacing
             Vector3 anchor = FindFarmsteadAnchor();
-            PlacePhysicalBarn(anchor + new Vector3(-11f, 0f, -6f));
-            PlacePhysicalSilo(anchor + new Vector3(-16.5f, 0f, -6f));
+            PlacePhysicalBarn(anchor + new Vector3(-13f, 0f, -6f));
+            PlacePhysicalSilo(anchor + new Vector3(-20f, 0f, -6f));
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -125,12 +127,33 @@ namespace FarmASU.Editor
             if (existing != null) Object.DestroyImmediate(existing);
 
             Vector3 grounded = SampleGround(targetPos);
-            GameObject barnPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(BarnPrefabPath);
+            GameObject customBarn = AssetDatabase.LoadAssetAtPath<GameObject>(CustomBarnPrefabPath);
+            GameObject legacyBarn = AssetDatabase.LoadAssetAtPath<GameObject>(LegacyBarnPrefabPath);
             GameObject root;
 
-            if (barnPrefab != null)
+            if (customBarn != null)
             {
-                root = (GameObject)PrefabUtility.InstantiatePrefab(barnPrefab);
+                root = (GameObject)PrefabUtility.InstantiatePrefab(customBarn);
+                root.name = "Farm_Ambar_Station";
+                root.transform.position = grounded;
+                root.transform.rotation = Quaternion.Euler(0f, 25f, 0f);
+                SeatBottomOnGround(root, grounded);
+
+                // Dedicated interior/side storage desk trigger so hinged front doors AND Barn Storage UI both work cleanly
+                GameObject storageDesk = new GameObject("AmbarDepoEtkilesim");
+                storageDesk.transform.SetParent(root.transform, false);
+                storageDesk.transform.localPosition = new Vector3(0f, 1.2f, -1.2f);
+                BoxCollider deskTrigger = storageDesk.AddComponent<BoxCollider>();
+                deskTrigger.isTrigger = true;
+                deskTrigger.size = new Vector3(3.4f, 2.4f, 2.6f);
+                WorldStationInteractable deskStation = storageDesk.AddComponent<WorldStationInteractable>();
+                deskStation.Configure(WorldStationKind.FarmBarn);
+                return;
+            }
+
+            if (legacyBarn != null)
+            {
+                root = (GameObject)PrefabUtility.InstantiatePrefab(legacyBarn);
                 root.name = "Farm_Ambar_Station";
                 root.transform.position = grounded;
                 root.transform.rotation = Quaternion.Euler(0f, 35f, 0f);
@@ -159,10 +182,33 @@ namespace FarmASU.Editor
             if (existing != null) Object.DestroyImmediate(existing);
 
             Vector3 grounded = SampleGround(targetPos);
-            GameObject root = new GameObject("Farm_Silo_Station");
+            GameObject customSilo = AssetDatabase.LoadAssetAtPath<GameObject>(CustomSiloPrefabPath);
+            GameObject root;
+
+            if (customSilo != null)
+            {
+                root = (GameObject)PrefabUtility.InstantiatePrefab(customSilo);
+                root.name = "Farm_Silo_Station";
+                root.transform.position = grounded;
+                root.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
+                SeatBottomOnGround(root, grounded);
+
+                GameObject triggerObj = new GameObject("SiloInteractTrigger");
+                triggerObj.transform.SetParent(root.transform, false);
+                triggerObj.transform.localPosition = new Vector3(0f, 1.8f, 0f);
+                BoxCollider triggerCol = triggerObj.AddComponent<BoxCollider>();
+                triggerCol.isTrigger = true;
+                triggerCol.size = new Vector3(4.4f, 3.6f, 4.4f);
+
+                WorldStationInteractable siloStation = root.GetComponent<WorldStationInteractable>();
+                if (siloStation == null) siloStation = root.AddComponent<WorldStationInteractable>();
+                siloStation.Configure(WorldStationKind.FarmSilo);
+                return;
+            }
+
+            root = new GameObject("Farm_Silo_Station");
             root.transform.position = grounded;
 
-            // Stone base
             GameObject baseCyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             baseCyl.name = "SiloBase";
             baseCyl.transform.SetParent(root.transform, false);
@@ -170,7 +216,6 @@ namespace FarmASU.Editor
             baseCyl.transform.localPosition = new Vector3(0f, 0.35f, 0f);
             ApplyColor(baseCyl, new Color32(118, 112, 104, 255));
 
-            // Rustic wooden/brick silo tower
             GameObject tower = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             tower.name = "SiloTower";
             tower.transform.SetParent(root.transform, false);
@@ -178,21 +223,12 @@ namespace FarmASU.Editor
             tower.transform.localPosition = new Vector3(0f, 3.4f, 0f);
             ApplyColor(tower, new Color32(168, 72, 48, 255));
 
-            // Dome roof
             GameObject dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             dome.name = "SiloDome";
             dome.transform.SetParent(root.transform, false);
             dome.transform.localScale = new Vector3(2.95f, 1.8f, 2.95f);
             dome.transform.localPosition = new Vector3(0f, 6.2f, 0f);
             ApplyColor(dome, new Color32(168, 174, 180, 255));
-
-            // Wooden access hatch
-            GameObject door = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            door.name = "SiloDoor";
-            door.transform.SetParent(root.transform, false);
-            door.transform.localScale = new Vector3(0.95f, 1.4f, 0.25f);
-            door.transform.localPosition = new Vector3(0f, 1.35f, 1.38f);
-            ApplyColor(door, new Color32(84, 54, 34, 255));
 
             BoxCollider col = root.AddComponent<BoxCollider>();
             col.center = new Vector3(0f, 2.5f, 0f);

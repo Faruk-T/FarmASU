@@ -1867,6 +1867,17 @@ namespace FarmASU.UI
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.WaterWell);
             }
+            else if (itemId == "barn_custom")
+            {
+                GameObject desk = new GameObject("AmbarDepoEtkilesim");
+                desk.transform.SetParent(instance.transform, false);
+                desk.transform.localPosition = new Vector3(0f, 1.2f, -1.2f);
+                BoxCollider deskTrigger = desk.AddComponent<BoxCollider>();
+                deskTrigger.isTrigger = true;
+                deskTrigger.size = new Vector3(3.4f, 2.4f, 2.6f);
+                WorldStationInteractable deskStation = desk.AddComponent<WorldStationInteractable>();
+                deskStation.Configure(WorldStationKind.FarmBarn);
+            }
             else if (itemId == "silo")
             {
                 AddBoxCol(instance, "SiloInteractTrigger", new Vector3(0f, 2.0f, 0f), new Vector3(4.2f, 4.0f, 4.2f), isTrigger: true);

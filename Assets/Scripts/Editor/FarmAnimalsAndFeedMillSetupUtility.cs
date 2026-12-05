@@ -23,7 +23,9 @@ namespace FarmASU.Editor
         private const string AnimalsDir = "Assets/Data/Farming/Animals";
         private const string ItemDatabasePath = "Assets/Resources/ItemDatabase.asset";
         private const string MillPrefabPath = "Assets/Aletheia/Prefabs/mill.prefab";
-        private const string CoopPrefabPath = "Assets/Aletheia/Prefabs/coop.prefab";
+        private const string CustomCoopPrefabPath = "Assets/Prefabs/Buildings/chicken_coop_custom.prefab";
+        private const string LegacyCoopPrefabPath = "Assets/Aletheia/Prefabs/coop.prefab";
+        private const string CustomAnimalBarnPrefabPath = "Assets/Prefabs/Buildings/animal_barn_custom.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
@@ -74,12 +76,12 @@ namespace FarmASU.Editor
                 "Animal_Sheep", "sheep", "Koyun", "Koyun Ağılı",
                 feedSheep, wool, durationSeconds: 420f, collectXP: 6, maxAnimals: 5, unlockLevel: 3);
 
-            // 4. Place physical 3D Feed Mill & 3 Animal Pens in Active Scene
+            // 4. Place physical 3D Feed Mill & 3 Animal Pens using Mustafa's latest shared building prefabs
             Vector3 anchor = FindFarmsteadAnchor();
-            PlaceFeedMill(anchor + new Vector3(-22f, 0f, -5f), new[] { recChickenFeed, recCowFeed, recSheepFeed });
-            PlaceAnimalPen("Farm_ChickenCoop_Pen", anchor + new Vector3(12f, 0f, -8f), defChicken, 4, CoopPrefabPath, AnimalVisualKind.Chicken);
-            PlaceAnimalPen("Farm_CowPasture_Pen", anchor + new Vector3(21f, 0f, -8f), defCow, 3, null, AnimalVisualKind.Cow);
-            PlaceAnimalPen("Farm_SheepPasture_Pen", anchor + new Vector3(16.5f, 0f, -17f), defSheep, 3, null, AnimalVisualKind.Sheep);
+            PlaceFeedMill(anchor + new Vector3(-27f, 0f, -6f), new[] { recChickenFeed, recCowFeed, recSheepFeed });
+            PlaceAnimalPen("Farm_ChickenCoop_Pen", anchor + new Vector3(14f, 0f, -10f), defChicken, 4, CustomCoopPrefabPath, LegacyCoopPrefabPath, AnimalVisualKind.Chicken);
+            PlaceAnimalPen("Farm_CowPasture_Pen", anchor + new Vector3(26f, 0f, -10f), defCow, 3, CustomAnimalBarnPrefabPath, null, AnimalVisualKind.Cow);
+            PlaceAnimalPen("Farm_SheepPasture_Pen", anchor + new Vector3(18f, 0f, -24f), defSheep, 3, null, null, AnimalVisualKind.Sheep);
 
             AssetDatabase.SaveAssets();
             EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
@@ -224,7 +226,14 @@ namespace FarmASU.Editor
             machine.Configure("feed_mill", "Yem Değirmeni", recipes, initialSlots: 3, maxSlots: 6);
         }
 
-        private static void PlaceAnimalPen(string objName, Vector3 targetPos, AnimalDefinition def, int count, string shelterPrefabPath, AnimalVisualKind kind)
+        private static void PlaceAnimalPen(
+            string objName,
+            Vector3 targetPos,
+            AnimalDefinition def,
+            int count,
+            string primaryBuildingPrefabPath,
+            string fallbackShelterPrefabPath,
+            AnimalVisualKind kind)
         {
             GameObject existing = GameObject.Find(objName);
             if (existing != null) Object.DestroyImmediate(existing);
@@ -233,12 +242,61 @@ namespace FarmASU.Editor
             GameObject root = new GameObject(objName);
             root.transform.position = grounded;
 
-            // Cozy wooden fence perimeter (6m x 6m)
+            GameObject primaryPrefab = !string.IsNullOrEmpty(primaryBuildingPrefabPath)
+                ? AssetDatabase.LoadAssetAtPath<GameObject>(primaryBuildingPrefabPath)
+                : null;
+
+            if (primaryPrefab != null)
+            {
+                // Use Mustafa's enterable 3D building prefab (chicken_coop_custom / animal_barn_custom) with working hinged doors!
+                GameObject building = (GameObject)PrefabUtility.InstantiatePrefab(primaryPrefab);
+                building.name = $"{def.DisplayName}_Binasi";
+                building.transform.SetParent(root.transform, false);
+                building.transform.localPosition = Vector3.zero;
+                building.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+
+                // Place a cozy wooden feed trough / interaction station right beside the entrance
+                // so the building's hinged doors AND bulk animal feeding/collecting both work with [E] cleanly!
+                GameObject feedStation = new GameObject("Yemlik_Etkilesim");
+                feedStation.transform.SetParent(root.transform, false);
+                feedStation.transform.localPosition = new Vector3(0f, 0f, 4.6f);
+
+                GameObject trough = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                trough.name = "YemTeknesi";
+                trough.transform.SetParent(feedStation.transform, false);
+                trough.transform.localPosition = new Vector3(0f, 0.32f, 0f);
+                trough.transform.localScale = new Vector3(1.8f, 0.55f, 0.7f);
+                ApplyColor(trough, new Color32(126, 84, 46, 255));
+                Object.DestroyImmediate(trough.GetComponent<Collider>());
+
+                BoxCollider feedTrigger = feedStation.AddComponent<BoxCollider>();
+                feedTrigger.center = new Vector3(0f, 0.9f, 0f);
+                feedTrigger.size = new Vector3(2.8f, 1.8f, 2.2f);
+                feedTrigger.isTrigger = true;
+
+                FarmAnimalPen pen = feedStation.AddComponent<FarmAnimalPen>();
+                pen.Configure(def, count);
+
+                // Spawn roaming 3D animals inside the building / yard
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = (i / (float)count) * Mathf.PI * 2f;
+                    Vector3 localPos = new Vector3(Mathf.Cos(angle) * 1.3f, 0.16f, Mathf.Sin(angle) * 1.3f);
+                    GameObject animal = BuildStylizedAnimal(kind, $"{def.DisplayName}_{i + 1}");
+                    animal.transform.SetParent(root.transform, false);
+                    animal.transform.localPosition = localPos;
+                    FarmAnimalWanderer wander = animal.AddComponent<FarmAnimalWanderer>();
+                    wander.Configure(1.2f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
+                }
+
+                return;
+            }
+
+            // Fallback: Cozy wooden fence perimeter (6.2m x 6.2m) for Sheep Pasture or when prefab missing
             BuildWoodenFenceYard(root.transform, 6.2f, 6.2f);
 
-            // Optional shelter model (real coop.prefab for chickens, cozy wooden lean-to for cows/sheep)
-            GameObject shelterPrefab = !string.IsNullOrEmpty(shelterPrefabPath)
-                ? AssetDatabase.LoadAssetAtPath<GameObject>(shelterPrefabPath)
+            GameObject shelterPrefab = !string.IsNullOrEmpty(fallbackShelterPrefabPath)
+                ? AssetDatabase.LoadAssetAtPath<GameObject>(fallbackShelterPrefabPath)
                 : null;
 
             if (shelterPrefab != null)
@@ -253,7 +311,6 @@ namespace FarmASU.Editor
                 BuildSimpleWoodenShelter(root.transform, new Vector3(-1.5f, 0f, 1.5f));
             }
 
-            // Spawn cute roaming 3D animals inside the pen
             for (int i = 0; i < count; i++)
             {
                 float angle = (i / (float)count) * Mathf.PI * 2f;
@@ -270,8 +327,8 @@ namespace FarmASU.Editor
             interactionBox.size = new Vector3(6.4f, 2.2f, 6.4f);
             interactionBox.isTrigger = true;
 
-            FarmAnimalPen pen = root.AddComponent<FarmAnimalPen>();
-            pen.Configure(def, count);
+            FarmAnimalPen fallbackPen = root.AddComponent<FarmAnimalPen>();
+            fallbackPen.Configure(def, count);
         }
 
         private static void BuildWoodenFenceYard(Transform parent, float width, float depth)
