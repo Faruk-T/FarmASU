@@ -135,6 +135,10 @@ namespace FarmASU.UI
         private GameObject _removeBannerRoot;
         private TextMeshProUGUI _removeBannerText;
         private string _hotbarPackedIdActive;
+        private bool _isLineDragging;
+        private Vector3 _dragStartWorldPos;
+        private readonly List<GameObject> _lineDragGhosts = new List<GameObject>();
+        private readonly List<Vector3> _lineDragPositions = new List<Vector3>();
 
         private void Awake()
         {
@@ -264,11 +268,32 @@ namespace FarmASU.UI
             {
                 if (mouse.rightButton.wasPressedThisFrame)
                 {
+                    if (_isLineDragging)
+                    {
+                        CancelLineDrag();
+                        return;
+                    }
                     CancelPlacement();
                     return;
                 }
 
-                if (mouse.leftButton.wasPressedThisFrame)
+                if (IsLineDraggableItem(_selectedBuildItem))
+                {
+                    if (mouse.leftButton.wasPressedThisFrame)
+                    {
+                        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+                        BeginLineDrag();
+                    }
+                    else if (_isLineDragging && mouse.leftButton.isPressed)
+                    {
+                        UpdateLineDragPreview();
+                    }
+                    else if (_isLineDragging && mouse.leftButton.wasReleasedThisFrame)
+                    {
+                        CommitLineDragPlacement();
+                    }
+                }
+                else if (mouse.leftButton.wasPressedThisFrame)
                 {
                     if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                     {
@@ -639,12 +664,54 @@ namespace FarmASU.UI
 
         private void DestroyGhostPreview()
         {
+            CancelLineDrag();
             if (_ghostPreview != null)
             {
                 Destroy(_ghostPreview);
                 _ghostPreview = null;
                 _ghostRenderer = null;
             }
+        }
+
+        private static bool IsModularFenceItem(string id)
+        {
+            return id == "fence_post_single" || id == "wood_fence" || id == "corner_post";
+        }
+
+        private static bool IsModularFenceGateItem(string id)
+        {
+            return id == "fence_gate_wood" || id == "fence_gate";
+        }
+
+        private static bool IsModularPathItem(string id)
+        {
+            return id == "stone_path_tile" || id == "stone_path";
+        }
+
+        private static bool IsLineDraggableItem(BuildItemDef def)
+        {
+            if (def == null) return false;
+            return def.Id == "soil_plot" || IsModularPathItem(def.Id) || IsModularFenceItem(def.Id);
+        }
+
+        private static float GetSnapStepForItem(BuildItemDef def)
+        {
+            if (def == null) return 0.50f;
+            if (def.Id == "soil_plot") return FarmSoilPlot.PlotGridStep; // 1.50m
+            if (IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsModularFenceGateItem(def.Id))
+            {
+                return ModularGridOccupant.ModularGridStep; // 2.00m exact modular alignment!
+            }
+            return 0.50f;
+        }
+
+        private static Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
+        {
+            float step = GetSnapStepForItem(def);
+            float sx = Mathf.Round(worldPos.x / step) * step;
+            float sz = Mathf.Round(worldPos.z / step) * step;
+            SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(sx, worldPos.y, sz), out Vector3 grounded, out _);
+            return grounded;
         }
 
         private void UpdateGhostPlacementPosition()
@@ -659,13 +726,13 @@ namespace FarmASU.UI
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
             Vector3 hitPt = RaycastTerrainSurface(ray);
-            float snap = (_selectedBuildItem.Id == "soil_plot") ? 1.50f : 0.25f;
+            float snap = GetSnapStepForItem(_selectedBuildItem);
             float gx = Mathf.Round(hitPt.x / snap) * snap;
             float gz = Mathf.Round(hitPt.z / snap) * snap;
 
             SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
 
-            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path";
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
             Quaternion targetRot = alignToSlope
                 ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
                 : Quaternion.Euler(0f, _placementRotationY, 0f);
@@ -697,12 +764,137 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return true;
 
-            if (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path")
+            if (_selectedBuildItem.Id == "soil_plot")
             {
                 return SoilPlotPlacer.IsPlacementBlocked(groundedGridPos);
             }
 
+            if (IsModularPathItem(_selectedBuildItem.Id))
+            {
+                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Path, groundedGridPos);
+            }
+
+            if (IsModularFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id))
+            {
+                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Fence, groundedGridPos);
+            }
+
             return false;
+        }
+
+        private void BeginLineDrag()
+        {
+            if (_ghostPreview == null || _selectedBuildItem == null) return;
+            _isLineDragging = true;
+            _dragStartWorldPos = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
+            UpdateLineDragPreview();
+        }
+
+        private void UpdateLineDragPreview()
+        {
+            if (!_isLineDragging || _ghostPreview == null || _selectedBuildItem == null) return;
+
+            Vector3 currentEnd = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
+            float step = GetSnapStepForItem(_selectedBuildItem);
+            List<Vector3> pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
+
+            _lineDragPositions.Clear();
+            _lineDragPositions.AddRange(pts);
+
+            // Reuse/grow extra ghost clones for tiles 1..N-1 (tile 0 is shown via _ghostPreview or clone)
+            while (_lineDragGhosts.Count < pts.Count)
+            {
+                GameObject clone = Instantiate(_ghostPreview);
+                clone.name = $"LineDragGhost_{_lineDragGhosts.Count}";
+                clone.SetActive(true);
+                foreach (Collider c in clone.GetComponentsInChildren<Collider>()) Destroy(c);
+                _lineDragGhosts.Add(clone);
+            }
+
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
+            int validCount = 0;
+
+            for (int i = 0; i < _lineDragGhosts.Count; i++)
+            {
+                bool active = i < pts.Count;
+                _lineDragGhosts[i].SetActive(active);
+                if (!active) continue;
+
+                SoilPlotPlacer.SampleGroundPointAndNormal(pts[i], out Vector3 gPos, out Vector3 gNorm);
+                Quaternion rot = alignToSlope
+                    ? SoilPlotPlacer.AlignRotationToSurface(gNorm, _placementRotationY)
+                    : Quaternion.Euler(0f, _placementRotationY, 0f);
+
+                _lineDragGhosts[i].transform.position = _selectedBuildItem.StructurePrefab != null
+                    ? gPos
+                    : gPos + Vector3.up * (_selectedBuildItem.WorldSize.y * 0.5f);
+                _lineDragGhosts[i].transform.rotation = rot;
+
+                bool ok = !IsSelectedPlacementBlocked(gPos);
+                if (ok) validCount++;
+            }
+
+            if (_placementHintBarRoot != null)
+            {
+                TextMeshProUGUI hintTmp = _placementHintBarRoot.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (hintTmp != null)
+                {
+                    hintTmp.text = pts.Count > 1
+                        ? $"SIRA ÇEKME: {validCount}x {_selectedBuildItem.DisplayName}  •  Bırakınca Yerleştir  •  [Sağ Tık] İptal"
+                        : $"Yerleştirme: {_selectedBuildItem.DisplayName}  •  [Sol Tık Sürükle] Sıra Çek  •  [R] Döndür  •  [Sağ Tık] İptal";
+                }
+            }
+        }
+
+        private void CommitLineDragPlacement()
+        {
+            if (!_isLineDragging || _selectedBuildItem == null)
+            {
+                CancelLineDrag();
+                return;
+            }
+
+            List<Vector3> pointsToPlace = new List<Vector3>(_lineDragPositions);
+            CancelLineDrag();
+
+            if (pointsToPlace.Count <= 1)
+            {
+                TryPlaceSelectedStructure();
+                return;
+            }
+
+            int placedCount = 0;
+            for (int i = 0; i < pointsToPlace.Count; i++)
+            {
+                if (TryPlaceSelectedStructureAt(pointsToPlace[i], silentToast: true))
+                {
+                    placedCount++;
+                }
+            }
+
+            if (placedCount > 0)
+            {
+                ToastNotificationUI.Show(
+                    $"{placedCount}x {_selectedBuildItem.DisplayName} sıra halinde yerleştirildi!",
+                    ToastType.Success,
+                    _selectedBuildItem.Icon);
+                RefreshCards();
+            }
+            else
+            {
+                ToastNotificationUI.Show("Bu hatta yerleştirilecek boş yer veya yeterli malzeme yok!", ToastType.Warning);
+            }
+        }
+
+        private void CancelLineDrag()
+        {
+            _isLineDragging = false;
+            _lineDragPositions.Clear();
+            for (int i = 0; i < _lineDragGhosts.Count; i++)
+            {
+                if (_lineDragGhosts[i] != null) Destroy(_lineDragGhosts[i]);
+            }
+            _lineDragGhosts.Clear();
         }
 
         private static Vector3 SnapToFarmGrid(Vector3 worldPos)
@@ -743,58 +935,70 @@ namespace FarmASU.UI
         private void TryPlaceSelectedStructure()
         {
             if (_selectedBuildItem == null) return;
+            Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
+            TryPlaceSelectedStructureAt(rawPos, silentToast: false);
+        }
+
+        private bool TryPlaceSelectedStructureAt(Vector3 rawPos, bool silentToast)
+        {
+            if (_selectedBuildItem == null) return false;
 
             if (_selectedBuildItem.Id == "soil_plot")
             {
                 FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
                 if (prog != null && !prog.CanPlaceSoilPlot(FarmSoilPlot.ActivePlotCount))
                 {
-                    ToastNotificationUI.Show(
-                        $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
-                        ToastType.Warning);
-                    return;
+                    if (!silentToast)
+                    {
+                        ToastNotificationUI.Show(
+                            $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
+                            ToastType.Warning);
+                    }
+                    return false;
                 }
             }
 
             if (!CanAfford(_selectedBuildItem))
             {
-                ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
-                return;
+                if (!silentToast) ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
+                return false;
             }
 
-            Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
-            SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 spawnPos, out Vector3 groundNormal);
-            spawnPos = SnapToFarmGrid(spawnPos);
+            Vector3 spawnPos = SnapPositionForItem(rawPos, _selectedBuildItem);
+            SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out Vector3 groundNormal);
+
+            if (IsSelectedPlacementBlocked(spawnPos))
+            {
+                if (!silentToast) ToastNotificationUI.Show("Bu noktada zaten başka bir parça var!", ToastType.Warning);
+                return false;
+            }
 
             if (_selectedBuildItem.Id == "soil_plot")
             {
-                if (SoilPlotPlacer.IsPlacementBlocked(spawnPos))
-                {
-                    ToastNotificationUI.Show("Bu noktada zaten toprak var!", ToastType.Warning);
-                    return;
-                }
-
                 if (SoilPlotPlacer.Instance == null || SoilPlotPlacer.Instance.SoilPlotPrefab == null)
                 {
-                    ToastNotificationUI.Show("Toprak prefabı bulunamadı!", ToastType.Warning);
-                    return;
+                    if (!silentToast) ToastNotificationUI.Show("Toprak prefabı bulunamadı!", ToastType.Warning);
+                    return false;
                 }
 
                 if (!SoilPlotPlacer.Instance.TryConsumeDrySoilAndSpawn(spawnPos, Quaternion.Euler(0f, _placementRotationY, 0f)))
                 {
-                    ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
-                    return;
+                    if (!silentToast) ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
+                    return false;
                 }
 
-                ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirildi!", ToastType.Success, _selectedBuildItem.Icon);
-                RefreshCards();
-                return;
+                if (!silentToast)
+                {
+                    ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirildi!", ToastType.Success, _selectedBuildItem.Icon);
+                    RefreshCards();
+                }
+                return true;
             }
 
-            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path";
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || IsModularPathItem(_selectedBuildItem.Id);
 
-            // Prevent building a solid structure directly on top of the player (trapping them inside!)
-            if (!alignToSlope && _selectedBuildItem.Id != "soil_plot")
+            // Prevent building a solid large structure directly on top of the player (skip small fences & flat paths!)
+            if (!alignToSlope && !IsModularFenceItem(_selectedBuildItem.Id) && !IsModularFenceGateItem(_selectedBuildItem.Id))
             {
                 PlayerController player = FindAnyObjectByType<PlayerController>();
                 if (player != null)
@@ -804,16 +1008,16 @@ namespace FarmASU.UI
                     Vector2 sXZ = new Vector2(spawnPos.x, spawnPos.z);
                     if (Vector2.Distance(pXZ, sXZ) < minClearance)
                     {
-                        ToastNotificationUI.Show("Karakterin tam üzerine inşa edilemez, biraz uzağa yerleştir!", ToastType.Warning);
-                        return;
+                        if (!silentToast) ToastNotificationUI.Show("Karakterin tam üzerine inşa edilemez, biraz uzağa yerleştir!", ToastType.Warning);
+                        return false;
                     }
                 }
             }
 
             if (!ConsumeBuildMaterialCosts(_selectedBuildItem))
             {
-                ToastNotificationUI.Show("Malzeme düşülemedi — işlem iptal.", ToastType.Warning);
-                return;
+                if (!silentToast) ToastNotificationUI.Show("Malzeme düşülemedi — işlem iptal.", ToastType.Warning);
+                return false;
             }
 
             Quaternion spawnRot = alignToSlope
@@ -845,11 +1049,16 @@ namespace FarmASU.UI
                     r.sharedMaterial = mat;
                 }
 
+                AttachStructureInteractionIfApplicable(placed, _selectedBuildItem.Id);
                 AttachRemovableMetadata(placed, _selectedBuildItem);
             }
 
-            ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
-            RefreshCards();
+            if (!silentToast)
+            {
+                ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
+                RefreshCards();
+            }
+            return true;
         }
 
         private bool CanAfford(BuildItemDef def)
@@ -1974,6 +2183,24 @@ namespace FarmASU.UI
                 WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.FarmSilo);
+            }
+            else if (IsModularFenceItem(itemId))
+            {
+                ModularFenceNode fenceNode = instance.GetComponent<ModularFenceNode>();
+                if (fenceNode == null) fenceNode = instance.AddComponent<ModularFenceNode>();
+                fenceNode.Configure(isGate: false);
+            }
+            else if (IsModularFenceGateItem(itemId))
+            {
+                ModularFenceNode gateNode = instance.GetComponent<ModularFenceNode>();
+                if (gateNode == null) gateNode = instance.AddComponent<ModularFenceNode>();
+                gateNode.Configure(isGate: true);
+            }
+            else if (IsModularPathItem(itemId))
+            {
+                ModularGridOccupant pathOcc = instance.GetComponent<ModularGridOccupant>();
+                if (pathOcc == null) pathOcc = instance.AddComponent<ModularGridOccupant>();
+                pathOcc.Configure(ModularGridLayer.Path);
             }
             else if (itemId == ProductionMachineCatalog.FeedMillId ||
                      itemId == ProductionMachineCatalog.BakeryId ||
