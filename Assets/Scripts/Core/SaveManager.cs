@@ -228,10 +228,19 @@ namespace FarmASU.Core
                 {
                     RemovableStructure s = structures[i];
                     if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
-                    savedStructs.Add(new PlacedStructureSaveData(
+                    PlacedStructureSaveData entry = new PlacedStructureSaveData(
                         s.StructureId,
                         s.transform.position,
-                        s.transform.eulerAngles.y));
+                        s.transform.eulerAngles.y);
+                    FenceSegmentEndpoints fenceSeg = s.GetComponent<FenceSegmentEndpoints>();
+                    if (fenceSeg != null && fenceSeg.HasSliceBounds)
+                    {
+                        entry.HasSliceBounds = true;
+                        entry.SliceSpansLocalX = fenceSeg.SpansLocalX;
+                        entry.SliceLocalMin = fenceSeg.SliceLocalMin;
+                        entry.SliceLocalMax = fenceSeg.SliceLocalMax;
+                    }
+                    savedStructs.Add(entry);
                 }
                 saveData.World.PlacedStructures = savedStructs.ToArray();
                 LastSavedStructureCount = savedStructs.Count;
@@ -424,7 +433,14 @@ namespace FarmASU.Core
             {
                 PlacedStructureSaveData s = savedStructures[i];
                 if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
-                buildMenu.SpawnSavedStructure(s.StructureId, s.Position, s.RotationY);
+                buildMenu.SpawnSavedStructure(
+                    s.StructureId,
+                    s.Position,
+                    s.RotationY,
+                    s.HasSliceBounds,
+                    s.SliceSpansLocalX,
+                    s.SliceLocalMin,
+                    s.SliceLocalMax);
             }
         }
 

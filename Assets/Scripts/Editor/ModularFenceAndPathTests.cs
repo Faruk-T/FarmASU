@@ -24,6 +24,7 @@ namespace FarmASU.Editor
             Run("Fence Gate Connects Only Along Hinge Axis (Never Blocks Doorway)", TestFenceGateAxis, ref passed, ref failed);
             Run("Cardinal Grid Line Builder (2.0m Straight Rows)", TestCardinalGridLine, ref passed, ref failed);
             Run("Magnetic 90-Degree Panel Corner & Fence-to-Gate Snapping", TestMagneticCornerAndGateSnap, ref passed, ref failed);
+            Run("Inline Gate Alignment & Automatic Fence Opening Carving", TestInlineGateCarving, ref passed, ref failed);
 
             Debug.Log($"[ModularFenceAndPathTests] Completed: {passed} passed, {failed} failed.");
         }
@@ -176,6 +177,68 @@ namespace FarmASU.Editor
             finally
             {
                 UnityEngine.Object.DestroyImmediate(horizontalPanel);
+            }
+        }
+
+        private static void TestInlineGateCarving()
+        {
+            GameObject fencePanel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fencePanel.name = "TestFencePanel_5m";
+            GameObject gateObj = new GameObject("TestFenceGate_2m");
+
+            try
+            {
+                // 5.0m horizontal fence along X centered at (400, 0.5, 400) -> local mesh spans [-0.5, 0.5] scaled by 5 = 5m
+                fencePanel.transform.position = new Vector3(400f, 0.5f, 400f);
+                fencePanel.transform.localScale = new Vector3(5.0f, 1.0f, 0.2f);
+                FenceSegmentEndpoints fenceSeg = fencePanel.AddComponent<FenceSegmentEndpoints>();
+                fenceSeg.AutoMeasureFromRenderers(isGate: false);
+
+                // 1. Aiming a gate near the middle of the fence must snap inline & align yaw = 0 deg
+                bool inlineSnap = FenceSegmentEndpoints.TrySnapGateInline(
+                    rawHitPos: new Vector3(400.2f, 0f, 400.55f),
+                    gateSpansLocalX: true,
+                    maxPerpDist: 1.25f,
+                    out Vector3 gateSnappedPos,
+                    out float alignedYaw);
+
+                AssertTrue(inlineSnap, "Gate aimed at middle of fence must snap inline onto fence centerline.");
+                AssertTrue(Mathf.Abs(gateSnappedPos.z - 400f) < 0.01f, "Inline gate Z must project directly onto fence centerline.");
+                AssertTrue(Mathf.Abs(Mathf.DeltaAngle(alignedYaw, 0f)) < 1f, $"Expected aligned yaw ~0°, got {alignedYaw}°.");
+
+                // 2. Place a 2.0m gate at the center (400, 0, 400) and carve an opening through the 5.0m fence!
+                gateObj.transform.position = new Vector3(400f, 0f, 400f);
+                gateObj.transform.rotation = Quaternion.Euler(0f, alignedYaw, 0f);
+                FenceSegmentEndpoints gateSeg = gateObj.AddComponent<FenceSegmentEndpoints>();
+                gateSeg.Configure(segmentLength: 2.0f, spansLocalX: true, isGate: true);
+
+                int carved = FenceSegmentEndpoints.CarveOpeningForGate(gateSeg);
+                AssertTrue(carved == 1, $"Expected 1 overlapping fence panel carved, got {carved}.");
+
+                // Verify the single 5m panel was split into TWO pieces (left + right) with clear doorway gap in the middle!
+                FenceSegmentEndpoints[] allSegs = UnityEngine.Object.FindObjectsByType<FenceSegmentEndpoints>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<FenceSegmentEndpoints> splitPieces = new List<FenceSegmentEndpoints>();
+                for (int i = 0; i < allSegs.Length; i++)
+                {
+                    if (allSegs[i] != null && !allSegs[i].IsGate && allSegs[i].gameObject.name.StartsWith("TestFencePanel_5m"))
+                    {
+                        splitPieces.Add(allSegs[i]);
+                    }
+                }
+
+                AssertTrue(splitPieces.Count == 2, $"Expected 2 split fence pieces (left & right), got {splitPieces.Count}.");
+                for (int i = 0; i < splitPieces.Count; i++)
+                {
+                    AssertTrue(splitPieces[i].HasSliceBounds, "Split fence piece must store SliceBounds for Save/Load persistence.");
+                    AssertTrue(splitPieces[i].SegmentLength < 2.2f && splitPieces[i].SegmentLength > 1.0f,
+                        $"Expected each split piece ~1.58m long, got {splitPieces[i].SegmentLength:F2}m.");
+                    UnityEngine.Object.DestroyImmediate(splitPieces[i].gameObject);
+                }
+            }
+            finally
+            {
+                if (fencePanel != null) UnityEngine.Object.DestroyImmediate(fencePanel);
+                if (gateObj != null) UnityEngine.Object.DestroyImmediate(gateObj);
             }
         }
     }

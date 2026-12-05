@@ -125,6 +125,10 @@ namespace FarmASU.Core
         public string StructureId;
         public Vector3 Position;
         public float RotationY;
+        public bool HasSliceBounds;
+        public bool SliceSpansLocalX;
+        public float SliceLocalMin;
+        public float SliceLocalMax;
 
         public PlacedStructureSaveData() { }
 

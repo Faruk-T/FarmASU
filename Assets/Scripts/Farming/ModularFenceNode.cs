@@ -360,9 +360,23 @@ namespace FarmASU.Farming
         [SerializeField] private bool _spansLocalX = true;
         [SerializeField] private bool _isGate;
         [SerializeField] private Vector3 _localBoundsCenterXZ = Vector3.zero;
+        [SerializeField] private bool _hasSliceBounds;
+        [SerializeField] private float _sliceLocalMin;
+        [SerializeField] private float _sliceLocalMax;
 
         public float SegmentLength => Mathf.Max(0.5f, _segmentLength);
+        public bool SpansLocalX => _spansLocalX;
         public bool IsGate => _isGate;
+        public bool HasSliceBounds => _hasSliceBounds;
+        public float SliceLocalMin => _sliceLocalMin;
+        public float SliceLocalMax => _sliceLocalMax;
+
+        public void SetSliceMetadata(float localMin, float localMax)
+        {
+            _hasSliceBounds = true;
+            _sliceLocalMin = localMin;
+            _sliceLocalMax = localMax;
+        }
 
         public Vector3 SpanAxisXZ
         {
@@ -509,9 +523,9 @@ namespace FarmASU.Farming
 
         /// <summary>
         /// Checks if another segment already occupies the exact same center and orientation (prevents duplicate stacking,
-        /// while allowing 90-degree corners, T-junctions, and gates right next to fence ends!).
+        /// while allowing 90-degree corners, T-junctions, gates right next to fence ends, AND gates placed inline onto an existing fence!).
         /// </summary>
-        public static bool IsDuplicateSegment(Vector3 centerPos, Vector3 axisXZ)
+        public static bool IsDuplicateSegment(Vector3 centerPos, Vector3 axisXZ, bool isGateCandidate = false)
         {
             Vector3 cXZ = new Vector3(centerPos.x, 0f, centerPos.z);
             Vector3 aNorm = new Vector3(axisXZ.x, 0f, axisXZ.z);
@@ -521,6 +535,10 @@ namespace FarmASU.Farming
             foreach (FenceSegmentEndpoints seg in ActiveSegments)
             {
                 if (seg == null) continue;
+                // A gate may be placed directly onto an existing fence (it will carve a doorway automatically!);
+                // only block placing a gate directly on top of another gate.
+                if (isGateCandidate && !seg.IsGate) continue;
+
                 float dist = Vector3.Distance(cXZ, seg.CenterXZ);
                 float parallelDot = Mathf.Abs(Vector3.Dot(aNorm, seg.SpanAxisXZ));
                 if (dist < 0.45f && parallelDot > 0.85f)
@@ -529,6 +547,197 @@ namespace FarmASU.Farming
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// When aiming a fence gate onto any existing fence panel, snaps the gate smoothly onto that fence's
+        /// centerline and auto-aligns its yaw parallel to the fence so the player can cut a doorway anywhere!
+        /// </summary>
+        public static bool TrySnapGateInline(
+            Vector3 rawHitPos,
+            bool gateSpansLocalX,
+            float maxPerpDist,
+            out Vector3 snappedCenter,
+            out float alignedYawDegrees)
+        {
+            snappedCenter = rawHitPos;
+            alignedYawDegrees = 0f;
+
+            Vector3 rawXZ = new Vector3(rawHitPos.x, 0f, rawHitPos.z);
+            float bestPerp = maxPerpDist;
+            FenceSegmentEndpoints bestSeg = null;
+            Vector3 bestProjXZ = rawXZ;
+
+            foreach (FenceSegmentEndpoints seg in ActiveSegments)
+            {
+                if (seg == null || seg.IsGate) continue;
+
+                Vector3 c = seg.CenterXZ;
+                Vector3 u = seg.SpanAxisXZ;
+                Vector3 d = rawXZ - c;
+                float along = Vector3.Dot(d, u);
+                float halfL = seg.SegmentLength * 0.5f;
+
+                if (Mathf.Abs(along) > halfL + 0.08f) continue;
+
+                Vector3 proj = c + u * Mathf.Clamp(along, -halfL, halfL);
+                float perpDist = Vector3.Distance(rawXZ, proj);
+                if (perpDist < bestPerp)
+                {
+                    bestPerp = perpDist;
+                    bestSeg = seg;
+                    bestProjXZ = proj;
+                }
+            }
+
+            if (bestSeg == null) return false;
+
+            snappedCenter = new Vector3(bestProjXZ.x, rawHitPos.y, bestProjXZ.z);
+            Vector3 axis = bestSeg.SpanAxisXZ;
+            float yaw = gateSpansLocalX
+                ? Mathf.Atan2(-axis.z, axis.x) * Mathf.Rad2Deg
+                : Mathf.Atan2(axis.x, axis.z) * Mathf.Rad2Deg;
+            yaw = Mathf.Repeat(yaw, 360f);
+            // Keep clean 90-degree increments when the fence is cardinal
+            float nearest90 = Mathf.Round(yaw / 90f) * 90f;
+            if (Mathf.Abs(Mathf.DeltaAngle(yaw, nearest90)) < 2f)
+            {
+                yaw = Mathf.Repeat(nearest90, 360f);
+            }
+            alignedYawDegrees = yaw;
+            return true;
+        }
+
+        /// <summary>
+        /// Automatically carves an exact walkable doorway opening through any overlapping wood_fence panels
+        /// (splitting them cleanly into left/right pieces right at the gate posts!) and removes any single
+        /// ModularFenceNode posts obstructing the gate doorway.
+        /// </summary>
+        public static int CarveOpeningForGate(FenceSegmentEndpoints gateSeg)
+        {
+            if (gateSeg == null) return 0;
+
+            Vector3 gateC = gateSeg.CenterXZ;
+            Vector3 gateU = gateSeg.SpanAxisXZ;
+            // Cut right to the center of the gate's left/right wooden posts so rails plug cleanly into the posts
+            // with zero gap and a 100% open walkable doorway in between.
+            float cutHalf = Mathf.Max(0.45f, gateSeg.SegmentLength * 0.5f - 0.08f);
+            const float minPieceLength = 0.22f;
+
+            int carvedCount = 0;
+            List<FenceSegmentEndpoints> snapshot = new List<FenceSegmentEndpoints>(ActiveSegments);
+
+            for (int i = 0; i < snapshot.Count; i++)
+            {
+                FenceSegmentEndpoints seg = snapshot[i];
+                if (seg == null || seg == gateSeg || seg.IsGate) continue;
+
+                if (Mathf.Abs(Vector3.Dot(seg.SpanAxisXZ, gateU)) < 0.85f) continue;
+
+                Vector3 delta = seg.CenterXZ - gateC;
+                float alongC = Vector3.Dot(delta, gateU);
+                Vector3 perp = delta - gateU * alongC;
+                if (perp.magnitude > 0.70f) continue;
+
+                float segHalf = seg.SegmentLength * 0.5f;
+                float segMin = alongC - segHalf;
+                float segMax = alongC + segHalf;
+
+                // Does this fence panel overlap the gate's doorway opening?
+                if (segMax <= -cutHalf + 0.04f || segMin >= cutHalf - 0.04f) continue;
+
+                carvedCount++;
+
+                float leftMin = segMin;
+                float leftMax = Mathf.Min(segMax, -cutHalf);
+                if (leftMax - leftMin >= minPieceLength)
+                {
+                    SpawnSlicedFencePiece(seg, gateC, gateU, leftMin, leftMax, "_Left");
+                }
+
+                float rightMin = Mathf.Max(segMin, cutHalf);
+                float rightMax = segMax;
+                if (rightMax - rightMin >= minPieceLength)
+                {
+                    SpawnSlicedFencePiece(seg, gateC, gateU, rightMin, rightMax, "_Right");
+                }
+
+                // Disable immediately so ActiveSegments updates this frame before Destroy completes
+                seg.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(seg.gameObject);
+                else DestroyImmediate(seg.gameObject);
+            }
+
+            // Also clear any single-post ModularFenceNode pieces standing inside the gate doorway
+            ModularFenceNode[] allPosts = FindObjectsByType<ModularFenceNode>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < allPosts.Length; i++)
+            {
+                ModularFenceNode post = allPosts[i];
+                if (post == null || post.gameObject == gateSeg.gameObject) continue;
+                if (post.GetComponent<FenceSegmentEndpoints>() != null && post.GetComponent<FenceSegmentEndpoints>().IsGate) continue;
+
+                Vector3 pXZ = new Vector3(post.transform.position.x, 0f, post.transform.position.z);
+                Vector3 d = pXZ - gateC;
+                float along = Vector3.Dot(d, gateU);
+                Vector3 perp = d - gateU * along;
+                if (Mathf.Abs(along) <= cutHalf + 0.05f && perp.magnitude <= 0.70f)
+                {
+                    carvedCount++;
+                    post.gameObject.SetActive(false);
+                    if (Application.isPlaying) Destroy(post.gameObject);
+                    else DestroyImmediate(post.gameObject);
+                }
+            }
+
+            return carvedCount;
+        }
+
+        private static void SpawnSlicedFencePiece(
+            FenceSegmentEndpoints source,
+            Vector3 gateCenter,
+            Vector3 gateAxis,
+            float worldStartT,
+            float worldEndT,
+            string suffix)
+        {
+            Vector3 p1 = new Vector3(
+                gateCenter.x + gateAxis.x * worldStartT,
+                source.transform.position.y,
+                gateCenter.z + gateAxis.z * worldStartT);
+            Vector3 p2 = new Vector3(
+                gateCenter.x + gateAxis.x * worldEndT,
+                source.transform.position.y,
+                gateCenter.z + gateAxis.z * worldEndT);
+
+            Vector3 l1 = source.transform.InverseTransformPoint(p1);
+            Vector3 l2 = source.transform.InverseTransformPoint(p2);
+            float c1 = source.SpansLocalX ? l1.x : l1.z;
+            float c2 = source.SpansLocalX ? l2.x : l2.z;
+            float localMin = Mathf.Min(c1, c2);
+            float localMax = Mathf.Max(c1, c2);
+
+            GameObject clone = Instantiate(source.gameObject, source.transform.position, source.transform.rotation, source.transform.parent);
+            clone.name = source.gameObject.name.Contains(suffix) ? source.gameObject.name : (source.gameObject.name + suffix);
+            clone.transform.localScale = source.transform.localScale;
+            clone.SetActive(true);
+
+            ApplySliceToFenceInstance(clone, source.SpansLocalX, localMin, localMax);
+        }
+
+        /// <summary>
+        /// Slices a fence GameObject's mesh & collider to the exact local span interval [localMin, localMax]
+        /// and updates its FenceSegmentEndpoints metadata (used both during live gate carving AND Save/Load restore!).
+        /// </summary>
+        public static void ApplySliceToFenceInstance(GameObject fenceObj, bool spansLocalX, float localMin, float localMax)
+        {
+            if (fenceObj == null) return;
+
+            FenceMeshSlicer.SliceObjectAlongLocalAxis(fenceObj, spansLocalX, localMin, localMax);
+
+            FenceSegmentEndpoints seg = fenceObj.GetComponent<FenceSegmentEndpoints>();
+            if (seg == null) seg = fenceObj.AddComponent<FenceSegmentEndpoints>();
+            seg.AutoMeasureFromRenderers(isGate: false);
+            seg.SetSliceMetadata(localMin, localMax);
         }
 
         /// <summary>
@@ -582,6 +791,291 @@ namespace FarmASU.Farming
             }
 
             return pts;
+        }
+    }
+
+    /// <summary>
+    /// Exact 3D Sutherland-Hodgman mesh clipper along local X or Z axis.
+    /// Splits multi-post picket fences cleanly when placing a fence gate anywhere in the middle of a fence,
+    /// keeping pickets completely undistorted with crisp UVs and tight walkable BoxColliders!
+    /// </summary>
+    public static class FenceMeshSlicer
+    {
+        private struct ClipVert
+        {
+            public Vector3 Pos;
+            public Vector3 Norm;
+            public Vector2 Uv;
+        }
+
+        public static bool SliceObjectAlongLocalAxis(GameObject root, bool spansLocalX, float rootLocalMin, float rootLocalMax)
+        {
+            if (root == null || rootLocalMax <= rootLocalMin + 0.02f) return false;
+
+            MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(true);
+            bool anyMeshSliced = false;
+            bool anyUnreadable = false;
+
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+
+                Mesh src = mf.sharedMesh;
+                if (!src.isReadable)
+                {
+                    anyUnreadable = true;
+                    continue;
+                }
+
+                // Convert root-local clip plane coords into this MeshFilter's local coordinate space
+                Vector3 pMinRoot = spansLocalX ? new Vector3(rootLocalMin, 0f, 0f) : new Vector3(0f, 0f, rootLocalMin);
+                Vector3 pMaxRoot = spansLocalX ? new Vector3(rootLocalMax, 0f, 0f) : new Vector3(0f, 0f, rootLocalMax);
+                Vector3 pMinMesh = mf.transform == root.transform
+                    ? pMinRoot
+                    : mf.transform.InverseTransformPoint(root.transform.TransformPoint(pMinRoot));
+                Vector3 pMaxMesh = mf.transform == root.transform
+                    ? pMaxRoot
+                    : mf.transform.InverseTransformPoint(root.transform.TransformPoint(pMaxRoot));
+
+                float meshMin = spansLocalX ? Mathf.Min(pMinMesh.x, pMaxMesh.x) : Mathf.Min(pMinMesh.z, pMaxMesh.z);
+                float meshMax = spansLocalX ? Mathf.Max(pMinMesh.x, pMaxMesh.x) : Mathf.Max(pMinMesh.z, pMaxMesh.z);
+
+                Mesh sliced = ClipMeshInterval(src, spansLocalX, meshMin, meshMax);
+                if (sliced != null)
+                {
+                    mf.sharedMesh = sliced;
+                    anyMeshSliced = true;
+                }
+            }
+
+            // Graceful fallback if a third-party mesh is marked non-readable
+            if (!anyMeshSliced && anyUnreadable)
+            {
+                ApplyProportionalScaleFallback(root, spansLocalX, rootLocalMin, rootLocalMax);
+            }
+
+            RebuildTightBoxCollider(root);
+            return anyMeshSliced || anyUnreadable;
+        }
+
+        private static void ApplyProportionalScaleFallback(GameObject root, bool spansLocalX, float rootLocalMin, float rootLocalMax)
+        {
+            Quaternion savedRot = root.transform.rotation;
+            root.transform.rotation = Quaternion.identity;
+
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length > 0)
+            {
+                Bounds b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+                }
+
+                Vector3 bMinLocal = root.transform.InverseTransformPoint(b.min);
+                Vector3 bMaxLocal = root.transform.InverseTransformPoint(b.max);
+                float fullSpan = spansLocalX ? Mathf.Abs(bMaxLocal.x - bMinLocal.x) : Mathf.Abs(bMaxLocal.z - bMinLocal.z);
+                float targetSpan = Mathf.Max(0.2f, rootLocalMax - rootLocalMin);
+                float ratio = fullSpan > 0.05f ? Mathf.Clamp(targetSpan / fullSpan, 0.05f, 1.0f) : 1.0f;
+                float oldMid = spansLocalX ? 0.5f * (bMinLocal.x + bMaxLocal.x) : 0.5f * (bMinLocal.z + bMaxLocal.z);
+                float newMid = 0.5f * (rootLocalMin + rootLocalMax);
+
+                Vector3 sc = root.transform.localScale;
+                if (spansLocalX) sc.x *= ratio;
+                else sc.z *= ratio;
+                root.transform.localScale = sc;
+
+                Vector3 localShift = spansLocalX
+                    ? new Vector3(newMid - oldMid * ratio, 0f, 0f)
+                    : new Vector3(0f, 0f, newMid - oldMid * ratio);
+                root.transform.rotation = savedRot;
+                root.transform.position += savedRot * Vector3.Scale(localShift, Vector3.one);
+                return;
+            }
+
+            root.transform.rotation = savedRot;
+        }
+
+        private static void RebuildTightBoxCollider(GameObject root)
+        {
+            Collider[] oldCols = root.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < oldCols.Length; i++)
+            {
+                if (oldCols[i] == null) continue;
+                if (Application.isPlaying) UnityEngine.Object.Destroy(oldCols[i]);
+                else UnityEngine.Object.DestroyImmediate(oldCols[i]);
+            }
+
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) return;
+
+            Quaternion savedRot = root.transform.rotation;
+            root.transform.rotation = Quaternion.identity;
+
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+            }
+
+            Vector3 lossy = root.transform.lossyScale;
+            float sx = Mathf.Max(0.001f, Mathf.Abs(lossy.x));
+            float sy = Mathf.Max(0.001f, Mathf.Abs(lossy.y));
+            float sz = Mathf.Max(0.001f, Mathf.Abs(lossy.z));
+
+            BoxCollider bc = root.AddComponent<BoxCollider>();
+            bc.center = root.transform.InverseTransformPoint(b.center);
+            bc.size = new Vector3(
+                Mathf.Max(0.12f, b.size.x / sx),
+                Mathf.Max(0.12f, b.size.y / sy),
+                Mathf.Max(0.12f, b.size.z / sz));
+
+            root.transform.rotation = savedRot;
+        }
+
+        public static Mesh ClipMeshInterval(Mesh src, bool spansLocalX, float minCoord, float maxCoord)
+        {
+            Vector3[] srcVerts = src.vertices;
+            if (srcVerts == null || srcVerts.Length == 0) return null;
+
+            Vector3[] srcNorms = src.normals;
+            bool hasNorms = srcNorms != null && srcNorms.Length == srcVerts.Length;
+            Vector2[] srcUvs = src.uv;
+            bool hasUvs = srcUvs != null && srcUvs.Length == srcVerts.Length;
+
+            List<Vector3> outVerts = new List<Vector3>(srcVerts.Length);
+            List<Vector3> outNorms = new List<Vector3>(srcVerts.Length);
+            List<Vector2> outUvs = new List<Vector2>(srcVerts.Length);
+
+            int subMeshCount = Mathf.Max(1, src.subMeshCount);
+            List<int>[] outSubTris = new List<int>[subMeshCount];
+
+            List<ClipVert> polyA = new List<ClipVert>(8);
+            List<ClipVert> polyB = new List<ClipVert>(8);
+
+            for (int sm = 0; sm < subMeshCount; sm++)
+            {
+                int[] tris = src.GetTriangles(sm);
+                List<int> smTris = new List<int>(tris.Length);
+                outSubTris[sm] = smTris;
+
+                for (int t = 0; t + 2 < tris.Length; t += 3)
+                {
+                    polyA.Clear();
+                    for (int k = 0; k < 3; k++)
+                    {
+                        int idx = tris[t + k];
+                        polyA.Add(new ClipVert
+                        {
+                            Pos = srcVerts[idx],
+                            Norm = hasNorms ? srcNorms[idx] : Vector3.up,
+                            Uv = hasUvs ? srcUvs[idx] : Vector2.zero
+                        });
+                    }
+
+                    // Clip against coord >= minCoord
+                    ClipPolygonAgainstPlane(polyA, polyB, spansLocalX, minCoord, keepGreater: true);
+                    if (polyB.Count < 3) continue;
+
+                    // Clip against coord <= maxCoord
+                    ClipPolygonAgainstPlane(polyB, polyA, spansLocalX, maxCoord, keepGreater: false);
+                    if (polyA.Count < 3) continue;
+
+                    int baseIdx = outVerts.Count;
+                    for (int v = 0; v < polyA.Count; v++)
+                    {
+                        outVerts.Add(polyA[v].Pos);
+                        outNorms.Add(polyA[v].Norm);
+                        outUvs.Add(polyA[v].Uv);
+                    }
+
+                    // Fan triangulate clipped convex polygon
+                    for (int v = 1; v + 1 < polyA.Count; v++)
+                    {
+                        smTris.Add(baseIdx);
+                        smTris.Add(baseIdx + v);
+                        smTris.Add(baseIdx + v + 1);
+                    }
+                }
+            }
+
+            if (outVerts.Count < 3) return null;
+
+            Mesh dst = new Mesh();
+            dst.name = src.name + "_Sliced";
+            if (outVerts.Count > 65000) dst.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            dst.SetVertices(outVerts);
+            if (hasNorms) dst.SetNormals(outNorms);
+            if (hasUvs) dst.SetUVs(0, outUvs);
+            dst.subMeshCount = subMeshCount;
+            for (int sm = 0; sm < subMeshCount; sm++)
+            {
+                dst.SetTriangles(outSubTris[sm], sm);
+            }
+            if (!hasNorms) dst.RecalculateNormals();
+            dst.RecalculateBounds();
+            return dst;
+        }
+
+        private static void ClipPolygonAgainstPlane(
+            List<ClipVert> input,
+            List<ClipVert> output,
+            bool spansLocalX,
+            float planeCoord,
+            bool keepGreater)
+        {
+            output.Clear();
+            int count = input.Count;
+            if (count == 0) return;
+
+            ClipVert prev = input[count - 1];
+            float prevD = SignedDist(prev.Pos, spansLocalX, planeCoord, keepGreater);
+            bool prevIn = prevD >= -0.0001f;
+
+            for (int i = 0; i < count; i++)
+            {
+                ClipVert curr = input[i];
+                float currD = SignedDist(curr.Pos, spansLocalX, planeCoord, keepGreater);
+                bool currIn = currD >= -0.0001f;
+
+                if (currIn)
+                {
+                    if (!prevIn)
+                    {
+                        output.Add(Intersect(prev, curr, prevD, currD));
+                    }
+                    output.Add(curr);
+                }
+                else if (prevIn)
+                {
+                    output.Add(Intersect(prev, curr, prevD, currD));
+                }
+
+                prev = curr;
+                prevD = currD;
+                prevIn = currIn;
+            }
+        }
+
+        private static float SignedDist(Vector3 pos, bool spansLocalX, float planeCoord, bool keepGreater)
+        {
+            float c = spansLocalX ? pos.x : pos.z;
+            return keepGreater ? (c - planeCoord) : (planeCoord - c);
+        }
+
+        private static ClipVert Intersect(ClipVert a, ClipVert b, float dA, float dB)
+        {
+            float denom = dA - dB;
+            float t = Mathf.Abs(denom) > 0.00001f ? Mathf.Clamp01(dA / denom) : 0.5f;
+            Vector3 n = Vector3.Lerp(a.Norm, b.Norm, t);
+            if (n.sqrMagnitude > 0.0001f) n.Normalize();
+            return new ClipVert
+            {
+                Pos = Vector3.Lerp(a.Pos, b.Pos, t),
+                Norm = n,
+                Uv = Vector2.Lerp(a.Uv, b.Uv, t)
+            };
         }
     }
 }
