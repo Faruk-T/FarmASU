@@ -13,6 +13,7 @@ namespace FarmASU.Player
     {
         [Header("Detection Geometry")]
         [SerializeField] private float _interactionRadius = 2.2f;
+        [SerializeField] private float _crosshairMaxReach = 4.2f;
         [SerializeField] private float _forwardOffset = 0.6f;
         [SerializeField] private float _heightOffset = 0.5f;
         [Range(30f, 90f)]
@@ -69,6 +70,15 @@ namespace FarmASU.Player
 
         public void ScanForInteractables()
         {
+            // 1. Primary modern FPS/TPS targeting: select the exact interactable under the center crosshair dot!
+            IInteractable crosshairTarget = TryFindCrosshairTarget();
+            if (crosshairTarget != null)
+            {
+                SetTarget(crosshairTarget);
+                return;
+            }
+
+            // 2. Fallback proximity cone scan (for ground pickups at player's feet or headless tests)
             Vector3 scanCenter = transform.position + (Vector3.up * _heightOffset) + (transform.forward * _forwardOffset);
             int hitCount = Physics.OverlapSphereNonAlloc(scanCenter, _interactionRadius, _overlapResults, _interactableLayer, QueryTriggerInteraction.Collide);
 
@@ -123,6 +133,53 @@ namespace FarmASU.Player
             }
 
             SetTarget(bestTarget);
+        }
+
+        private IInteractable TryFindCrosshairTarget()
+        {
+            if (!Application.isPlaying) return null;
+            Camera cam = Camera.main;
+            if (cam == null) return null;
+
+            Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+            float camToPlayer = Vector3.Distance(cam.transform.position, transform.position);
+            float maxRayDist = camToPlayer + _crosshairMaxReach + 2.5f;
+
+            RaycastHit[] hits = Physics.RaycastAll(ray, maxRayDist, _interactableLayer, QueryTriggerInteraction.Collide);
+            if (hits == null || hits.Length == 0) return null;
+
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            Vector3 playerPos = transform.position + Vector3.up * _heightOffset;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null || col.gameObject == gameObject) continue;
+                if (col is TerrainCollider) continue;
+                if (col.GetComponentInParent<PlayerController>() != null) continue;
+
+                IInteractable interactable = col.GetComponentInParent<IInteractable>();
+                if (interactable == null || !interactable.CanInteract(gameObject))
+                {
+                    // Stop if a solid non-interactable wall blocks the crosshair
+                    if (!col.isTrigger) break;
+                    continue;
+                }
+
+                // Verify the hit point (or closest point on collider) is within comfortable player reach
+                Vector3 closestPt = (col is BoxCollider || col is SphereCollider || col is CapsuleCollider || (col is MeshCollider mc && mc.convex))
+                    ? col.ClosestPoint(playerPos)
+                    : col.bounds.ClosestPoint(playerPos);
+
+                float distToHit = Vector3.Distance(playerPos, hits[i].point);
+                float distToClosest = Vector3.Distance(playerPos, closestPt);
+                if (Mathf.Min(distToHit, distToClosest) <= _crosshairMaxReach)
+                {
+                    return interactable;
+                }
+            }
+
+            return null;
         }
 
         private void SetTarget(IInteractable newTarget)
