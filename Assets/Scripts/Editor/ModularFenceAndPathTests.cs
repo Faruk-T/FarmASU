@@ -23,6 +23,7 @@ namespace FarmASU.Editor
             Run("Fence Auto-Connect Straight, L-Corner, T-Junction & Auto-Disconnect", TestFenceConnections, ref passed, ref failed);
             Run("Fence Gate Connects Only Along Hinge Axis (Never Blocks Doorway)", TestFenceGateAxis, ref passed, ref failed);
             Run("Cardinal Grid Line Builder (2.0m Straight Rows)", TestCardinalGridLine, ref passed, ref failed);
+            Run("Magnetic 90-Degree Panel Corner & Fence-to-Gate Snapping", TestMagneticCornerAndGateSnap, ref passed, ref failed);
 
             Debug.Log($"[ModularFenceAndPathTests] Completed: {passed} passed, {failed} failed.");
         }
@@ -131,6 +132,51 @@ namespace FarmASU.Editor
             AssertTrue(row.Count == 6, $"Expected 6 tiles from 0 to 10 at 2m step, got {row.Count}.");
             AssertTrue(Mathf.Abs(row[0].x - 0f) < 0.01f && Mathf.Abs(row[5].x - 10f) < 0.01f, "Row endpoints must match exact 2m steps.");
             AssertTrue(Mathf.Abs(row[5].z - 0f) < 0.01f, "Row must lock cleanly to dominant X axis.");
+        }
+
+        private static void TestMagneticCornerAndGateSnap()
+        {
+            GameObject horizontalPanel = new GameObject("Panel_H");
+            try
+            {
+                // Horizontal 4.0m fence panel centered at (300, 0, 300) -> endpoints at ~298.04 and ~301.96
+                horizontalPanel.transform.position = new Vector3(300f, 0f, 300f);
+                horizontalPanel.transform.rotation = Quaternion.identity;
+                FenceSegmentEndpoints segH = horizontalPanel.AddComponent<FenceSegmentEndpoints>();
+                segH.Configure(segmentLength: 4.0f, spansLocalX: true, isGate: false);
+
+                Vector3 rightEnd = segH.EndpointB;
+
+                // 1. Vertical 90-degree 4.0m panel aimed near rightEnd must snap its bottom endpoint onto rightEnd!
+                bool snappedCorner = FenceSegmentEndpoints.TrySnapToNearestEndpoint(
+                    rawHitPos: rightEnd + new Vector3(0.3f, 0f, 2.2f),
+                    ghostAxisXZ: Vector3.forward,
+                    ghostLength: 4.0f,
+                    magnetRadius: 1.65f,
+                    out Vector3 cornerCenter,
+                    out Vector3 cornerAnchor);
+
+                AssertTrue(snappedCorner, "90-degree vertical fence panel must magnetically snap to horizontal panel endpoint.");
+                AssertTrue(Vector3.Distance(cornerAnchor, rightEnd) < 0.01f, "Anchor must match exact horizontal endpoint.");
+                AssertTrue(Mathf.Abs(cornerCenter.x - rightEnd.x) < 0.01f, "Vertical panel X must align cleanly with corner endpoint X.");
+
+                // 2. 2.0m Fence Gate aimed near rightEnd must snap its left jamb right onto rightEnd!
+                bool snappedGate = FenceSegmentEndpoints.TrySnapToNearestEndpoint(
+                    rawHitPos: rightEnd + new Vector3(1.1f, 0f, 0.2f),
+                    ghostAxisXZ: Vector3.right,
+                    ghostLength: 2.0f,
+                    magnetRadius: 1.65f,
+                    out Vector3 gateCenter,
+                    out Vector3 gateAnchor);
+
+                AssertTrue(snappedGate, "Fence Gate must magnetically snap to wood_fence endpoint.");
+                AssertTrue(Vector3.Distance(gateAnchor, rightEnd) < 0.01f, "Gate must anchor onto fence endpoint.");
+                AssertTrue(Mathf.Abs(gateCenter.z - rightEnd.z) < 0.01f, "Gate Z must align cleanly with fence row.");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(horizontalPanel);
+            }
         }
     }
 }

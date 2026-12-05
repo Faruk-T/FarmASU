@@ -138,9 +138,14 @@ namespace FarmASU.UI
         private float _ghostBottomYOffset;
         private float _ghostPanelSpan = 2.0f;
         private bool _ghostPanelSpansAlongX = true;
+        private Vector3 _ghostLocalCenterXZ = Vector3.zero;
         private bool _isLineDragging;
         private float _lineDragAppliedYaw;
         private Vector3 _dragStartWorldPos;
+        private bool _dragHasAnchorEndpoint;
+        private Vector3 _dragAnchorEndpoint;
+        private bool _lastGhostUsedEndpointSnap;
+        private Vector3 _lastGhostAnchorEndpoint;
         private readonly List<GameObject> _lineDragGhosts = new List<GameObject>();
         private readonly List<Vector3> _lineDragPositions = new List<Vector3>();
 
@@ -674,6 +679,7 @@ namespace FarmASU.UI
             _ghostBottomYOffset = def.WorldSize.y * 0.5f;
             _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
             _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+            _ghostLocalCenterXZ = Vector3.zero;
         }
 
         private void CacheGhostBoundsMetrics(GameObject ghost, BuildItemDef def)
@@ -681,6 +687,7 @@ namespace FarmASU.UI
             _ghostBottomYOffset = 0f;
             _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
             _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+            _ghostLocalCenterXZ = Vector3.zero;
 
             Renderer[] rends = ghost.GetComponentsInChildren<Renderer>(true);
             if (rends.Length == 0) return;
@@ -693,6 +700,7 @@ namespace FarmASU.UI
 
             // Exact bottom lift (works whether pivot is centered, below, or above mesh base!)
             _ghostBottomYOffset = -b.min.y + 0.01f;
+            _ghostLocalCenterXZ = new Vector3(b.center.x, 0f, b.center.z);
             float sx = b.size.x;
             float sz = b.size.z;
             if (sx > 0.2f || sz > 0.2f)
@@ -741,29 +749,71 @@ namespace FarmASU.UI
             return def.Id == "soil_plot" || IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsPanelFenceItem(def.Id);
         }
 
+        private Vector3 GetGhostSpanAxisXZ(float yawDegrees)
+        {
+            Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
+            Vector3 axis = _ghostPanelSpansAlongX ? (rot * Vector3.right) : (rot * Vector3.forward);
+            axis.y = 0f;
+            return axis.sqrMagnitude > 0.001f ? axis.normalized : Vector3.right;
+        }
+
+        private Vector3 GetGhostCenterOffsetXZ(float yawDegrees)
+        {
+            Vector3 offset = Quaternion.Euler(0f, yawDegrees, 0f) * _ghostLocalCenterXZ;
+            offset.y = 0f;
+            return offset;
+        }
+
         private float GetSnapStepForItem(BuildItemDef def)
         {
             if (def == null) return 0.50f;
             if (def.Id == "soil_plot") return FarmSoilPlot.PlotGridStep; // 1.50m
             if (IsPanelFenceItem(def.Id))
             {
-                // Exact real-world length of the fence panel prefab so piece #2 starts right where piece #1 ends!
-                return Mathf.Max(1.0f, _ghostPanelSpan);
+                // Half-panel step when free-standing so 90-degree corners can align cleanly on the grid too!
+                return Mathf.Max(0.5f, _ghostPanelSpan * 0.5f);
             }
-            if (IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsModularFenceGateItem(def.Id))
+            if (IsModularFenceGateItem(def.Id))
+            {
+                return 1.0f; // Half of 2.0m gate width so gates align between any fence ends cleanly!
+            }
+            if (IsModularPathItem(def.Id) || IsModularFenceItem(def.Id))
             {
                 return ModularGridOccupant.ModularGridStep; // 2.00m exact modular alignment!
             }
             return 0.50f;
         }
 
-        private Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
+        private Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def, float yawDegrees, out bool usedEndpointSnap, out Vector3 anchorEndpoint)
         {
+            usedEndpointSnap = false;
+            anchorEndpoint = Vector3.zero;
+
+            if (def != null && (IsPanelFenceItem(def.Id) || IsModularFenceGateItem(def.Id)))
+            {
+                Vector3 axis = GetGhostSpanAxisXZ(yawDegrees);
+                Vector3 centerOffset = GetGhostCenterOffsetXZ(yawDegrees);
+                Vector3 candidateVisualCenter = worldPos + centerOffset;
+                float segLen = IsModularFenceGateItem(def.Id) ? Mathf.Max(1.8f, _ghostPanelSpan) : Mathf.Max(1.0f, _ghostPanelSpan);
+                if (FenceSegmentEndpoints.TrySnapToNearestEndpoint(candidateVisualCenter, axis, segLen, magnetRadius: 1.65f, out Vector3 snappedVisualCenter, out anchorEndpoint))
+                {
+                    usedEndpointSnap = true;
+                    Vector3 snappedPivot = snappedVisualCenter - centerOffset;
+                    SoilPlotPlacer.SampleGroundPointAndNormal(snappedPivot, out Vector3 groundedSnap, out _);
+                    return groundedSnap;
+                }
+            }
+
             float step = GetSnapStepForItem(def);
             float sx = Mathf.Round(worldPos.x / step) * step;
             float sz = Mathf.Round(worldPos.z / step) * step;
             SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(sx, worldPos.y, sz), out Vector3 grounded, out _);
             return grounded;
+        }
+
+        private Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
+        {
+            return SnapPositionForItem(worldPos, def, _placementRotationY, out _, out _);
         }
 
         private void UpdateGhostPlacementPosition()
@@ -778,11 +828,9 @@ namespace FarmASU.UI
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
             Vector3 hitPt = RaycastTerrainSurface(ray);
-            float snap = GetSnapStepForItem(_selectedBuildItem);
-            float gx = Mathf.Round(hitPt.x / snap) * snap;
-            float gz = Mathf.Round(hitPt.z / snap) * snap;
+            Vector3 snapped = SnapPositionForItem(hitPt, _selectedBuildItem, _placementRotationY, out _lastGhostUsedEndpointSnap, out _lastGhostAnchorEndpoint);
 
-            SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
+            SoilPlotPlacer.SampleGroundPointAndNormal(snapped, out Vector3 groundPos, out Vector3 groundNormal);
 
             bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
             Quaternion targetRot = alignToSlope
@@ -819,9 +867,16 @@ namespace FarmASU.UI
                 return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Path, groundedGridPos);
             }
 
-            if (IsModularFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id))
+            if (IsModularFenceItem(_selectedBuildItem.Id))
             {
                 return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Fence, groundedGridPos);
+            }
+
+            if (IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id))
+            {
+                // Allow 90-degree corners & fence-to-gate joins freely; only block exact same-spot duplicate stacking!
+                Vector3 visualCenter = groundedGridPos + GetGhostCenterOffsetXZ(_placementRotationY);
+                return FenceSegmentEndpoints.IsDuplicateSegment(visualCenter, GetGhostSpanAxisXZ(_placementRotationY));
             }
 
             return false;
@@ -831,7 +886,10 @@ namespace FarmASU.UI
         {
             if (_ghostPreview == null || _selectedBuildItem == null) return;
             _isLineDragging = true;
-            _dragStartWorldPos = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
+            _dragStartWorldPos = new Vector3(_ghostPreview.transform.position.x, 0f, _ghostPreview.transform.position.z);
+            SoilPlotPlacer.SampleGroundPointAndNormal(_dragStartWorldPos, out _dragStartWorldPos, out _);
+            _dragHasAnchorEndpoint = _lastGhostUsedEndpointSnap;
+            _dragAnchorEndpoint = _lastGhostAnchorEndpoint;
             UpdateLineDragPreview();
         }
 
@@ -839,24 +897,49 @@ namespace FarmASU.UI
         {
             if (!_isLineDragging || _ghostPreview == null || _selectedBuildItem == null) return;
 
-            Vector3 currentEnd = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
-            float step = GetSnapStepForItem(_selectedBuildItem);
-            List<Vector3> pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
-
-            // Auto-align panel fences (wood_fence) along the dragged X or Z axis so panels join seamlessly end-to-end!
-            float rowYaw = _placementRotationY;
-            if (IsPanelFenceItem(_selectedBuildItem.Id) && pts.Count > 1)
+            Camera cam = Camera.main;
+            Vector3 cursorGround = _ghostPreview.transform.position;
+            if (cam != null)
             {
-                Vector3 delta = pts[pts.Count - 1] - pts[0];
-                bool dragRunsAlongX = Mathf.Abs(delta.x) >= Mathf.Abs(delta.z);
-                if (dragRunsAlongX)
+                Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+                cursorGround = RaycastTerrainSurface(ray);
+            }
+
+            List<Vector3> pts;
+            float rowYaw = _placementRotationY;
+
+            if (IsPanelFenceItem(_selectedBuildItem.Id))
+            {
+                Vector3 startVisualCenter = _dragStartWorldPos + GetGhostCenterOffsetXZ(_placementRotationY);
+                pts = FenceSegmentEndpoints.BuildRelativeCardinalRow(
+                    startVisualCenter,
+                    _dragHasAnchorEndpoint,
+                    _dragAnchorEndpoint,
+                    cursorGround,
+                    _ghostPanelSpan,
+                    maxLength: 16,
+                    out Vector3 rowAxis);
+
+                if (pts.Count > 1)
                 {
-                    rowYaw = _ghostPanelSpansAlongX ? 0f : 90f;
+                    bool dragRunsAlongX = Mathf.Abs(rowAxis.x) >= Mathf.Abs(rowAxis.z);
+                    rowYaw = dragRunsAlongX
+                        ? (_ghostPanelSpansAlongX ? 0f : 90f)
+                        : (_ghostPanelSpansAlongX ? 90f : 0f);
                 }
-                else
+
+                // Convert visual centers back to pivot positions for exact placement even if mesh pivot is off-center
+                Vector3 rowCenterOffset = GetGhostCenterOffsetXZ(rowYaw);
+                for (int i = 0; i < pts.Count; i++)
                 {
-                    rowYaw = _ghostPanelSpansAlongX ? 90f : 0f;
+                    pts[i] -= rowCenterOffset;
                 }
+            }
+            else
+            {
+                Vector3 currentEnd = SnapPositionForItem(cursorGround, _selectedBuildItem);
+                float step = GetSnapStepForItem(_selectedBuildItem);
+                pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
             }
             _lineDragAppliedYaw = rowYaw;
 
@@ -937,7 +1020,7 @@ namespace FarmASU.UI
             int placedCount = 0;
             for (int i = 0; i < pointsToPlace.Count; i++)
             {
-                if (TryPlaceSelectedStructureAt(pointsToPlace[i], silentToast: true))
+                if (TryPlaceSelectedStructureAt(pointsToPlace[i], silentToast: true, skipResnap: true))
                 {
                     placedCount++;
                 }
@@ -1010,10 +1093,10 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return;
             Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
-            TryPlaceSelectedStructureAt(rawPos, silentToast: false);
+            TryPlaceSelectedStructureAt(rawPos, silentToast: false, skipResnap: _lastGhostUsedEndpointSnap);
         }
 
-        private bool TryPlaceSelectedStructureAt(Vector3 rawPos, bool silentToast)
+        private bool TryPlaceSelectedStructureAt(Vector3 rawPos, bool silentToast, bool skipResnap = false)
         {
             if (_selectedBuildItem == null) return false;
 
@@ -1038,7 +1121,7 @@ namespace FarmASU.UI
                 return false;
             }
 
-            Vector3 spawnPos = SnapPositionForItem(rawPos, _selectedBuildItem);
+            Vector3 spawnPos = skipResnap ? rawPos : SnapPositionForItem(rawPos, _selectedBuildItem);
             SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out Vector3 groundNormal);
 
             if (IsSelectedPlacementBlocked(spawnPos))
@@ -2258,6 +2341,12 @@ namespace FarmASU.UI
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.FarmSilo);
             }
+            else if (IsPanelFenceItem(itemId))
+            {
+                FenceSegmentEndpoints seg = instance.GetComponent<FenceSegmentEndpoints>();
+                if (seg == null) seg = instance.AddComponent<FenceSegmentEndpoints>();
+                seg.AutoMeasureFromRenderers(isGate: false);
+            }
             else if (IsModularFenceItem(itemId))
             {
                 ModularFenceNode fenceNode = instance.GetComponent<ModularFenceNode>();
@@ -2269,6 +2358,10 @@ namespace FarmASU.UI
                 ModularFenceNode gateNode = instance.GetComponent<ModularFenceNode>();
                 if (gateNode == null) gateNode = instance.AddComponent<ModularFenceNode>();
                 gateNode.Configure(isGate: true);
+
+                FenceSegmentEndpoints seg = instance.GetComponent<FenceSegmentEndpoints>();
+                if (seg == null) seg = instance.AddComponent<FenceSegmentEndpoints>();
+                seg.AutoMeasureFromRenderers(isGate: true);
             }
             else if (IsModularPathItem(itemId))
             {

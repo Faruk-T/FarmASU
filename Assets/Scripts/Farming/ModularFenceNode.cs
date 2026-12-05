@@ -343,4 +343,245 @@ namespace FarmASU.Farming
             return points;
         }
     }
+
+    /// <summary>
+    /// Tracks the two world-space horizontal endpoints (EndpointA, EndpointB) of any placed
+    /// multi-post fence panel ('wood_fence') or hinged fence gate ('fence_gate_wood').
+    /// Enables exact magnetic endpoint snapping for:
+    /// - Straight end-to-end fence rows (0.00m gap)
+    /// - 90-degree vertical/horizontal L-corners and T-junctions
+    /// - Seamless Fence <-> Fence Gate <-> Fence connections!
+    /// </summary>
+    public class FenceSegmentEndpoints : MonoBehaviour
+    {
+        private static readonly HashSet<FenceSegmentEndpoints> ActiveSegments = new HashSet<FenceSegmentEndpoints>();
+
+        [SerializeField] private float _segmentLength = 2.0f;
+        [SerializeField] private bool _spansLocalX = true;
+        [SerializeField] private bool _isGate;
+        [SerializeField] private Vector3 _localBoundsCenterXZ = Vector3.zero;
+
+        public float SegmentLength => Mathf.Max(0.5f, _segmentLength);
+        public bool IsGate => _isGate;
+
+        public Vector3 SpanAxisXZ
+        {
+            get
+            {
+                Vector3 raw = _spansLocalX ? transform.right : transform.forward;
+                raw.y = 0f;
+                return raw.sqrMagnitude > 0.001f ? raw.normalized : Vector3.right;
+            }
+        }
+
+        public Vector3 CenterXZ
+        {
+            get
+            {
+                Vector3 worldCenter = transform.TransformPoint(_localBoundsCenterXZ);
+                return new Vector3(worldCenter.x, 0f, worldCenter.z);
+            }
+        }
+
+        // Inset by 0.04m on each end so corner posts visibly interlock with zero grass gap
+        private float EffectiveHalfLength => Mathf.Max(0.2f, SegmentLength * 0.5f - 0.04f);
+
+        public Vector3 EndpointA => CenterXZ - SpanAxisXZ * EffectiveHalfLength;
+        public Vector3 EndpointB => CenterXZ + SpanAxisXZ * EffectiveHalfLength;
+
+        public void Configure(float segmentLength, bool spansLocalX, bool isGate)
+        {
+            _segmentLength = Mathf.Max(0.5f, segmentLength);
+            _spansLocalX = spansLocalX;
+            _isGate = isGate;
+            _localBoundsCenterXZ = Vector3.zero;
+        }
+
+        public void AutoMeasureFromRenderers(bool isGate)
+        {
+            _isGate = isGate;
+            _localBoundsCenterXZ = Vector3.zero;
+            Quaternion savedRot = transform.rotation;
+            transform.rotation = Quaternion.identity;
+
+            Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+            if (rends.Length > 0)
+            {
+                Bounds b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+                }
+
+                float sx = b.size.x;
+                float sz = b.size.z;
+                _spansLocalX = sx >= sz;
+                _segmentLength = Mathf.Max(0.5f, Mathf.Max(sx, sz));
+                Vector3 localCenter = transform.InverseTransformPoint(b.center);
+                _localBoundsCenterXZ = new Vector3(localCenter.x, 0f, localCenter.z);
+            }
+
+            transform.rotation = savedRot;
+        }
+
+        private void OnEnable()
+        {
+            ActiveSegments.Add(this);
+        }
+
+        private void OnDisable()
+        {
+            ActiveSegments.Remove(this);
+        }
+
+        /// <summary>
+        /// Magnetically snaps a candidate fence panel or fence gate (centered at rawHitPos with ghostAxisXZ and ghostLength)
+        /// onto the nearest endpoint of any existing fence panel or gate within magnetRadius.
+        /// Works seamlessly for straight continuations, 90-degree L-corners, and Gate <-> Fence joins!
+        /// </summary>
+        public static bool TrySnapToNearestEndpoint(
+            Vector3 rawHitPos,
+            Vector3 ghostAxisXZ,
+            float ghostLength,
+            float magnetRadius,
+            out Vector3 snappedCenter,
+            out Vector3 matchedAnchorEndpoint)
+        {
+            snappedCenter = rawHitPos;
+            matchedAnchorEndpoint = Vector3.zero;
+
+            Vector3 axis = new Vector3(ghostAxisXZ.x, 0f, ghostAxisXZ.z);
+            if (axis.sqrMagnitude < 0.001f) axis = Vector3.right;
+            axis.Normalize();
+
+            float halfL = Mathf.Max(0.2f, ghostLength * 0.5f - 0.04f);
+            Vector3 rawXZ = new Vector3(rawHitPos.x, 0f, rawHitPos.z);
+            Vector3 gA = rawXZ - axis * halfL;
+            Vector3 gB = rawXZ + axis * halfL;
+
+            float bestDist = magnetRadius;
+            bool found = false;
+            Vector3 bestCenter = rawXZ;
+            Vector3 bestAnchor = Vector3.zero;
+
+            foreach (FenceSegmentEndpoints seg in ActiveSegments)
+            {
+                if (seg == null) continue;
+
+                Vector3 tA = seg.EndpointA;
+                Vector3 tB = seg.EndpointB;
+
+                // Test all 4 endpoint-to-endpoint pairings (straight OR 90-degree corner!)
+                EvaluatePair(gA, tA, +1f, axis, halfL, ref bestDist, ref found, ref bestCenter, ref bestAnchor);
+                EvaluatePair(gA, tB, +1f, axis, halfL, ref bestDist, ref found, ref bestCenter, ref bestAnchor);
+                EvaluatePair(gB, tA, -1f, axis, halfL, ref bestDist, ref found, ref bestCenter, ref bestAnchor);
+                EvaluatePair(gB, tB, -1f, axis, halfL, ref bestDist, ref found, ref bestCenter, ref bestAnchor);
+            }
+
+            if (found)
+            {
+                snappedCenter = new Vector3(bestCenter.x, rawHitPos.y, bestCenter.z);
+                matchedAnchorEndpoint = new Vector3(bestAnchor.x, rawHitPos.y, bestAnchor.z);
+            }
+            return found;
+        }
+
+        private static void EvaluatePair(
+            Vector3 ghostEnd,
+            Vector3 targetEnd,
+            float centerDirSign,
+            Vector3 ghostAxis,
+            float ghostHalfLen,
+            ref float bestDist,
+            ref bool found,
+            ref Vector3 bestCenter,
+            ref Vector3 bestAnchor)
+        {
+            float d = Vector3.Distance(ghostEnd, targetEnd);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                found = true;
+                bestAnchor = targetEnd;
+                bestCenter = targetEnd + ghostAxis * (centerDirSign * ghostHalfLen);
+            }
+        }
+
+        /// <summary>
+        /// Checks if another segment already occupies the exact same center and orientation (prevents duplicate stacking,
+        /// while allowing 90-degree corners, T-junctions, and gates right next to fence ends!).
+        /// </summary>
+        public static bool IsDuplicateSegment(Vector3 centerPos, Vector3 axisXZ)
+        {
+            Vector3 cXZ = new Vector3(centerPos.x, 0f, centerPos.z);
+            Vector3 aNorm = new Vector3(axisXZ.x, 0f, axisXZ.z);
+            if (aNorm.sqrMagnitude < 0.001f) aNorm = Vector3.right;
+            aNorm.Normalize();
+
+            foreach (FenceSegmentEndpoints seg in ActiveSegments)
+            {
+                if (seg == null) continue;
+                float dist = Vector3.Distance(cXZ, seg.CenterXZ);
+                float parallelDot = Mathf.Abs(Vector3.Dot(aNorm, seg.SpanAxisXZ));
+                if (dist < 0.45f && parallelDot > 0.85f)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// Builds a straight cardinal row starting from startCenter (or anchored to startEndpoint if dragging
+        /// a 90-degree corner off an existing fence!) stepping by exact stepLength.
+        /// </summary>
+        public static List<Vector3> BuildRelativeCardinalRow(
+            Vector3 startCenter,
+            bool hasAnchorEndpoint,
+            Vector3 anchorEndpoint,
+            Vector3 endTargetPos,
+            float segmentLength,
+            int maxLength,
+            out Vector3 rowAxisXZ)
+        {
+            List<Vector3> pts = new List<Vector3>();
+            float effSpan = Mathf.Max(0.4f, segmentLength - 0.08f);
+            float halfEff = effSpan * 0.5f;
+            int limit = Mathf.Clamp(maxLength, 1, 24);
+
+            Vector3 origin = hasAnchorEndpoint ? anchorEndpoint : startCenter;
+            Vector3 delta = new Vector3(endTargetPos.x - origin.x, 0f, endTargetPos.z - origin.z);
+
+            if (Mathf.Abs(delta.x) >= Mathf.Abs(delta.z))
+            {
+                rowAxisXZ = delta.x >= 0f ? Vector3.right : Vector3.left;
+            }
+            else
+            {
+                rowAxisXZ = delta.z >= 0f ? Vector3.forward : Vector3.back;
+            }
+
+            float projectedDist = Vector3.Dot(delta, rowAxisXZ);
+            int count;
+            Vector3 firstCenter;
+
+            if (hasAnchorEndpoint)
+            {
+                firstCenter = new Vector3(anchorEndpoint.x, startCenter.y, anchorEndpoint.z) + rowAxisXZ * halfEff;
+                count = Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0f, projectedDist) / effSpan) + 1, 1, limit);
+            }
+            else
+            {
+                firstCenter = startCenter;
+                count = Mathf.Clamp(Mathf.RoundToInt(Mathf.Max(0f, projectedDist) / effSpan) + 1, 1, limit);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                pts.Add(firstCenter + rowAxisXZ * (i * effSpan));
+            }
+
+            return pts;
+        }
+    }
 }
