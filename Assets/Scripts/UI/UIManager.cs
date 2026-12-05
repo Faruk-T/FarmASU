@@ -208,8 +208,9 @@ namespace FarmASU.UI
 
         private void HandleEscapePressed()
         {
-            // If BuildMenu is actively placing a 3D ghost, cancel placement first before closing the menu
-            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen && BuildMenuUI.Instance.IsPlacing)
+            // If BuildMenu has its 20-slot Tab catalog open or is actively placing a 3D ghost, handle Esc there first
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen &&
+                (BuildMenuUI.Instance.IsCatalogOpen || BuildMenuUI.Instance.IsPlacing))
             {
                 BuildMenuUI.Instance.HandleEscape();
                 return;
@@ -260,7 +261,7 @@ namespace FarmASU.UI
                 && _openModals.Count == 1
                 && BuildMenuUI.Instance != null
                 && ReferenceEquals(_openModals[0], BuildMenuUI.Instance)
-                && BuildMenuUI.Instance.IsPlacing;
+                && (BuildMenuUI.Instance.IsPlacing || BuildMenuUI.Instance.IsRemoving);
 
             bool lockGameplay = modalOpen && !isBuildPlacingOnly;
 

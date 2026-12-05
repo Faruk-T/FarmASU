@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c8d34685be0b0c14998e0638c2fb866b, type: 3}
+  m_Name: Animal_Sheep
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.Animals.AnimalDefinition
+  _animalId: sheep
+  _displayName: Koyun
+  _penDisplayName: "Koyun A\u011F\u0131l\u0131"
+  _unlockLevel: 3
+  _feedItem: {fileID: 11400000, guid: a6d05b0451c418c4fa40bfa59ed15aa9, type: 2}
+  _productItem: {fileID: 11400000, guid: e55cc205ec96e71448e83a0e3161dc1d, type: 2}
+  _productYieldPerAnimal: 1
+  _productionDurationSeconds: 420
+  _collectXP: 6
+  _maxAnimalsInPen: 5

@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fafaa09461d13cc4299546a7b4a2a336, type: 3}
+  m_Name: Recipe_bakery_cornbread
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Production.ProductionRecipeDefinition
+  _recipeId: bakery_cornbread
+  _displayName: "M\u0131s\u0131r Ekme\u011Fi"
+  _unlockLevel: 2
+  _ingredients:
+  - ItemId: corn
+    DisplayName: "M\u0131s\u0131r"
+    Quantity: 2
+  - ItemId: egg
+    DisplayName: Yumurta
+    Quantity: 2
+  _outputItem: {fileID: 11400000, guid: 77b541e9073d1554c94c6bd832127b11, type: 2}
+  _outputQuantity: 1
+  _durationSeconds: 300
+  _completionXP: 8

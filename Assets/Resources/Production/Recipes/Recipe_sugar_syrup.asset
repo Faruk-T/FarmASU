@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fafaa09461d13cc4299546a7b4a2a336, type: 3}
+  m_Name: Recipe_sugar_syrup
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Production.ProductionRecipeDefinition
+  _recipeId: sugar_syrup
+  _displayName: "\u015Eurup"
+  _unlockLevel: 4
+  _ingredients:
+  - ItemId: sugarcane
+    DisplayName: "\u015Eeker Kam\u0131\u015F\u0131"
+    Quantity: 4
+  _outputItem: {fileID: 11400000, guid: 9f4359ca86dbed44cadd3466ff9a61ee, type: 2}
+  _outputQuantity: 1
+  _durationSeconds: 480
+  _completionXP: 14

@@ -1,4 +1,5 @@
 using System;
+using FarmASU.Core;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
@@ -97,9 +98,18 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                if (prog != null && !prog.CanPlaceSoilPlot(FarmSoilPlot.ActivePlotCount))
+                {
+                    ToastNotificationUI.Show(
+                        $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
+                        ToastType.Warning);
+                    return;
+                }
+
                 if (TryConsumeDrySoilAndSpawn(snapPos, Quaternion.identity))
                 {
-                    ToastNotificationUI.Show("Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
+                    ToastNotificationUI.Show("Toprak yerleştirildi! Önce Çapa ile çapala, tohum ek ve sula.", ToastType.Success);
                 }
                 else
                 {
@@ -193,6 +203,48 @@ namespace FarmASU.Farming
         private Vector3 CalculateSnappedGroundPosition(out Vector3 groundNormal)
         {
             Vector3 raw = transform.position + transform.forward * _forwardPlacementDist;
+
+            // Aim directly at the ground point under the center crosshair dot (clamped to comfortable reach)
+            Camera cam = Camera.main;
+            if (cam != null)
+            {
+                Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+                Terrain terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindAnyObjectByType<Terrain>();
+                bool hitGround = false;
+                Vector3 hitPoint = raw;
+
+                if (terrain != null)
+                {
+                    TerrainCollider tc = terrain.GetComponent<TerrainCollider>();
+                    if (tc != null && tc.Raycast(ray, out RaycastHit tHit, 30f))
+                    {
+                        hitPoint = tHit.point;
+                        hitGround = true;
+                    }
+                }
+
+                if (!hitGround)
+                {
+                    Plane groundPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y, 0f));
+                    if (groundPlane.Raycast(ray, out float enter) && enter > 0f && enter < 30f)
+                    {
+                        hitPoint = ray.GetPoint(enter);
+                        hitGround = true;
+                    }
+                }
+
+                if (hitGround)
+                {
+                    Vector3 offsetXZ = new Vector3(hitPoint.x - transform.position.x, 0f, hitPoint.z - transform.position.z);
+                    float maxReach = 6.5f;
+                    if (offsetXZ.magnitude > maxReach)
+                    {
+                        offsetXZ = offsetXZ.normalized * maxReach;
+                    }
+                    raw = new Vector3(transform.position.x + offsetXZ.x, hitPoint.y, transform.position.z + offsetXZ.z);
+                }
+            }
+
             float sx = Mathf.Round(raw.x / GridStep) * GridStep;
             float sz = Mathf.Round(raw.z / GridStep) * GridStep;
             SampleGroundPointAndNormal(new Vector3(sx, raw.y, sz), out Vector3 pt, out groundNormal);

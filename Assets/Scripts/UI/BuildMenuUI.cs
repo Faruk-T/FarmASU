@@ -4,6 +4,7 @@ using FarmASU.Core;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
+using FarmASU.Production;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -48,7 +49,9 @@ namespace FarmASU.UI
             public int InventoryItemCost;
             public Vector3 WorldSize = new Vector3(2.2f, 1.8f, 2.2f);
             public Color StructureColor = new Color32(168, 92, 62, 255);
+            public bool AlignToSlope;
             public GameObject StructurePrefab;
+            [NonSerialized] public bool IsUserAddedModel;
         }
 
         [Serializable]
@@ -88,6 +91,7 @@ namespace FarmASU.UI
         [SerializeField] private BuildItemDef[] _catalog;
 
         private readonly List<BuildItemDef> _filteredItems = new List<BuildItemDef>();
+        private readonly List<CatalogSlotRefs> _catalogSlots = new List<CatalogSlotRefs>();
         private BuildCategory _activeCategory = BuildCategory.Structures; // YAPILAR default
         private BuildItemDef _selectedBuildItem;
         private GameObject _ghostPreview;
@@ -97,8 +101,48 @@ namespace FarmASU.UI
         private bool _isBuildModeOpen;
         private HotbarController _hotbarRef;
 
+        private GameObject _catalogOverlayRoot;
+        private TextMeshProUGUI _catalogTitleText;
+        private RectTransform _catalogGridParent;
+        private Button _tabCatalogBadgeButton;
+        private GameObject _runtimeTemplatesRoot;
+
+        private class CatalogSlotRefs
+        {
+            public GameObject Root;
+            public Button Button;
+            public Image Background;
+            public Image Icon;
+            public TextMeshProUGUI NameText;
+            public TextMeshProUGUI CostText;
+            public Outline SelectionOutline;
+        }
+
         public bool IsOpen => _isBuildModeOpen || (_menuRoot != null && _menuRoot.activeSelf);
         public bool IsPlacing => _selectedBuildItem != null;
+        public bool IsRemoving => _isRemoveMode;
+        public bool IsCatalogOpen => _catalogOverlayRoot != null && _catalogOverlayRoot.activeSelf;
+
+        public const string PackedItemPrefix = "packed_";
+
+        private bool _isRemoveMode;
+        private bool _openedDirectlyForRemove;
+        private GameObject _highlightedTarget;
+        private readonly Dictionary<Renderer, Material[]> _savedTargetMaterials = new Dictionary<Renderer, Material[]>();
+        private readonly Dictionary<string, ItemDefinition> _packedItemCache = new Dictionary<string, ItemDefinition>(StringComparer.OrdinalIgnoreCase);
+        private Material _removeHighlightMat;
+        private Button _removeModeButton;
+        private GameObject _removeBannerRoot;
+        private TextMeshProUGUI _removeBannerText;
+        private string _hotbarPackedIdActive;
+        private float _ghostBottomYOffset;
+        private float _ghostPanelSpan = 2.0f;
+        private bool _ghostPanelSpansAlongX = true;
+        private bool _isLineDragging;
+        private float _lineDragAppliedYaw;
+        private Vector3 _dragStartWorldPos;
+        private readonly List<GameObject> _lineDragGhosts = new List<GameObject>();
+        private readonly List<Vector3> _lineDragPositions = new List<Vector3>();
 
         private void Awake()
         {
@@ -113,6 +157,7 @@ namespace FarmASU.UI
         private void Start()
         {
             InitializeIfNeeded();
+            EnsureWorldMerchantShopSpawned();
             if (_inventory != null)
             {
                 _inventory.OnInventoryUpdated += RefreshCards;
@@ -142,17 +187,77 @@ namespace FarmASU.UI
             }
 
             DestroyGhostPreview();
+            if (_runtimeTemplatesRoot != null)
+            {
+                Destroy(_runtimeTemplatesRoot);
+            }
         }
 
         private void Update()
         {
-            if (!IsOpen) return;
+            Keyboard kb = Keyboard.current;
+
+            // Global [X] shortcut to toggle Structure Remove Mode from gameplay or Build Menu
+            if (kb != null && kb.xKey.wasPressedThisFrame)
+            {
+                bool rebinding = (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) ||
+                                 (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind);
+                if (!rebinding)
+                {
+                    if (_isRemoveMode)
+                    {
+                        ExitRemoveMode(reopenMenu: !_openedDirectlyForRemove);
+                        if (_openedDirectlyForRemove)
+                        {
+                            _openedDirectlyForRemove = false;
+                            if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                            else Close();
+                        }
+                        return;
+                    }
+                    else if (IsOpen)
+                    {
+                        _openedDirectlyForRemove = false;
+                        EnterRemoveMode();
+                        return;
+                    }
+                    else if (UIManager.Instance == null || !UIManager.Instance.IsAnyModalOpen)
+                    {
+                        _openedDirectlyForRemove = true;
+                        if (UIManager.Instance != null) UIManager.Instance.OpenModal(this);
+                        else Open();
+                        EnterRemoveMode();
+                        return;
+                    }
+                }
+            }
+
+            if (!IsOpen)
+            {
+                UpdateHotbarPackedStructurePlacement();
+                return;
+            }
+
+            ClearHotbarPackedGhostIfNeeded();
+
+            if (_isRemoveMode)
+            {
+                UpdateRemoveModeLoop();
+                return;
+            }
+
+            if (kb != null && kb.tabKey.wasPressedThisFrame)
+            {
+                ToggleCategoryCatalog();
+                return;
+            }
+
+            if (IsCatalogOpen) return;
 
             if (_selectedBuildItem == null) return;
 
             UpdateGhostPlacementPosition();
 
-            Keyboard kb = Keyboard.current;
             if (kb != null && kb.rKey.wasPressedThisFrame)
             {
                 _placementRotationY = (_placementRotationY + 90f) % 360f;
@@ -167,11 +272,32 @@ namespace FarmASU.UI
             {
                 if (mouse.rightButton.wasPressedThisFrame)
                 {
+                    if (_isLineDragging)
+                    {
+                        CancelLineDrag();
+                        return;
+                    }
                     CancelPlacement();
                     return;
                 }
 
-                if (mouse.leftButton.wasPressedThisFrame)
+                if (IsLineDraggableItem(_selectedBuildItem))
+                {
+                    if (mouse.leftButton.wasPressedThisFrame)
+                    {
+                        if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+                        BeginLineDrag();
+                    }
+                    else if (_isLineDragging && mouse.leftButton.isPressed)
+                    {
+                        UpdateLineDragPreview();
+                    }
+                    else if (_isLineDragging && mouse.leftButton.wasReleasedThisFrame)
+                    {
+                        CommitLineDragPlacement();
+                    }
+                }
+                else if (mouse.leftButton.wasPressedThisFrame)
                 {
                     if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
                     {
@@ -219,6 +345,11 @@ namespace FarmASU.UI
                     }
                 }
             }
+
+            LoadExternalBuildModelsFromResources();
+            RegisterAllPackedStructureItems();
+            EnsureCatalogBadgeOnBottomBar();
+            EnsureRemoveModeButtonOnBottomBar();
         }
 
         public void Open()
@@ -239,7 +370,10 @@ namespace FarmASU.UI
 
         public void Close()
         {
+            ExitRemoveMode(reopenMenu: false);
+            _openedDirectlyForRemove = false;
             _isBuildModeOpen = false;
+            CloseCategoryCatalog();
             CancelPlacement();
             if (_menuRoot != null) _menuRoot.SetActive(false);
             if (_placementHintBarRoot != null) _placementHintBarRoot.SetActive(false);
@@ -270,6 +404,25 @@ namespace FarmASU.UI
         public bool HandleEscape()
         {
             if (!IsOpen) return false;
+
+            if (IsCatalogOpen)
+            {
+                CloseCategoryCatalog();
+                return true;
+            }
+
+            if (_isRemoveMode)
+            {
+                bool closeAll = _openedDirectlyForRemove;
+                ExitRemoveMode(reopenMenu: !closeAll);
+                _openedDirectlyForRemove = false;
+                if (closeAll)
+                {
+                    if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                    else Close();
+                }
+                return true;
+            }
 
             if (_selectedBuildItem != null)
             {
@@ -311,11 +464,21 @@ namespace FarmASU.UI
             _filteredItems.Clear();
             if (_catalog != null)
             {
+                // First add items backed by real 3D models (or core soil plot), then remaining items
                 for (int i = 0; i < _catalog.Length; i++)
                 {
-                    if (_catalog[i] != null && _catalog[i].Category == _activeCategory)
+                    BuildItemDef it = _catalog[i];
+                    if (it != null && it.Category == _activeCategory && (it.StructurePrefab != null || it.Id == "soil_plot"))
                     {
-                        _filteredItems.Add(_catalog[i]);
+                        _filteredItems.Add(it);
+                    }
+                }
+                for (int i = 0; i < _catalog.Length; i++)
+                {
+                    BuildItemDef it = _catalog[i];
+                    if (it != null && it.Category == _activeCategory && it.StructurePrefab == null && it.Id != "soil_plot")
+                    {
+                        _filteredItems.Add(it);
                     }
                 }
             }
@@ -369,6 +532,11 @@ namespace FarmASU.UI
                     SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
                 }
             }
+
+            if (IsCatalogOpen)
+            {
+                RefreshCatalogGrid();
+            }
         }
 
         private static void SetCostBadge(GameObject group, TextMeshProUGUI txt, int cost, string format, bool enough)
@@ -392,13 +560,20 @@ namespace FarmASU.UI
                 return;
             }
 
-            if (!CanAfford(clicked))
+            SelectBuildItem(clicked);
+        }
+
+        private void SelectBuildItem(BuildItemDef item)
+        {
+            if (item == null) return;
+
+            if (!CanAfford(item))
             {
                 ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
                 return;
             }
 
-            _selectedBuildItem = clicked;
+            _selectedBuildItem = item;
             _placementRotationY = 0f;
 
             // Hide bottom card bar during placement so player can walk & look around freely
@@ -412,7 +587,8 @@ namespace FarmASU.UI
                 _placementHintBarRoot.SetActive(true);
             }
 
-            CreateGhostPreview(clicked);
+            CreateGhostPreview(item);
+            CloseCategoryCatalog();
             RefreshCards();
             UIManager.Instance?.RefreshInputLockState();
         }
@@ -439,6 +615,47 @@ namespace FarmASU.UI
         {
             DestroyGhostPreview();
 
+            if (def.StructurePrefab != null)
+            {
+                _ghostPreview = Instantiate(def.StructurePrefab);
+                _ghostPreview.name = $"BuildGhost_{def.Id}";
+                _ghostPreview.SetActive(true);
+                _ghostPreview.transform.position = Vector3.zero;
+                _ghostPreview.transform.rotation = Quaternion.identity;
+
+                Collider[] cols = _ghostPreview.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++)
+                {
+                    if (cols[i] != null) Destroy(cols[i]);
+                }
+
+                // Measure exact unrotated bottom lift & panel span so EVERY ghost sits flush ON TOP of ground
+                // and multi-post fence panels (wood_fence) chain end-to-end with zero overlap!
+                CacheGhostBoundsMetrics(_ghostPreview, def);
+
+                Color tint = CanAfford(def) ? new Color(0.72f, 1.0f, 0.76f, 1.0f) : new Color(1.0f, 0.45f, 0.42f, 1.0f);
+                Renderer[] renderers = _ghostPreview.GetComponentsInChildren<Renderer>(true);
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    Renderer r = renderers[i];
+                    if (r == null) continue;
+                    Material[] srcMats = r.sharedMaterials;
+                    Material[] instMats = new Material[srcMats.Length];
+                    for (int m = 0; m < srcMats.Length; m++)
+                    {
+                        if (srcMats[m] == null) continue;
+                        Material gm = new Material(srcMats[m]);
+                        Color baseCol = gm.HasProperty("_BaseColor") ? gm.GetColor("_BaseColor") : gm.color;
+                        Color tinted = new Color(baseCol.r * tint.r, baseCol.g * tint.g, baseCol.b * tint.b, 1f);
+                        gm.color = tinted;
+                        if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", tinted);
+                        instMats[m] = gm;
+                    }
+                    r.sharedMaterials = instMats;
+                }
+                return;
+            }
+
             _ghostPreview = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _ghostPreview.name = $"BuildGhost_{def.Id}";
             _ghostPreview.transform.localScale = def.WorldSize;
@@ -453,16 +670,100 @@ namespace FarmASU.UI
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
                 _ghostRenderer.sharedMaterial = mat;
             }
+
+            _ghostBottomYOffset = def.WorldSize.y * 0.5f;
+            _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
+            _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+        }
+
+        private void CacheGhostBoundsMetrics(GameObject ghost, BuildItemDef def)
+        {
+            _ghostBottomYOffset = 0f;
+            _ghostPanelSpan = Mathf.Max(1.0f, Mathf.Max(def.WorldSize.x, def.WorldSize.z));
+            _ghostPanelSpansAlongX = def.WorldSize.x >= def.WorldSize.z;
+
+            Renderer[] rends = ghost.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) return;
+
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+            }
+
+            // Exact bottom lift (works whether pivot is centered, below, or above mesh base!)
+            _ghostBottomYOffset = -b.min.y + 0.01f;
+            float sx = b.size.x;
+            float sz = b.size.z;
+            if (sx > 0.2f || sz > 0.2f)
+            {
+                _ghostPanelSpan = Mathf.Max(sx, sz);
+                _ghostPanelSpansAlongX = sx >= sz;
+            }
         }
 
         private void DestroyGhostPreview()
         {
+            CancelLineDrag();
             if (_ghostPreview != null)
             {
                 Destroy(_ghostPreview);
                 _ghostPreview = null;
                 _ghostRenderer = null;
             }
+        }
+
+        private static bool IsModularFenceItem(string id)
+        {
+            // Single vertical posts auto-connect 4-way horizontal wooden rails via ModularFenceNode
+            return id == "fence_post_single" || id == "corner_post";
+        }
+
+        private static bool IsPanelFenceItem(string id)
+        {
+            // Pre-built multi-post picket fence panels chain end-to-end by exact panel span (NO extra floating rails!)
+            return id == "wood_fence";
+        }
+
+        private static bool IsModularFenceGateItem(string id)
+        {
+            return id == "fence_gate_wood" || id == "fence_gate";
+        }
+
+        private static bool IsModularPathItem(string id)
+        {
+            return id == "stone_path_tile" || id == "stone_path";
+        }
+
+        private static bool IsLineDraggableItem(BuildItemDef def)
+        {
+            if (def == null) return false;
+            return def.Id == "soil_plot" || IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsPanelFenceItem(def.Id);
+        }
+
+        private float GetSnapStepForItem(BuildItemDef def)
+        {
+            if (def == null) return 0.50f;
+            if (def.Id == "soil_plot") return FarmSoilPlot.PlotGridStep; // 1.50m
+            if (IsPanelFenceItem(def.Id))
+            {
+                // Exact real-world length of the fence panel prefab so piece #2 starts right where piece #1 ends!
+                return Mathf.Max(1.0f, _ghostPanelSpan);
+            }
+            if (IsModularPathItem(def.Id) || IsModularFenceItem(def.Id) || IsModularFenceGateItem(def.Id))
+            {
+                return ModularGridOccupant.ModularGridStep; // 2.00m exact modular alignment!
+            }
+            return 0.50f;
+        }
+
+        private Vector3 SnapPositionForItem(Vector3 worldPos, BuildItemDef def)
+        {
+            float step = GetSnapStepForItem(def);
+            float sx = Mathf.Round(worldPos.x / step) * step;
+            float sz = Mathf.Round(worldPos.z / step) * step;
+            SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(sx, worldPos.y, sz), out Vector3 grounded, out _);
+            return grounded;
         }
 
         private void UpdateGhostPlacementPosition()
@@ -477,18 +778,19 @@ namespace FarmASU.UI
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
             Vector3 hitPt = RaycastTerrainSurface(ray);
-            float gx = Mathf.Round(hitPt.x / 1.50f) * 1.50f;
-            float gz = Mathf.Round(hitPt.z / 1.50f) * 1.50f;
+            float snap = GetSnapStepForItem(_selectedBuildItem);
+            float gx = Mathf.Round(hitPt.x / snap) * snap;
+            float gz = Mathf.Round(hitPt.z / snap) * snap;
 
             SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, hitPt.y, gz), out Vector3 groundPos, out Vector3 groundNormal);
 
-            bool alignToSlope = (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path");
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
             Quaternion targetRot = alignToSlope
                 ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
                 : Quaternion.Euler(0f, _placementRotationY, 0f);
 
             Vector3 upAxis = alignToSlope ? groundNormal : Vector3.up;
-            _ghostPreview.transform.position = groundPos + upAxis * (_selectedBuildItem.WorldSize.y * 0.5f);
+            _ghostPreview.transform.position = groundPos + upAxis * _ghostBottomYOffset;
             _ghostPreview.transform.rotation = targetRot;
 
             bool placementOk = CanAfford(_selectedBuildItem) && !IsSelectedPlacementBlocked(groundPos);
@@ -507,12 +809,166 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return true;
 
-            if (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path")
+            if (_selectedBuildItem.Id == "soil_plot")
             {
                 return SoilPlotPlacer.IsPlacementBlocked(groundedGridPos);
             }
 
+            if (IsModularPathItem(_selectedBuildItem.Id))
+            {
+                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Path, groundedGridPos);
+            }
+
+            if (IsModularFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id))
+            {
+                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Fence, groundedGridPos);
+            }
+
             return false;
+        }
+
+        private void BeginLineDrag()
+        {
+            if (_ghostPreview == null || _selectedBuildItem == null) return;
+            _isLineDragging = true;
+            _dragStartWorldPos = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
+            UpdateLineDragPreview();
+        }
+
+        private void UpdateLineDragPreview()
+        {
+            if (!_isLineDragging || _ghostPreview == null || _selectedBuildItem == null) return;
+
+            Vector3 currentEnd = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
+            float step = GetSnapStepForItem(_selectedBuildItem);
+            List<Vector3> pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
+
+            // Auto-align panel fences (wood_fence) along the dragged X or Z axis so panels join seamlessly end-to-end!
+            float rowYaw = _placementRotationY;
+            if (IsPanelFenceItem(_selectedBuildItem.Id) && pts.Count > 1)
+            {
+                Vector3 delta = pts[pts.Count - 1] - pts[0];
+                bool dragRunsAlongX = Mathf.Abs(delta.x) >= Mathf.Abs(delta.z);
+                if (dragRunsAlongX)
+                {
+                    rowYaw = _ghostPanelSpansAlongX ? 0f : 90f;
+                }
+                else
+                {
+                    rowYaw = _ghostPanelSpansAlongX ? 90f : 0f;
+                }
+            }
+            _lineDragAppliedYaw = rowYaw;
+
+            _lineDragPositions.Clear();
+            _lineDragPositions.AddRange(pts);
+
+            // Hide the single-cursor ghost while dragging > 1 tile so it never overlaps a line clone
+            if (_ghostPreview != null)
+            {
+                _ghostPreview.SetActive(pts.Count <= 1);
+            }
+
+            // Reuse/grow extra ghost clones for tiles 0..N-1 (and hide the single preview while dragging > 1)
+            while (_lineDragGhosts.Count < pts.Count)
+            {
+                GameObject clone = Instantiate(_ghostPreview);
+                clone.name = $"LineDragGhost_{_lineDragGhosts.Count}";
+                clone.SetActive(true);
+                foreach (Collider c in clone.GetComponentsInChildren<Collider>()) Destroy(c);
+                _lineDragGhosts.Add(clone);
+            }
+
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
+            int validCount = 0;
+
+            for (int i = 0; i < _lineDragGhosts.Count; i++)
+            {
+                bool active = i < pts.Count;
+                _lineDragGhosts[i].SetActive(active);
+                if (!active) continue;
+
+                SoilPlotPlacer.SampleGroundPointAndNormal(pts[i], out Vector3 gPos, out Vector3 gNorm);
+                Quaternion rot = alignToSlope
+                    ? SoilPlotPlacer.AlignRotationToSurface(gNorm, rowYaw)
+                    : Quaternion.Euler(0f, rowYaw, 0f);
+
+                Vector3 upAxis = alignToSlope ? gNorm : Vector3.up;
+                _lineDragGhosts[i].transform.position = gPos + upAxis * _ghostBottomYOffset;
+                _lineDragGhosts[i].transform.rotation = rot;
+
+                bool ok = !IsSelectedPlacementBlocked(gPos);
+                if (ok) validCount++;
+            }
+
+            if (_placementHintBarRoot != null)
+            {
+                TextMeshProUGUI hintTmp = _placementHintBarRoot.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (hintTmp != null)
+                {
+                    hintTmp.text = pts.Count > 1
+                        ? $"SIRA ÇEKME: {validCount}x {_selectedBuildItem.DisplayName}  •  Bırakınca Yerleştir  •  [Sağ Tık] İptal"
+                        : $"Yerleştirme: {_selectedBuildItem.DisplayName}  •  [Sol Tık Sürükle] Sıra Çek  •  [R] Döndür  •  [Sağ Tık] İptal";
+                }
+            }
+        }
+
+        private void CommitLineDragPlacement()
+        {
+            if (!_isLineDragging || _selectedBuildItem == null)
+            {
+                CancelLineDrag();
+                return;
+            }
+
+            List<Vector3> pointsToPlace = new List<Vector3>(_lineDragPositions);
+            float appliedYaw = _lineDragAppliedYaw;
+            CancelLineDrag();
+
+            if (pointsToPlace.Count <= 1)
+            {
+                TryPlaceSelectedStructure();
+                return;
+            }
+
+            float prevYaw = _placementRotationY;
+            _placementRotationY = appliedYaw;
+
+            int placedCount = 0;
+            for (int i = 0; i < pointsToPlace.Count; i++)
+            {
+                if (TryPlaceSelectedStructureAt(pointsToPlace[i], silentToast: true))
+                {
+                    placedCount++;
+                }
+            }
+
+            _placementRotationY = prevYaw;
+
+            if (placedCount > 0)
+            {
+                ToastNotificationUI.Show(
+                    $"{placedCount}x {_selectedBuildItem.DisplayName} sıra halinde yerleştirildi!",
+                    ToastType.Success,
+                    _selectedBuildItem.Icon);
+                RefreshCards();
+            }
+            else
+            {
+                ToastNotificationUI.Show("Bu hatta yerleştirilecek boş yer veya yeterli malzeme yok!", ToastType.Warning);
+            }
+        }
+
+        private void CancelLineDrag()
+        {
+            _isLineDragging = false;
+            _lineDragPositions.Clear();
+            for (int i = 0; i < _lineDragGhosts.Count; i++)
+            {
+                if (_lineDragGhosts[i] != null) Destroy(_lineDragGhosts[i]);
+            }
+            _lineDragGhosts.Clear();
+            if (_ghostPreview != null) _ghostPreview.SetActive(true);
         }
 
         private static Vector3 SnapToFarmGrid(Vector3 worldPos)
@@ -553,66 +1009,91 @@ namespace FarmASU.UI
         private void TryPlaceSelectedStructure()
         {
             if (_selectedBuildItem == null) return;
-
-            if (!CanAfford(_selectedBuildItem))
-            {
-                ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
-                return;
-            }
-
             Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
-            SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 spawnPos, out Vector3 groundNormal);
-            spawnPos = SnapToFarmGrid(spawnPos);
+            TryPlaceSelectedStructureAt(rawPos, silentToast: false);
+        }
+
+        private bool TryPlaceSelectedStructureAt(Vector3 rawPos, bool silentToast)
+        {
+            if (_selectedBuildItem == null) return false;
 
             if (_selectedBuildItem.Id == "soil_plot")
             {
-                if (SoilPlotPlacer.IsPlacementBlocked(spawnPos))
+                FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                if (prog != null && !prog.CanPlaceSoilPlot(FarmSoilPlot.ActivePlotCount))
                 {
-                    ToastNotificationUI.Show("Bu noktada zaten toprak var!", ToastType.Warning);
-                    return;
+                    if (!silentToast)
+                    {
+                        ToastNotificationUI.Show(
+                            $"Tarla limitine ulaştın ({FarmSoilPlot.ActivePlotCount}/{prog.MaxSoilPlots})! Seviye atlayarak yeni parseller aç.",
+                            ToastType.Warning);
+                    }
+                    return false;
                 }
+            }
 
+            if (!CanAfford(_selectedBuildItem))
+            {
+                if (!silentToast) ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
+                return false;
+            }
+
+            Vector3 spawnPos = SnapPositionForItem(rawPos, _selectedBuildItem);
+            SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out Vector3 groundNormal);
+
+            if (IsSelectedPlacementBlocked(spawnPos))
+            {
+                if (!silentToast) ToastNotificationUI.Show("Bu noktada zaten başka bir parça var!", ToastType.Warning);
+                return false;
+            }
+
+            if (_selectedBuildItem.Id == "soil_plot")
+            {
                 if (SoilPlotPlacer.Instance == null || SoilPlotPlacer.Instance.SoilPlotPrefab == null)
                 {
-                    ToastNotificationUI.Show("Toprak prefabı bulunamadı!", ToastType.Warning);
-                    return;
+                    if (!silentToast) ToastNotificationUI.Show("Toprak prefabı bulunamadı!", ToastType.Warning);
+                    return false;
                 }
 
                 if (!SoilPlotPlacer.Instance.TryConsumeDrySoilAndSpawn(spawnPos, Quaternion.Euler(0f, _placementRotationY, 0f)))
                 {
-                    ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
-                    return;
+                    if (!silentToast) ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
+                    return false;
                 }
 
-                ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirildi!", ToastType.Success, _selectedBuildItem.Icon);
-                RefreshCards();
-                return;
+                if (!silentToast)
+                {
+                    ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirildi!", ToastType.Success, _selectedBuildItem.Icon);
+                    RefreshCards();
+                }
+                return true;
             }
 
-            // Prevent building a solid structure directly on top of the player (trapping them inside!)
-            if (_selectedBuildItem.Id != "soil_plot" && _selectedBuildItem.Id != "stone_path")
+            bool alignToSlope = _selectedBuildItem.AlignToSlope || IsModularPathItem(_selectedBuildItem.Id);
+
+            // Prevent building a solid large structure directly on top of the player (skip small fences & flat paths!)
+            if (!alignToSlope && !IsModularFenceItem(_selectedBuildItem.Id) && !IsPanelFenceItem(_selectedBuildItem.Id) && !IsModularFenceGateItem(_selectedBuildItem.Id))
             {
                 PlayerController player = FindAnyObjectByType<PlayerController>();
                 if (player != null)
                 {
-                    float minClearance = Mathf.Max(1.3f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.55f);
+                    float minClearance = Mathf.Max(1.1f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.52f);
                     Vector2 pXZ = new Vector2(player.transform.position.x, player.transform.position.z);
                     Vector2 sXZ = new Vector2(spawnPos.x, spawnPos.z);
                     if (Vector2.Distance(pXZ, sXZ) < minClearance)
                     {
-                        ToastNotificationUI.Show("Karakterin tam üzerine inşa edilemez, biraz uzağa yerleştir!", ToastType.Warning);
-                        return;
+                        if (!silentToast) ToastNotificationUI.Show("Karakterin tam üzerine inşa edilemez, biraz uzağa yerleştir!", ToastType.Warning);
+                        return false;
                     }
                 }
             }
 
             if (!ConsumeBuildMaterialCosts(_selectedBuildItem))
             {
-                ToastNotificationUI.Show("Malzeme düşülemedi — işlem iptal.", ToastType.Warning);
-                return;
+                if (!silentToast) ToastNotificationUI.Show("Malzeme düşülemedi — işlem iptal.", ToastType.Warning);
+                return false;
             }
 
-            bool alignToSlope = (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path");
             Quaternion spawnRot = alignToSlope
                 ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
                 : Quaternion.Euler(0f, _placementRotationY, 0f);
@@ -621,7 +1102,10 @@ namespace FarmASU.UI
             {
                 GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
                 placedPrefab.name = $"Built_{_selectedBuildItem.DisplayName}";
+                placedPrefab.SetActive(true);
                 GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, alignToSlope);
+                AttachStructureInteractionIfApplicable(placedPrefab, _selectedBuildItem.Id);
+                AttachRemovableMetadata(placedPrefab, _selectedBuildItem);
             }
             else
             {
@@ -638,15 +1122,23 @@ namespace FarmASU.UI
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", _selectedBuildItem.StructureColor);
                     r.sharedMaterial = mat;
                 }
+
+                AttachStructureInteractionIfApplicable(placed, _selectedBuildItem.Id);
+                AttachRemovableMetadata(placed, _selectedBuildItem);
             }
 
-            ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
-            RefreshCards();
+            if (!silentToast)
+            {
+                ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
+                RefreshCards();
+            }
+            return true;
         }
 
         private bool CanAfford(BuildItemDef def)
         {
             if (def == null) return false;
+            if (HasPackedStructureItem(def.Id)) return true;
             return HasInventoryItem(def.InventoryItemId, def.InventoryItemCost) &&
                    HasResource("wood", def.WoodCost) &&
                    HasResource("stone", def.StoneCost) &&
@@ -675,6 +1167,12 @@ namespace FarmASU.UI
         private bool ConsumeBuildMaterialCosts(BuildItemDef def)
         {
             if (def == null) return false;
+
+            // If player holds a packed copy of this structure (picked up via Remove Mode [X]), place it for FREE!
+            if (TryConsumePackedStructureItem(def.Id))
+            {
+                return true;
+            }
 
             if (!string.IsNullOrEmpty(def.InventoryItemId) && def.InventoryItemCost > 0)
             {
@@ -720,35 +1218,83 @@ namespace FarmASU.UI
                 worldBounds.Encapsulate(renderers[i].bounds);
             }
 
-            // Sample lowest ground height under the 4 footprint corners so buildings never float on hillsides
             float seatY = targetGroundPos.y;
+            float minGroundY = targetGroundPos.y;
+            float maxGroundY = targetGroundPos.y;
+
             if (!isFlatGroundTile)
             {
-                Vector3 ext = worldBounds.extents;
-                float h1 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x - ext.x, 0f, worldBounds.center.z - ext.z)).y;
-                float h2 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x + ext.x, 0f, worldBounds.center.z - ext.z)).y;
-                float h3 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x - ext.x, 0f, worldBounds.center.z + ext.z)).y;
-                float h4 = SoilPlotPlacer.SampleGroundHeight(new Vector3(worldBounds.center.x + ext.x, 0f, worldBounds.center.z + ext.z)).y;
-                seatY = Mathf.Min(seatY, Mathf.Min(Mathf.Min(h1, h2), Mathf.Min(h3, h4)));
+                // Sample a 5x5 grid across the footprint so neither corners nor interior mounds poke through the floor
+                for (int gx = 0; gx <= 4; gx++)
+                {
+                    float px = Mathf.Lerp(worldBounds.min.x, worldBounds.max.x, gx * 0.25f);
+                    for (int gz = 0; gz <= 4; gz++)
+                    {
+                        float pz = Mathf.Lerp(worldBounds.min.z, worldBounds.max.z, gz * 0.25f);
+                        float h = SoilPlotPlacer.SampleGroundHeight(new Vector3(px, 0f, pz)).y;
+                        if (h < minGroundY) minGroundY = h;
+                        if (h > maxGroundY) maxGroundY = h;
+                    }
+                }
+                // Seat floor cleanly ABOVE the highest terrain point so grass never pokes inside and walls never sink
+                seatY = maxGroundY + 0.03f;
             }
 
-            // Lift/lower instance so the exact bottom of its 3D mesh (bounds.min.y) sits right on seatY!
-            float liftY = (seatY - 0.02f) - worldBounds.min.y;
+            float liftY = seatY - worldBounds.min.y;
             instance.transform.position += new Vector3(0f, liftY, 0f);
 
-            // Add solid physics collider if prefab lacks one (so player never walks inside walls/roofs)
-            if (!isFlatGroundTile && instance.GetComponentInChildren<Collider>() == null)
+            // Compute unrotated local bounds for accurate BoxCollider AND optional hillside stone foundation skirt
+            if (!isFlatGroundTile)
             {
-                Bounds updatedBounds = renderers[0].bounds;
-                for (int i = 1; i < renderers.Length; i++) updatedBounds.Encapsulate(renderers[i].bounds);
+                Quaternion savedRot = instance.transform.rotation;
+                instance.transform.rotation = Quaternion.identity;
 
-                BoxCollider bc = instance.AddComponent<BoxCollider>();
-                bc.center = instance.transform.InverseTransformPoint(updatedBounds.center);
+                Bounds unrotatedBounds = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) unrotatedBounds.Encapsulate(renderers[i].bounds);
+
                 Vector3 lossy = instance.transform.lossyScale;
-                bc.size = new Vector3(
-                    updatedBounds.size.x / Mathf.Max(0.001f, Mathf.Abs(lossy.x)),
-                    updatedBounds.size.y / Mathf.Max(0.001f, Mathf.Abs(lossy.y)),
-                    updatedBounds.size.z / Mathf.Max(0.001f, Mathf.Abs(lossy.z)));
+                float sx = Mathf.Max(0.001f, Mathf.Abs(lossy.x));
+                float sy = Mathf.Max(0.001f, Mathf.Abs(lossy.y));
+                float sz = Mathf.Max(0.001f, Mathf.Abs(lossy.z));
+                Vector3 localCenter = instance.transform.InverseTransformPoint(unrotatedBounds.center);
+                Vector3 localSize = new Vector3(unrotatedBounds.size.x / sx, unrotatedBounds.size.y / sy, unrotatedBounds.size.z / sz);
+
+                if (instance.GetComponentInChildren<Collider>() == null)
+                {
+                    BoxCollider bc = instance.AddComponent<BoxCollider>();
+                    bc.center = localCenter;
+                    bc.size = localSize;
+                }
+
+                // Add a leveled stone foundation plinth underneath on sloped ground so downhill side never floats
+                float slopeGap = seatY - minGroundY;
+                if (slopeGap > 0.04f && unrotatedBounds.size.x > 0.7f && unrotatedBounds.size.z > 0.7f)
+                {
+                    float plinthHeight = slopeGap + 0.45f;
+                    GameObject plinth = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    plinth.name = "StoneFoundationPlinth";
+                    Collider pCol = plinth.GetComponent<Collider>();
+                    if (pCol != null) Destroy(pCol);
+
+                    plinth.transform.SetParent(instance.transform, false);
+                    float localBottomY = localCenter.y - (localSize.y * 0.5f);
+                    float localPlinthH = plinthHeight / sy;
+                    plinth.transform.localPosition = new Vector3(localCenter.x, localBottomY - (localPlinthH * 0.5f) + 0.01f, localCenter.z);
+                    plinth.transform.localRotation = Quaternion.identity;
+                    plinth.transform.localScale = new Vector3(localSize.x * 0.92f, localPlinthH, localSize.z * 0.92f);
+
+                    Renderer pr = plinth.GetComponent<Renderer>();
+                    if (pr != null)
+                    {
+                        Material baseMat = renderers[0].sharedMaterial;
+                        if (baseMat != null)
+                        {
+                            pr.sharedMaterial = baseMat;
+                        }
+                    }
+                }
+
+                instance.transform.rotation = savedRot;
             }
         }
 
@@ -756,5 +1302,1554 @@ namespace FarmASU.UI
         {
             if (IsOpen) RefreshCards();
         }
+
+        #region 20-Slot Category Catalog ([Tab])
+
+        public void ToggleCategoryCatalog()
+        {
+            if (IsCatalogOpen) CloseCategoryCatalog();
+            else OpenCategoryCatalog();
+        }
+
+        public void OpenCategoryCatalog()
+        {
+            EnsureCatalogOverlayCreated();
+            if (_catalogOverlayRoot == null) return;
+
+            RefreshCards();
+            _catalogOverlayRoot.SetActive(true);
+            _catalogOverlayRoot.transform.SetAsLastSibling();
+            RefreshCatalogGrid();
+        }
+
+        public void CloseCategoryCatalog()
+        {
+            if (_catalogOverlayRoot != null)
+            {
+                _catalogOverlayRoot.SetActive(false);
+            }
+        }
+
+        private void EnsureCatalogBadgeOnBottomBar()
+        {
+            if (_tabCatalogBadgeButton != null || _menuRoot == null) return;
+
+            GameObject badgeObj = new GameObject("TabCatalogBadge", typeof(RectTransform), typeof(Image), typeof(Button));
+            badgeObj.transform.SetParent(_menuRoot.transform, false);
+
+            RectTransform rt = badgeObj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-24f, 34f);
+            rt.sizeDelta = new Vector2(198f, 34f);
+
+            Image bg = badgeObj.GetComponent<Image>();
+            bg.color = new Color32(72, 46, 26, 240);
+            Outline outline = badgeObj.AddComponent<Outline>();
+            outline.effectColor = new Color32(218, 174, 72, 230);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            GameObject labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(badgeObj.transform, false);
+            RectTransform lrt = labelGo.GetComponent<RectTransform>();
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = new Vector2(6f, 2f);
+            lrt.offsetMax = new Vector2(-6f, -2f);
+
+            TextMeshProUGUI txt = labelGo.GetComponent<TextMeshProUGUI>();
+            txt.text = "[Tab] Tüm Seçenekler (20)";
+            txt.fontSize = 14.5f;
+            txt.fontStyle = FontStyles.Bold;
+            txt.color = new Color32(255, 240, 200, 255);
+            txt.alignment = TextAlignmentOptions.Center;
+            txt.textWrappingMode = TextWrappingModes.NoWrap;
+            txt.raycastTarget = false;
+
+            _tabCatalogBadgeButton = badgeObj.GetComponent<Button>();
+            _tabCatalogBadgeButton.targetGraphic = bg;
+            _tabCatalogBadgeButton.onClick.AddListener(ToggleCategoryCatalog);
+        }
+
+        private void EnsureCatalogOverlayCreated()
+        {
+            if (_catalogOverlayRoot != null) return;
+
+            Image woodFrameSrc = _menuRoot != null ? _menuRoot.GetComponent<Image>() : null;
+            Image cardBgSrc = (_cardSlots != null && _cardSlots.Length > 0 && _cardSlots[0] != null) ? _cardSlots[0].CardBackground : null;
+            Transform parchmentChild = _menuRoot != null ? _menuRoot.transform.Find("BuildParchmentSheet") : null;
+            Image parchmentSrc = parchmentChild != null ? parchmentChild.GetComponent<Image>() : null;
+
+            _catalogOverlayRoot = new GameObject("CategoryCatalogOverlay", typeof(RectTransform), typeof(Image), typeof(Button));
+            _catalogOverlayRoot.transform.SetParent(transform, false);
+            RectTransform overlayRt = _catalogOverlayRoot.GetComponent<RectTransform>();
+            overlayRt.anchorMin = Vector2.zero;
+            overlayRt.anchorMax = Vector2.one;
+            overlayRt.offsetMin = Vector2.zero;
+            overlayRt.offsetMax = Vector2.zero;
+
+            Image dimImg = _catalogOverlayRoot.GetComponent<Image>();
+            dimImg.color = new Color32(14, 10, 6, 175);
+            Button dimBtn = _catalogOverlayRoot.GetComponent<Button>();
+            dimBtn.transition = Selectable.Transition.None;
+            dimBtn.onClick.AddListener(CloseCategoryCatalog);
+
+            // Center Wood Frame
+            GameObject window = new GameObject("CatalogWindow", typeof(RectTransform), typeof(Image));
+            window.transform.SetParent(_catalogOverlayRoot.transform, false);
+            RectTransform winRt = window.GetComponent<RectTransform>();
+            winRt.anchorMin = new Vector2(0.5f, 0.5f);
+            winRt.anchorMax = new Vector2(0.5f, 0.5f);
+            winRt.pivot = new Vector2(0.5f, 0.5f);
+            winRt.anchoredPosition = new Vector2(0f, 36f);
+            winRt.sizeDelta = new Vector2(1140f, 670f);
+
+            Image winImg = window.GetComponent<Image>();
+            if (woodFrameSrc != null && woodFrameSrc.sprite != null)
+            {
+                winImg.sprite = woodFrameSrc.sprite;
+                winImg.type = woodFrameSrc.type;
+                winImg.color = Color.white;
+            }
+            else
+            {
+                winImg.color = new Color32(82, 53, 30, 255);
+            }
+
+            // Inner Parchment Sheet
+            GameObject sheet = new GameObject("CatalogParchment", typeof(RectTransform), typeof(Image));
+            sheet.transform.SetParent(window.transform, false);
+            RectTransform sheetRt = sheet.GetComponent<RectTransform>();
+            sheetRt.anchorMin = Vector2.zero;
+            sheetRt.anchorMax = Vector2.one;
+            sheetRt.offsetMin = new Vector2(24f, 22f);
+            sheetRt.offsetMax = new Vector2(-24f, -66f);
+
+            Image sheetImg = sheet.GetComponent<Image>();
+            if (parchmentSrc != null && parchmentSrc.sprite != null)
+            {
+                sheetImg.sprite = parchmentSrc.sprite;
+                sheetImg.type = parchmentSrc.type;
+                sheetImg.color = Color.white;
+            }
+            else
+            {
+                sheetImg.color = new Color32(236, 221, 190, 255);
+            }
+
+            // Title text
+            GameObject titleGo = new GameObject("CatalogTitle", typeof(RectTransform), typeof(TextMeshProUGUI));
+            titleGo.transform.SetParent(window.transform, false);
+            RectTransform titleRt = titleGo.GetComponent<RectTransform>();
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(1f, 1f);
+            titleRt.pivot = new Vector2(0.5f, 1f);
+            titleRt.anchoredPosition = new Vector2(0f, -14f);
+            titleRt.sizeDelta = new Vector2(-140f, 44f);
+
+            _catalogTitleText = titleGo.GetComponent<TextMeshProUGUI>();
+            _catalogTitleText.text = "KATEGORİ SEÇENEKLERİ (20 SLOT)";
+            _catalogTitleText.fontSize = 26f;
+            _catalogTitleText.fontStyle = FontStyles.Bold;
+            _catalogTitleText.color = new Color32(255, 244, 214, 255);
+            _catalogTitleText.alignment = TextAlignmentOptions.Center;
+            _catalogTitleText.raycastTarget = false;
+
+            // Close [X] button
+            GameObject closeGo = new GameObject("Btn_CloseCatalog", typeof(RectTransform), typeof(Image), typeof(Button));
+            closeGo.transform.SetParent(window.transform, false);
+            RectTransform closeRt = closeGo.GetComponent<RectTransform>();
+            closeRt.anchorMin = new Vector2(1f, 1f);
+            closeRt.anchorMax = new Vector2(1f, 1f);
+            closeRt.pivot = new Vector2(1f, 1f);
+            closeRt.anchoredPosition = new Vector2(-14f, -12f);
+            closeRt.sizeDelta = new Vector2(40f, 40f);
+            Image closeImg = closeGo.GetComponent<Image>();
+            closeImg.color = new Color32(178, 52, 42, 255);
+            Button closeBtn = closeGo.GetComponent<Button>();
+            closeBtn.targetGraphic = closeImg;
+            closeBtn.onClick.AddListener(CloseCategoryCatalog);
+
+            GameObject closeTxtGo = new GameObject("X", typeof(RectTransform), typeof(TextMeshProUGUI));
+            closeTxtGo.transform.SetParent(closeGo.transform, false);
+            RectTransform xrt = closeTxtGo.GetComponent<RectTransform>();
+            xrt.anchorMin = Vector2.zero;
+            xrt.anchorMax = Vector2.one;
+            xrt.offsetMin = Vector2.zero;
+            xrt.offsetMax = Vector2.zero;
+            TextMeshProUGUI xTmp = closeTxtGo.GetComponent<TextMeshProUGUI>();
+            xTmp.text = "X";
+            xTmp.fontSize = 22f;
+            xTmp.fontStyle = FontStyles.Bold;
+            xTmp.color = Color.white;
+            xTmp.alignment = TextAlignmentOptions.Center;
+            xTmp.raycastTarget = false;
+
+            // ScrollRect + 5-column Grid (supports 20+ slots cleanly)
+            GameObject scrollGo = new GameObject("CatalogScroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
+            scrollGo.transform.SetParent(sheet.transform, false);
+            RectTransform scrollRt = scrollGo.GetComponent<RectTransform>();
+            scrollRt.anchorMin = Vector2.zero;
+            scrollRt.anchorMax = Vector2.one;
+            scrollRt.offsetMin = new Vector2(16f, 14f);
+            scrollRt.offsetMax = new Vector2(-16f, -14f);
+
+            GameObject contentGo = new GameObject("Content", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
+            contentGo.transform.SetParent(scrollGo.transform, false);
+            _catalogGridParent = contentGo.GetComponent<RectTransform>();
+            _catalogGridParent.anchorMin = new Vector2(0f, 1f);
+            _catalogGridParent.anchorMax = new Vector2(1f, 1f);
+            _catalogGridParent.pivot = new Vector2(0.5f, 1f);
+            _catalogGridParent.anchoredPosition = Vector2.zero;
+            _catalogGridParent.sizeDelta = new Vector2(0f, 0f);
+
+            GridLayoutGroup grid = contentGo.GetComponent<GridLayoutGroup>();
+            grid.cellSize = new Vector2(196f, 126f);
+            grid.spacing = new Vector2(16f, 14f);
+            grid.padding = new RectOffset(8, 8, 8, 8);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            grid.constraintCount = 5;
+            grid.childAlignment = TextAnchor.UpperCenter;
+
+            ContentSizeFitter fitter = contentGo.GetComponent<ContentSizeFitter>();
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect sr = scrollGo.GetComponent<ScrollRect>();
+            sr.content = _catalogGridParent;
+            sr.viewport = scrollRt;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.scrollSensitivity = 28f;
+
+            // Pre-build 20 slot cards (auto-grows if category has >20)
+            EnsureCatalogSlotCount(20, cardBgSrc);
+            _catalogOverlayRoot.SetActive(false);
+        }
+
+        private void EnsureCatalogSlotCount(int targetCount, Image cardBgSrc)
+        {
+            if (_catalogGridParent == null) return;
+
+            while (_catalogSlots.Count < targetCount)
+            {
+                GameObject slotGo = new GameObject($"CatalogSlot_{_catalogSlots.Count + 1}", typeof(RectTransform), typeof(Image), typeof(Button));
+                slotGo.transform.SetParent(_catalogGridParent, false);
+
+                Image bg = slotGo.GetComponent<Image>();
+                if (cardBgSrc != null && cardBgSrc.sprite != null)
+                {
+                    bg.sprite = cardBgSrc.sprite;
+                    bg.type = cardBgSrc.type;
+                }
+                bg.color = Color.white;
+
+                Outline selOutline = slotGo.AddComponent<Outline>();
+                selOutline.effectColor = new Color32(236, 184, 54, 255);
+                selOutline.effectDistance = new Vector2(3f, -3f);
+                selOutline.enabled = false;
+
+                // Icon
+                GameObject iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+                iconGo.transform.SetParent(slotGo.transform, false);
+                RectTransform iconRt = iconGo.GetComponent<RectTransform>();
+                iconRt.anchorMin = new Vector2(0.5f, 1f);
+                iconRt.anchorMax = new Vector2(0.5f, 1f);
+                iconRt.pivot = new Vector2(0.5f, 1f);
+                iconRt.anchoredPosition = new Vector2(0f, -10f);
+                iconRt.sizeDelta = new Vector2(54f, 54f);
+                Image iconImg = iconGo.GetComponent<Image>();
+                iconImg.preserveAspect = true;
+                iconImg.raycastTarget = false;
+
+                // Name
+                GameObject nameGo = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI));
+                nameGo.transform.SetParent(slotGo.transform, false);
+                RectTransform nameRt = nameGo.GetComponent<RectTransform>();
+                nameRt.anchorMin = new Vector2(0f, 0f);
+                nameRt.anchorMax = new Vector2(1f, 0f);
+                nameRt.pivot = new Vector2(0.5f, 0f);
+                nameRt.anchoredPosition = new Vector2(0f, 28f);
+                nameRt.sizeDelta = new Vector2(-14f, 30f);
+                TextMeshProUGUI nameTmp = nameGo.GetComponent<TextMeshProUGUI>();
+                nameTmp.fontSize = 15.5f;
+                nameTmp.fontStyle = FontStyles.Bold;
+                nameTmp.color = UITheme.TextOnDark;
+                nameTmp.alignment = TextAlignmentOptions.Center;
+                nameTmp.enableAutoSizing = true;
+                nameTmp.fontSizeMin = 11f;
+                nameTmp.fontSizeMax = 15.5f;
+                nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                nameTmp.overflowMode = TextOverflowModes.Ellipsis;
+                nameTmp.raycastTarget = false;
+
+                // Cost summary
+                GameObject costGo = new GameObject("Cost", typeof(RectTransform), typeof(TextMeshProUGUI));
+                costGo.transform.SetParent(slotGo.transform, false);
+                RectTransform costRt = costGo.GetComponent<RectTransform>();
+                costRt.anchorMin = new Vector2(0f, 0f);
+                costRt.anchorMax = new Vector2(1f, 0f);
+                costRt.pivot = new Vector2(0.5f, 0f);
+                costRt.anchoredPosition = new Vector2(0f, 6f);
+                costRt.sizeDelta = new Vector2(-12f, 22f);
+                TextMeshProUGUI costTmp = costGo.GetComponent<TextMeshProUGUI>();
+                costTmp.fontSize = 12.5f;
+                costTmp.fontStyle = FontStyles.Bold;
+                costTmp.color = new Color32(236, 220, 178, 255);
+                costTmp.alignment = TextAlignmentOptions.Center;
+                costTmp.enableAutoSizing = true;
+                costTmp.fontSizeMin = 9.5f;
+                costTmp.fontSizeMax = 12.5f;
+                costTmp.textWrappingMode = TextWrappingModes.NoWrap;
+                costTmp.overflowMode = TextOverflowModes.Ellipsis;
+                costTmp.raycastTarget = false;
+
+                _catalogSlots.Add(new CatalogSlotRefs
+                {
+                    Root = slotGo,
+                    Button = slotGo.GetComponent<Button>(),
+                    Background = bg,
+                    Icon = iconImg,
+                    NameText = nameTmp,
+                    CostText = costTmp,
+                    SelectionOutline = selOutline
+                });
+            }
+        }
+
+        private void RefreshCatalogGrid()
+        {
+            if (_catalogOverlayRoot == null) return;
+
+            if (_catalogTitleText != null)
+            {
+                _catalogTitleText.text = $"{GetCategoryDisplayName(_activeCategory)} — Model Kataloğu (20 Slot)   [Tab / Esc: Kapat]";
+            }
+
+            List<BuildItemDef> catalogModels = new List<BuildItemDef>();
+            for (int i = 0; i < _filteredItems.Count; i++)
+            {
+                if (_filteredItems[i] != null && _filteredItems[i].IsUserAddedModel && _filteredItems[i].StructurePrefab != null)
+                {
+                    catalogModels.Add(_filteredItems[i]);
+                }
+            }
+
+            Image cardBgSrc = (_cardSlots != null && _cardSlots.Length > 0 && _cardSlots[0] != null) ? _cardSlots[0].CardBackground : null;
+            EnsureCatalogSlotCount(Mathf.Max(20, catalogModels.Count), cardBgSrc);
+
+            for (int i = 0; i < _catalogSlots.Count; i++)
+            {
+                CatalogSlotRefs slot = _catalogSlots[i];
+                slot.Root.SetActive(true);
+                slot.Button.onClick.RemoveAllListeners();
+
+                if (i >= catalogModels.Count)
+                {
+                    if (slot.Icon != null)
+                    {
+                        slot.Icon.enabled = false;
+                        slot.Icon.sprite = null;
+                    }
+                    if (slot.NameText != null) slot.NameText.text = string.Empty;
+                    if (slot.CostText != null) slot.CostText.text = string.Empty;
+                    if (slot.Background != null) slot.Background.color = new Color32(196, 178, 152, 165);
+                    if (slot.SelectionOutline != null) slot.SelectionOutline.enabled = false;
+                    if (slot.Button != null) slot.Button.interactable = false;
+                    continue;
+                }
+
+                BuildItemDef def = catalogModels[i];
+                if (slot.Button != null) slot.Button.interactable = true;
+
+                if (slot.Icon != null)
+                {
+                    slot.Icon.enabled = def.Icon != null;
+                    slot.Icon.sprite = def.Icon;
+                }
+
+                if (slot.NameText != null)
+                {
+                    slot.NameText.text = def.DisplayName;
+                }
+
+                bool affordable = CanAfford(def);
+                bool selected = (_selectedBuildItem == def);
+
+                if (slot.CostText != null)
+                {
+                    slot.CostText.text = BuildCompactCostLabel(def);
+                    slot.CostText.color = affordable ? new Color32(236, 224, 184, 255) : new Color32(255, 130, 115, 255);
+                }
+
+                if (slot.Background != null)
+                {
+                    if (selected) slot.Background.color = new Color32(255, 232, 168, 255);
+                    else if (!affordable) slot.Background.color = new Color32(205, 185, 165, 220);
+                    else slot.Background.color = Color.white;
+                }
+
+                if (slot.SelectionOutline != null)
+                {
+                    slot.SelectionOutline.enabled = selected;
+                }
+
+                BuildItemDef captured = def;
+                slot.Button.onClick.AddListener(() =>
+                {
+                    SelectBuildItem(captured);
+                    ToastNotificationUI.Show($"{captured.DisplayName} elde — yerleştirmek için sol tıkla!", ToastType.Info, captured.Icon);
+                });
+            }
+        }
+
+        private static string GetCategoryDisplayName(BuildCategory cat)
+        {
+            switch (cat)
+            {
+                case BuildCategory.Fences: return "ÇİTLER";
+                case BuildCategory.Farming: return "TARLA";
+                case BuildCategory.Structures: return "YAPILAR";
+                case BuildCategory.Decor: return "DEKOR";
+                case BuildCategory.Animals: return "HAYVANLAR";
+                default: return "İNŞA";
+            }
+        }
+
+        private static string BuildCompactCostLabel(BuildItemDef def)
+        {
+            List<string> parts = new List<string>(4);
+            if (def.WoodCost > 0) parts.Add($"{def.WoodCost} Odun");
+            if (def.StoneCost > 0) parts.Add($"{def.StoneCost} Taş");
+            if (def.WheatCost > 0) parts.Add($"{def.WheatCost} Buğday");
+            if (def.GoldCost > 0) parts.Add($"{def.GoldCost}g");
+            return parts.Count > 0 ? string.Join(" • ", parts) : "Ücretsiz";
+        }
+
+        [Serializable]
+        private class ExternalBuildManifest
+        {
+            public ExternalBuildModelEntry[] items;
+        }
+
+        [Serializable]
+        private class ExternalBuildModelEntry
+        {
+            public string id;
+            public string replaceId;
+            public string displayName;
+            public int category;
+            public int woodCost;
+            public int stoneCost;
+            public int wheatCost;
+            public int goldCost;
+            public bool alignToSlope;
+            public bool hiddenFromCatalog;
+            public float[] worldSize;
+            public string modelResourcePath;
+            public string iconResourcePath;
+            public ExternalMaterialEntry[] materials;
+            public ExternalDoorEntry[] doors;
+        }
+
+        [Serializable]
+        private class ExternalDoorEntry
+        {
+            public string name;
+            public string resourcePath;
+            public float[] hingeLocalPos;
+            public float[] closedEuler;
+            public float[] openEuler;
+        }
+
+        [Serializable]
+        private class ExternalMaterialEntry
+        {
+            public string matName;
+            public string texFile;
+            public string texResourcePath;
+            public float[] color;
+            public float metallic;
+            public float smoothness;
+        }
+
+        private void LoadExternalBuildModelsFromResources()
+        {
+            TextAsset manifestAsset = Resources.Load<TextAsset>("BuildModels/manifest");
+            if (manifestAsset == null || string.IsNullOrWhiteSpace(manifestAsset.text)) return;
+
+            ExternalBuildManifest manifest = JsonUtility.FromJson<ExternalBuildManifest>(manifestAsset.text);
+            if (manifest == null || manifest.items == null || manifest.items.Length == 0) return;
+
+            if (_runtimeTemplatesRoot == null)
+            {
+                _runtimeTemplatesRoot = new GameObject("BuildRuntimeModelTemplates");
+                _runtimeTemplatesRoot.SetActive(false);
+            }
+
+            // Obtain pipeline-compatible default Lit material once via temporary primitive
+            GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Material baseLitMat = tempCube.GetComponent<Renderer>().sharedMaterial;
+            Destroy(tempCube);
+
+            List<BuildItemDef> catalogList = _catalog != null ? new List<BuildItemDef>(_catalog) : new List<BuildItemDef>();
+
+            for (int i = 0; i < manifest.items.Length; i++)
+            {
+                ExternalBuildModelEntry entry = manifest.items[i];
+                if (entry == null || string.IsNullOrEmpty(entry.modelResourcePath)) continue;
+
+                GameObject rawModel = Resources.Load<GameObject>(entry.modelResourcePath);
+                if (rawModel == null) continue;
+
+                GameObject template = Instantiate(rawModel, _runtimeTemplatesRoot.transform);
+                template.name = $"Template_{entry.id}";
+                template.transform.localPosition = Vector3.zero;
+                template.transform.localRotation = Quaternion.identity;
+                template.transform.localScale = Vector3.one;
+
+                Material[] builtMats = null;
+                // Build URP Lit materials for all submeshes
+                if (entry.materials != null && entry.materials.Length > 0 && baseLitMat != null)
+                {
+                    builtMats = new Material[entry.materials.Length];
+                    for (int m = 0; m < entry.materials.Length; m++)
+                    {
+                        ExternalMaterialEntry ms = entry.materials[m];
+                        Material mat = new Material(baseLitMat);
+                        mat.name = ms.matName;
+
+                        Color col = (ms.color != null && ms.color.Length >= 4)
+                            ? new Color(ms.color[0], ms.color[1], ms.color[2], ms.color[3])
+                            : Color.white;
+                        mat.color = col;
+                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+
+                        if (!string.IsNullOrEmpty(ms.texResourcePath))
+                        {
+                            Texture2D tex = Resources.Load<Texture2D>(ms.texResourcePath);
+                            if (tex != null)
+                            {
+                                tex.wrapMode = TextureWrapMode.Repeat;
+                                mat.mainTexture = tex;
+                                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                            }
+                        }
+
+                        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", ms.metallic);
+                        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", ms.smoothness);
+                        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+                        builtMats[m] = mat;
+                    }
+
+                    Renderer[] renderers = template.GetComponentsInChildren<Renderer>(true);
+                    for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
+                    {
+                        Renderer r = renderers[rIdx];
+                        Material[] cur = r.sharedMaterials;
+                        Material[] next = new Material[cur.Length];
+                        for (int s = 0; s < cur.Length; s++)
+                        {
+                            Material matched = null;
+                            string slotName = cur[s] != null ? cur[s].name : string.Empty;
+                            for (int b = 0; b < builtMats.Length; b++)
+                            {
+                                if (builtMats[b] != null && slotName.StartsWith(builtMats[b].name))
+                                {
+                                    matched = builtMats[b];
+                                    break;
+                                }
+                            }
+                            next[s] = matched != null ? matched : builtMats[Mathf.Min(s, builtMats.Length - 1)];
+                        }
+                        r.sharedMaterials = next;
+                    }
+                }
+
+                // Instantiate hinged door leaves if defined in manifest
+                if (entry.doors != null && entry.doors.Length > 0)
+                {
+                    AttachHingedDoorLeavesFromResources(template, entry.doors, builtMats);
+                }
+
+                // Resolve 2D icon Sprite (works whether imported as Sprite or Texture2D)
+                Sprite iconSprite = null;
+                if (!string.IsNullOrEmpty(entry.iconResourcePath))
+                {
+                    iconSprite = Resources.Load<Sprite>(entry.iconResourcePath);
+                    if (iconSprite == null)
+                    {
+                        Texture2D iconTex = Resources.Load<Texture2D>(entry.iconResourcePath);
+                        if (iconTex != null)
+                        {
+                            iconSprite = Sprite.Create(
+                                iconTex,
+                                new Rect(0f, 0f, iconTex.width, iconTex.height),
+                                new Vector2(0.5f, 0.5f),
+                                100f);
+                        }
+                    }
+                }
+
+                if (entry.hiddenFromCatalog || entry.id == "barn_custom_interior") continue;
+
+                Vector3 wSize = (entry.worldSize != null && entry.worldSize.Length >= 3)
+                    ? new Vector3(entry.worldSize[0], entry.worldSize[1], entry.worldSize[2])
+                    : new Vector3(1.5f, 1.5f, 1.5f);
+
+                float scaleFactor = GetEnterableScaleFactor(entry.id);
+                if (scaleFactor > 1.01f)
+                {
+                    template.transform.localScale = Vector3.one * scaleFactor;
+                    wSize *= scaleFactor;
+                }
+
+                BuildItemDef targetDef = null;
+                for (int c = 0; c < catalogList.Count; c++)
+                {
+                    BuildItemDef existing = catalogList[c];
+                    if (existing == null) continue;
+                    if (existing.Id == entry.id || (!string.IsNullOrEmpty(entry.replaceId) && existing.Id == entry.replaceId))
+                    {
+                        targetDef = existing;
+                        break;
+                    }
+                }
+
+                if (targetDef == null)
+                {
+                    targetDef = new BuildItemDef();
+                    catalogList.Add(targetDef);
+                }
+
+                targetDef.Id = entry.id;
+                targetDef.DisplayName = entry.displayName;
+                targetDef.Category = (BuildCategory)entry.category;
+                if (iconSprite != null) targetDef.Icon = iconSprite;
+                targetDef.WoodCost = entry.woodCost;
+                targetDef.StoneCost = entry.stoneCost;
+                targetDef.WheatCost = entry.wheatCost;
+                targetDef.GoldCost = entry.goldCost;
+                targetDef.AlignToSlope = entry.alignToSlope;
+                targetDef.WorldSize = wSize;
+                targetDef.StructurePrefab = template;
+                targetDef.IsUserAddedModel = true;
+
+                // Pre-attach walkable perimeter colliders so GroundStructureBottomAndEnsureCollider preserves open doorways
+                SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
+            }
+
+            // Phase 4: Register Hay Day Production Buildings (Yem Değirmeni, Fırın, Mandıra, Şeker Değirmeni) in Build Menu
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.FeedMillId, "Yem Değirmeni", 140, new Vector3(3.4f, 3.6f, 3.4f), new Color32(166, 116, 68, 255));
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.BakeryId, "Fırın", 120, new Vector3(3.4f, 2.8f, 3.0f), new Color32(198, 122, 68, 255));
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.DairyId, "Mandıra", 180, new Vector3(3.6f, 2.8f, 3.2f), new Color32(108, 152, 196, 255));
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
+
+            _catalog = catalogList.ToArray();
+        }
+
+        private void EnsureProductionBuildEntry(List<BuildItemDef> catalogList, string machineId, string displayName, int goldCost, Vector3 size, Color color)
+        {
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == machineId) return;
+            }
+
+            GameObject template = ProductionMachineCatalog.BuildStylizedMachineModel(machineId, $"Template_{machineId}");
+            template.transform.SetParent(_runtimeTemplatesRoot.transform, false);
+            template.SetActive(false);
+
+            catalogList.Add(new BuildItemDef
+            {
+                Id = machineId,
+                DisplayName = displayName,
+                Category = BuildCategory.Structures,
+                GoldCost = goldCost,
+                WorldSize = size,
+                StructureColor = color,
+                StructurePrefab = template
+            });
+        }
+
+        private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
+        {
+            for (int d = 0; d < doors.Length; d++)
+            {
+                ExternalDoorEntry de = doors[d];
+                if (de == null || string.IsNullOrEmpty(de.resourcePath)) continue;
+
+                GameObject doorAsset = Resources.Load<GameObject>(de.resourcePath);
+                if (doorAsset == null) continue;
+
+                GameObject hingeGo = new GameObject($"Hinge_{de.name}");
+                hingeGo.transform.SetParent(template.transform, false);
+                Vector3 hp = (de.hingeLocalPos != null && de.hingeLocalPos.Length >= 3)
+                    ? new Vector3(de.hingeLocalPos[0], de.hingeLocalPos[1], de.hingeLocalPos[2])
+                    : Vector3.zero;
+                hingeGo.transform.localPosition = hp;
+                hingeGo.transform.localRotation = Quaternion.identity;
+
+                GameObject leafObj = Instantiate(doorAsset, hingeGo.transform, false);
+                leafObj.name = de.name;
+                leafObj.transform.localPosition = Vector3.zero;
+                leafObj.transform.localRotation = Quaternion.identity;
+
+                if (builtMats != null && builtMats.Length > 0)
+                {
+                    Renderer[] renderers = leafObj.GetComponentsInChildren<Renderer>(true);
+                    for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
+                    {
+                        Renderer r = renderers[rIdx];
+                        Material[] cur = r.sharedMaterials;
+                        Material[] next = new Material[cur.Length];
+                        for (int s = 0; s < cur.Length; s++)
+                        {
+                            Material matched = null;
+                            string slotName = cur[s] != null ? cur[s].name : string.Empty;
+                            for (int b = 0; b < builtMats.Length; b++)
+                            {
+                                if (builtMats[b] != null && slotName.StartsWith(builtMats[b].name))
+                                {
+                                    matched = builtMats[b];
+                                    break;
+                                }
+                            }
+                            next[s] = matched != null ? matched : builtMats[Mathf.Min(s, builtMats.Length - 1)];
+                        }
+                        r.sharedMaterials = next;
+                    }
+                }
+            }
+        }
+
+        private static void SetupWalkableCollidersAndDoors(GameObject target, string itemId, ExternalDoorEntry[] doorSpecs, Material[] builtMats)
+        {
+            if (target == null || doorSpecs == null || doorSpecs.Length == 0) return;
+
+            var leaves = new List<HingedDoorInteractable.DoorLeaf>();
+            for (int i = 0; i < doorSpecs.Length; i++)
+            {
+                ExternalDoorEntry de = doorSpecs[i];
+                if (de == null) continue;
+                Transform hinge = target.transform.Find($"Hinge_{de.name}");
+                if (hinge == null) continue;
+
+                Vector3 closedE = (de.closedEuler != null && de.closedEuler.Length >= 3)
+                    ? new Vector3(de.closedEuler[0], de.closedEuler[1], de.closedEuler[2])
+                    : Vector3.zero;
+                Vector3 openE = (de.openEuler != null && de.openEuler.Length >= 3)
+                    ? new Vector3(de.openEuler[0], de.openEuler[1], de.openEuler[2])
+                    : new Vector3(0f, 95f, 0f);
+
+                leaves.Add(new HingedDoorInteractable.DoorLeaf
+                {
+                    Hinge = hinge,
+                    ClosedEuler = closedE,
+                    OpenEuler = openE
+                });
+            }
+
+            if (leaves.Count == 0) return;
+
+            Material wallMat = (builtMats != null && builtMats.Length > 0) ? builtMats[0] : null;
+            Material rampMat = (builtMats != null && builtMats.Length > 1) ? builtMats[1] : wallMat;
+
+            var blockers = new List<Collider>();
+            string openPrompt = "Kapıyı Aç";
+            string closePrompt = "Kapıyı Kapat";
+
+            if (itemId == "barn_custom")
+            {
+                openPrompt = "Ambar Kapısını Aç";
+                closePrompt = "Ambar Kapısını Kapat";
+
+                Material barnWallMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : wallMat;
+                Material barnPlinthMat = (builtMats != null && builtMats.Length > 4) ? builtMats[4] : rampMat;
+
+                // Scale doors to ~2.5m world height (0.285x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_left", new Vector3(-0.25f, 0.33f, 2.34f), 0.285f);
+                ResizeDoorHinge(target, "Hinge_door_right", new Vector3(0.25f, 0.33f, 2.34f), 0.285f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.59f, 2.32f), new Vector3(1.86f, 1.28f, 0.14f), barnWallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), false);
+                AddBoxCol(target, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
+                AddBoxCol(target, "FrontWallLeftCol", new Vector3(-1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
+                AddBoxCol(target, "FrontWallRightCol", new Vector3(1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.58f, 0.28f, 2.36f, 3.55f, barnPlinthMat);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.72f, 2.34f), new Vector3(0.54f, 0.60f, 0.24f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.70f, 2.65f), new Vector3(1.10f, 1.00f, 1.25f), true);
+            }
+            else if (itemId == "animal_barn_custom")
+            {
+                openPrompt = "Ahır Kapısını Aç";
+                closePrompt = "Ahır Kapısını Kapat";
+
+                // Scale doors to ~2.55m world height (0.24x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_back_left", new Vector3(-0.29f, 0.27f, -4.00f), 0.24f);
+                ResizeDoorHinge(target, "Hinge_door_back_right", new Vector3(0.29f, 0.27f, -4.00f), 0.24f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.71f, -4.00f), new Vector3(2.44f, 1.66f, 0.16f), wallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.76f, 0.62f, -4.00f), new Vector3(0.94f, 0.56f, 0.16f), wallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.76f, 0.62f, -4.00f), new Vector3(0.94f, 0.56f, 0.16f), wallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.18f, 0f), new Vector3(5.80f, 0.36f, 8.20f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-2.85f, 2.6f, 0f), new Vector3(0.26f, 5.2f, 8.20f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(2.85f, 2.6f, 0f), new Vector3(0.26f, 5.2f, 8.20f), false);
+                AddBoxCol(target, "FrontWallCol", new Vector3(0f, 2.6f, 4.00f), new Vector3(5.80f, 5.2f, 0.26f), false);
+                AddBoxCol(target, "BackWallLeftCol", new Vector3(-1.60f, 2.6f, -4.00f), new Vector3(2.60f, 5.2f, 0.26f), false);
+                AddBoxCol(target, "BackWallRightCol", new Vector3(1.60f, 2.6f, -4.00f), new Vector3(2.60f, 5.2f, 0.26f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.66f, 0.36f, -4.00f, -5.45f, rampMat);
+                blockers.Add(AddBoxCol(target, "DoorBlockerBack", new Vector3(0f, 0.65f, -4.00f), new Vector3(0.62f, 0.60f, 0.24f), false));
+                AddBoxCol(target, "DoorInteractTriggerBack", new Vector3(0f, 0.65f, -4.35f), new Vector3(1.20f, 1.00f, 1.30f), true);
+            }
+            else if (itemId == "chicken_coop_custom")
+            {
+                openPrompt = "Kümes Kapısını Aç";
+                closePrompt = "Kümes Kapısını Kapat";
+
+                Material coopPlinthMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : rampMat;
+
+                // Scale gate to ~2.44m world height (0.29x inside 5x building) & frame remaining opening
+                ResizeDoorHinge(target, "Hinge_door_gate", new Vector3(0.17f, 0.17f, 0.98f), 0.29f);
+                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.22f, 0.98f), new Vector3(1.20f, 1.16f, 0.12f), wallMat);
+                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
+                AddVisualPanel(target, "DoorFillRight", new Vector3(0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
+
+                AddBoxCol(target, "FloorCol", new Vector3(0f, 0.10f, -0.45f), new Vector3(6.80f, 0.20f, 3.20f), false);
+                AddBoxCol(target, "BackWallCol", new Vector3(0f, 1.5f, -2.05f), new Vector3(6.80f, 3.0f, 0.22f), false);
+                AddBoxCol(target, "LeftWallCol", new Vector3(-3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
+                AddBoxCol(target, "RightWallCol", new Vector3(3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
+                AddBoxCol(target, "FrontLeftCol", new Vector3(-1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
+                AddBoxCol(target, "FrontRightCol", new Vector3(1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.44f, 0.20f, 0.98f, 1.95f, coopPlinthMat);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.45f, 0.98f), new Vector3(0.38f, 0.55f, 0.20f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.50f, 1.30f), new Vector3(0.95f, 0.90f, 1.15f), true);
+            }
+            else if (itemId == "fence_gate_wood")
+            {
+                openPrompt = "Çit Kapısını Aç";
+                closePrompt = "Çit Kapısını Kapat";
+                AddBoxCol(target, "LeftPostCol", new Vector3(-0.92f, 0.67f, 0f), new Vector3(0.18f, 1.34f, 0.20f), false);
+                AddBoxCol(target, "RightPostCol", new Vector3(0.92f, 0.67f, 0f), new Vector3(0.18f, 1.34f, 0.20f), false);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.65f, 0f), new Vector3(1.68f, 1.30f, 0.22f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.8f, 0f), new Vector3(2.4f, 1.8f, 2.2f), true);
+            }
+
+            HingedDoorInteractable doorCtrl = target.GetComponent<HingedDoorInteractable>() ?? target.AddComponent<HingedDoorInteractable>();
+            doorCtrl.Configure(openPrompt, closePrompt, leaves.ToArray(), blockers.ToArray(), startOpen: false);
+        }
+
+        private static void ResizeDoorHinge(GameObject parent, string hingeName, Vector3 localPos, float uniformScale)
+        {
+            Transform t = parent.transform.Find(hingeName);
+            if (t == null) return;
+            t.localPosition = localPos;
+            t.localScale = Vector3.one * uniformScale;
+        }
+
+        private static void AddVisualPanel(GameObject parent, string name, Vector3 localPos, Vector3 size, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            Collider c = go.GetComponent<Collider>();
+            if (c != null) Destroy(c);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = size;
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+        }
+
+        private static void AddSlopedRampFromThresholdToGround(GameObject parent, string childName, float width, float yThresh, float zThresh, float zGround, Material mat)
+        {
+            Vector3 topPt = new Vector3(0f, yThresh, zThresh);
+            Vector3 botPt = new Vector3(0f, -0.05f, zGround);
+            Vector3 dir = botPt - topPt;
+            float length = dir.magnitude;
+            if (length < 0.01f) return;
+
+            Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+            float thickness = 0.14f;
+            Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
+
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = childName;
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = mid;
+            go.transform.localRotation = rot;
+            go.transform.localScale = new Vector3(width, thickness, length);
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+        }
+
+        private static float GetEnterableScaleFactor(string itemId)
+        {
+            return (itemId == "barn_custom" || itemId == "animal_barn_custom" || itemId == "chicken_coop_custom")
+                ? 5.0f
+                : 1.0f;
+        }
+
+        private static void AddEntranceRampCol(GameObject parent, string childName, Vector3 localPos, Vector3 size, Vector3 localEuler)
+        {
+            GameObject go = new GameObject(childName);
+            go.transform.SetParent(parent.transform, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(localEuler);
+            BoxCollider bc = go.AddComponent<BoxCollider>();
+            bc.center = Vector3.zero;
+            bc.size = size;
+        }
+
+        private static BoxCollider AddBoxCol(GameObject parent, string childName, Vector3 center, Vector3 size, bool isTrigger)
+        {
+            GameObject go = new GameObject(childName);
+            go.transform.SetParent(parent.transform, false);
+            BoxCollider bc = go.AddComponent<BoxCollider>();
+            bc.center = center;
+            bc.size = size;
+            bc.isTrigger = isTrigger;
+            return bc;
+        }
+
+        private static void AttachStructureInteractionIfApplicable(GameObject instance, string itemId)
+        {
+            if (instance == null || string.IsNullOrEmpty(itemId)) return;
+
+            if (itemId == "merchant_shop")
+            {
+                BoxCollider triggerCol = instance.AddComponent<BoxCollider>();
+                triggerCol.isTrigger = true;
+                triggerCol.center = new Vector3(0f, 1.8f, 0.45f);
+                triggerCol.size = new Vector3(6.2f, 3.6f, 5.6f);
+
+                WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
+                if (station == null) station = instance.AddComponent<WorldStationInteractable>();
+                station.Configure(WorldStationKind.MerchantShop);
+            }
+            else if (itemId == "watering_trough")
+            {
+                BoxCollider triggerCol = instance.AddComponent<BoxCollider>();
+                triggerCol.isTrigger = true;
+                triggerCol.center = new Vector3(0f, 0.7f, 0f);
+                triggerCol.size = new Vector3(2.4f, 1.6f, 1.6f);
+
+                WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
+                if (station == null) station = instance.AddComponent<WorldStationInteractable>();
+                station.Configure(WorldStationKind.WaterWell);
+            }
+            else if (itemId == "barn_custom")
+            {
+                GameObject desk = new GameObject("AmbarDepoEtkilesim");
+                desk.transform.SetParent(instance.transform, false);
+                desk.transform.localPosition = new Vector3(0f, 1.2f, -1.2f);
+                BoxCollider deskTrigger = desk.AddComponent<BoxCollider>();
+                deskTrigger.isTrigger = true;
+                deskTrigger.size = new Vector3(3.4f, 2.4f, 2.6f);
+                WorldStationInteractable deskStation = desk.AddComponent<WorldStationInteractable>();
+                deskStation.Configure(WorldStationKind.FarmBarn);
+            }
+            else if (itemId == "silo")
+            {
+                AddBoxCol(instance, "SiloInteractTrigger", new Vector3(0f, 2.0f, 0f), new Vector3(4.2f, 4.0f, 4.2f), isTrigger: true);
+                WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
+                if (station == null) station = instance.AddComponent<WorldStationInteractable>();
+                station.Configure(WorldStationKind.FarmSilo);
+            }
+            else if (IsModularFenceItem(itemId))
+            {
+                ModularFenceNode fenceNode = instance.GetComponent<ModularFenceNode>();
+                if (fenceNode == null) fenceNode = instance.AddComponent<ModularFenceNode>();
+                fenceNode.Configure(isGate: false);
+            }
+            else if (IsModularFenceGateItem(itemId))
+            {
+                ModularFenceNode gateNode = instance.GetComponent<ModularFenceNode>();
+                if (gateNode == null) gateNode = instance.AddComponent<ModularFenceNode>();
+                gateNode.Configure(isGate: true);
+            }
+            else if (IsModularPathItem(itemId))
+            {
+                ModularGridOccupant pathOcc = instance.GetComponent<ModularGridOccupant>();
+                if (pathOcc == null) pathOcc = instance.AddComponent<ModularGridOccupant>();
+                pathOcc.Configure(ModularGridLayer.Path);
+            }
+            else if (itemId == ProductionMachineCatalog.FeedMillId ||
+                     itemId == ProductionMachineCatalog.BakeryId ||
+                     itemId == ProductionMachineCatalog.DairyId ||
+                     itemId == ProductionMachineCatalog.SugarMillId)
+            {
+                ProductionMachine machine = instance.GetComponent<ProductionMachine>();
+                if (machine == null) machine = instance.AddComponent<ProductionMachine>();
+                ProductionMachineCatalog.ConfigureMachine(machine, itemId);
+            }
+        }
+
+        private void EnsureWorldMerchantShopSpawned()
+        {
+            // Only spawn the world shop landmark inside gameplay scenes (where PlayerController exists)
+            if (FindAnyObjectByType<PlayerController>() == null) return;
+            if (GameObject.Find("Merchant_Shop_3D") != null) return;
+            if (_catalog == null) return;
+
+            BuildItemDef shopDef = null;
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                if (_catalog[i] != null && _catalog[i].Id == "merchant_shop" && _catalog[i].StructurePrefab != null)
+                {
+                    shopDef = _catalog[i];
+                    break;
+                }
+            }
+            if (shopDef == null) return;
+
+            // Hide legacy small placeholder cart if present so the new 3D Merchant Shop replaces it cleanly
+            GameObject oldCart = GameObject.Find("Merchant_Cart_Shop");
+            if (oldCart != null)
+            {
+                oldCart.SetActive(false);
+            }
+
+            Vector3 shopWorldPos = new Vector3(6.8f, 0f, 3.6f);
+            SoilPlotPlacer.SampleGroundPointAndNormal(shopWorldPos, out Vector3 groundPos, out _);
+            Quaternion shopRot = Quaternion.Euler(0f, -120f, 0f); // Front awning (+Z) faces directly toward player spawn (0, 0, 0)
+
+            GameObject shopInstance = Instantiate(shopDef.StructurePrefab, groundPos, shopRot);
+            shopInstance.name = "Merchant_Shop_3D";
+            shopInstance.SetActive(true);
+            GroundStructureBottomAndEnsureCollider(shopInstance, groundPos, isFlatGroundTile: false);
+            AttachStructureInteractionIfApplicable(shopInstance, "merchant_shop");
+        }
+
+        #endregion
+
+        #region Structure Remove Mode ([X] + 100% Full Refund)
+
+        private static void AttachRemovableMetadata(GameObject target, BuildItemDef def)
+        {
+            if (target == null || def == null) return;
+            RemovableStructure rem = target.GetComponent<RemovableStructure>();
+            if (rem == null) rem = target.AddComponent<RemovableStructure>();
+            rem.Configure(def.Id, def.DisplayName);
+        }
+
+        public BuildItemDef FindBuildDefById(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId)) return null;
+            InitializeIfNeeded();
+            if (_catalog == null) return null;
+
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                if (_catalog[i] != null && string.Equals(_catalog[i].Id, structureId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _catalog[i];
+                }
+            }
+            return null;
+        }
+
+        public ItemDefinition GetOrCreatePackedStructureItem(string structureId, string fallbackDisplayName = null)
+        {
+            if (string.IsNullOrEmpty(structureId)) return null;
+
+            string packedId = PackedItemPrefix + structureId;
+            if (_packedItemCache.TryGetValue(packedId, out ItemDefinition cached) && cached != null)
+            {
+                return cached;
+            }
+
+            BuildItemDef def = FindBuildDefById(structureId);
+            string display = def != null && !string.IsNullOrEmpty(def.DisplayName)
+                ? def.DisplayName
+                : (!string.IsNullOrEmpty(fallbackDisplayName) ? fallbackDisplayName : structureId);
+
+            ItemDefinition item = ScriptableObject.CreateInstance<ItemDefinition>();
+            item.name = $"Item_{packedId}";
+            item.Initialize(
+                packedId,
+                display,
+                maxStack: 20,
+                icon: def != null ? def.Icon : null,
+                heldPrefab: null,
+                category: ItemCategory.Resource,
+                description: $"Paketli yapı ({display}). Eline alıp Sol Tık ile tekrar yerleştirebilirsin.",
+                sellPrice: 0);
+
+            _packedItemCache[packedId] = item;
+
+            ItemDatabase db = _hotbarRef != null ? _hotbarRef.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+            if (db != null)
+            {
+                db.RegisterRuntimeItem(item);
+            }
+
+            return item;
+        }
+
+        public void RegisterAllPackedStructureItems()
+        {
+            if (_catalog == null) return;
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                if (_catalog[i] != null && !string.IsNullOrEmpty(_catalog[i].Id) && _catalog[i].Id != "soil_plot")
+                {
+                    GetOrCreatePackedStructureItem(_catalog[i].Id, _catalog[i].DisplayName);
+                }
+            }
+        }
+
+        private bool HasPackedStructureItem(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId) || _inventory == null) return false;
+            return _inventory.CountItem(PackedItemPrefix + structureId) > 0;
+        }
+
+        private bool TryConsumePackedStructureItem(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId) || _inventory == null) return false;
+            return _inventory.RemoveItem(PackedItemPrefix + structureId, 1);
+        }
+
+        /// <summary>
+        /// Spawns a previously saved structure cleanly with ground seating, colliders, interactables, and RemovableStructure.
+        /// Used by SaveManager.LoadGame().
+        /// </summary>
+        public GameObject SpawnSavedStructure(string structureId, Vector3 worldPos, float rotationY)
+        {
+            InitializeIfNeeded();
+            BuildItemDef def = FindBuildDefById(structureId);
+            if (def == null)
+            {
+                Debug.LogWarning($"[BuildMenuUI] Saved structure '{structureId}' not found in catalog.");
+                return null;
+            }
+
+            bool alignToSlope = def.AlignToSlope || def.Id == "stone_path";
+            SoilPlotPlacer.SampleGroundPointAndNormal(worldPos, out Vector3 groundedPos, out Vector3 groundNormal);
+            Quaternion spawnRot = alignToSlope
+                ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, rotationY)
+                : Quaternion.Euler(0f, rotationY, 0f);
+
+            GameObject instance;
+            if (def.StructurePrefab != null)
+            {
+                instance = Instantiate(def.StructurePrefab, groundedPos, spawnRot);
+                instance.name = $"Built_{def.DisplayName}";
+                instance.SetActive(true);
+                GroundStructureBottomAndEnsureCollider(instance, groundedPos, alignToSlope);
+                AttachStructureInteractionIfApplicable(instance, def.Id);
+            }
+            else
+            {
+                instance = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                instance.name = $"Built_{def.DisplayName}";
+                instance.transform.position = groundedPos + Vector3.up * (def.WorldSize.y * 0.5f);
+                instance.transform.rotation = spawnRot;
+                instance.transform.localScale = def.WorldSize;
+            }
+
+            AttachRemovableMetadata(instance, def);
+            return instance;
+        }
+
+        private void UpdateHotbarPackedStructurePlacement()
+        {
+            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            if (_hotbarRef == null) _hotbarRef = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+            if (_hotbarRef == null) return;
+
+            var (slot, def) = _hotbarRef.GetSelectedItem();
+            if (slot.IsEmpty || string.IsNullOrEmpty(slot.ItemId) || !slot.ItemId.StartsWith(PackedItemPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            string structureId = slot.ItemId.Substring(PackedItemPrefix.Length);
+            BuildItemDef buildDef = FindBuildDefById(structureId);
+            if (buildDef == null)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                return;
+            }
+
+            if (_hotbarPackedIdActive != structureId || _ghostPreview == null)
+            {
+                ClearHotbarPackedGhostIfNeeded();
+                _hotbarPackedIdActive = structureId;
+                _selectedBuildItem = buildDef;
+                _placementRotationY = 0f;
+                CreateGhostPreview(buildDef);
+            }
+
+            UpdateGhostPlacementPosition();
+
+            Keyboard kb = Keyboard.current;
+            if (kb != null && kb.rKey.wasPressedThisFrame)
+            {
+                _placementRotationY = (_placementRotationY + 90f) % 360f;
+                if (_ghostPreview != null)
+                {
+                    _ghostPreview.transform.rotation = Quaternion.Euler(0f, _placementRotationY, 0f);
+                }
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            {
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return;
+                TryPlaceSelectedStructure();
+                if (!HasPackedStructureItem(structureId))
+                {
+                    ClearHotbarPackedGhostIfNeeded();
+                }
+            }
+        }
+
+        private void ClearHotbarPackedGhostIfNeeded()
+        {
+            if (string.IsNullOrEmpty(_hotbarPackedIdActive)) return;
+            _hotbarPackedIdActive = null;
+            _selectedBuildItem = null;
+            if (_ghostPreview != null)
+            {
+                Destroy(_ghostPreview);
+                _ghostPreview = null;
+            }
+        }
+
+        private void EnsureRemoveModeButtonOnBottomBar()
+        {
+            if (_removeModeButton != null || _menuRoot == null) return;
+
+            GameObject btnObj = new GameObject("RemoveModeButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            btnObj.transform.SetParent(_menuRoot.transform, false);
+
+            RectTransform rt = btnObj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-232f, 34f);
+            rt.sizeDelta = new Vector2(176f, 34f);
+
+            Image bg = btnObj.GetComponent<Image>();
+            bg.color = new Color32(148, 44, 34, 245);
+            Outline outline = btnObj.AddComponent<Outline>();
+            outline.effectColor = new Color32(236, 188, 92, 230);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            GameObject labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(btnObj.transform, false);
+            RectTransform lrt = labelGo.GetComponent<RectTransform>();
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = new Vector2(6f, 2f);
+            lrt.offsetMax = new Vector2(-6f, -2f);
+
+            TextMeshProUGUI tmp = labelGo.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            if (refTmp != null && refTmp.font != null) tmp.font = refTmp.font;
+            tmp.text = "Yapı Kaldır [X]";
+            tmp.fontSize = 14f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.raycastTarget = false;
+
+            _removeModeButton = btnObj.GetComponent<Button>();
+            _removeModeButton.targetGraphic = bg;
+            _removeModeButton.onClick.AddListener(() =>
+            {
+                _openedDirectlyForRemove = false;
+                EnterRemoveMode();
+            });
+        }
+
+        private void EnsureRemoveBanner()
+        {
+            if (_removeBannerRoot != null) return;
+
+            Canvas hostCanvas = GetComponentInParent<Canvas>();
+            if (hostCanvas == null) hostCanvas = FindAnyObjectByType<Canvas>();
+            if (hostCanvas == null) return;
+
+            _removeBannerRoot = new GameObject("RemoveModeHintBanner", typeof(RectTransform), typeof(Image));
+            _removeBannerRoot.transform.SetParent(hostCanvas.transform, false);
+
+            RectTransform rt = _removeBannerRoot.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -18f);
+            rt.sizeDelta = new Vector2(760f, 44f);
+
+            Image bg = _removeBannerRoot.GetComponent<Image>();
+            bg.color = new Color32(118, 28, 24, 232);
+            bg.raycastTarget = false;
+            Outline outline = _removeBannerRoot.AddComponent<Outline>();
+            outline.effectColor = new Color32(236, 178, 86, 235);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            GameObject txtGo = new GameObject("BannerText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(_removeBannerRoot.transform, false);
+            RectTransform trt = txtGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(14f, 4f);
+            trt.offsetMax = new Vector2(-14f, -4f);
+
+            _removeBannerText = txtGo.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            if (refTmp != null && refTmp.font != null) _removeBannerText.font = refTmp.font;
+            _removeBannerText.alignment = TextAlignmentOptions.Center;
+            _removeBannerText.fontStyle = FontStyles.Bold;
+            _removeBannerText.enableAutoSizing = true;
+            _removeBannerText.fontSizeMin = 12f;
+            _removeBannerText.fontSizeMax = 16f;
+            _removeBannerText.color = Color.white;
+            _removeBannerText.raycastTarget = false;
+            _removeBannerRoot.SetActive(false);
+        }
+
+        public void EnterRemoveMode()
+        {
+            CancelPlacement();
+            CloseCategoryCatalog();
+
+            _isRemoveMode = true;
+            if (_menuRoot != null) _menuRoot.SetActive(false);
+            if (_placementHintBarRoot != null) _placementHintBarRoot.SetActive(false);
+
+            EnsureRemoveBanner();
+            if (_removeBannerRoot != null) _removeBannerRoot.SetActive(true);
+            UpdateRemoveBannerText(null);
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.RefreshInputLockState();
+            }
+        }
+
+        public void ExitRemoveMode(bool reopenMenu = true)
+        {
+            if (!_isRemoveMode && _highlightedTarget == null) return;
+
+            _isRemoveMode = false;
+            ClearRemoveHighlight();
+
+            if (_removeBannerRoot != null) _removeBannerRoot.SetActive(false);
+
+            if (reopenMenu && _isBuildModeOpen && _menuRoot != null)
+            {
+                _menuRoot.SetActive(true);
+                RefreshCards();
+            }
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.RefreshInputLockState();
+            }
+        }
+
+        private void UpdateRemoveModeLoop()
+        {
+            UpdateRemoveHighlight();
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null) return;
+
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                bool closeAll = _openedDirectlyForRemove;
+                ExitRemoveMode(reopenMenu: !closeAll);
+                _openedDirectlyForRemove = false;
+                if (closeAll)
+                {
+                    if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                    else Close();
+                }
+                return;
+            }
+
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                {
+                    return;
+                }
+                TryRemoveHighlightedTarget();
+            }
+        }
+
+        private void UpdateRemoveHighlight()
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                ClearRemoveHighlight();
+                UpdateRemoveBannerText(null);
+                return;
+            }
+
+            Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+            RaycastHit[] hits = Physics.RaycastAll(ray, 25f, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            GameObject foundTarget = null;
+            string targetLabel = null;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (col is TerrainCollider) continue;
+                if (col.GetComponentInParent<PlayerController>() != null) continue;
+
+                RemovableStructure rem = col.GetComponentInParent<RemovableStructure>();
+                if (rem != null)
+                {
+                    foundTarget = rem.gameObject;
+                    targetLabel = rem.DisplayName;
+                    break;
+                }
+
+                FarmSoilPlot plot = col.GetComponentInParent<FarmSoilPlot>();
+                if (plot != null)
+                {
+                    foundTarget = plot.gameObject;
+                    targetLabel = plot.HasPlantedCrop ? $"Toprak ({plot.CropDisplayName})" : "Toprak";
+                    break;
+                }
+            }
+
+            if (foundTarget != _highlightedTarget)
+            {
+                ClearRemoveHighlight();
+                if (foundTarget != null)
+                {
+                    SetRemoveHighlight(foundTarget);
+                }
+            }
+
+            UpdateRemoveBannerText(targetLabel);
+        }
+
+        private void TryRemoveHighlightedTarget()
+        {
+            if (_highlightedTarget == null)
+            {
+                ToastNotificationUI.Show("Kaldırılabilir bir yapıya veya toprağa nişan al!", ToastType.Info);
+                return;
+            }
+
+            GameObject target = _highlightedTarget;
+            ClearRemoveHighlight();
+
+            ItemDatabase itemDb = _hotbarRef != null ? _hotbarRef.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+
+            RemovableStructure rem = target.GetComponent<RemovableStructure>();
+            if (rem != null)
+            {
+                string name = rem.DisplayName;
+                bool packed = rem.PackIntoInventory(this, _inventory, out ItemDefinition packedItem);
+                if (!packed)
+                {
+                    ToastNotificationUI.Show("Çanta ve Ambar dolu! Önce yer açmalısın.", ToastType.Warning);
+                    return;
+                }
+
+                Destroy(target);
+                ToastNotificationUI.Show(
+                    $"{name} eline/çantana alındı! Hotbar'dan seçip tekrar koyabilirsin.",
+                    ToastType.Success,
+                    packedItem != null ? packedItem.Icon : null);
+                return;
+            }
+
+            FarmSoilPlot plot = target.GetComponent<FarmSoilPlot>();
+            if (plot != null)
+            {
+                if (_inventory != null && itemDb != null)
+                {
+                    ItemDefinition soilDef = itemDb.GetItem(SoilPlotPlacer.DrySoilItemId);
+                    if (soilDef != null)
+                    {
+                        int unadded = _inventory.TryAddItem(soilDef, 1);
+                        if (unadded > 0)
+                        {
+                            FarmStorageManager.Instance?.TryDeposit(FarmStorageKind.Barn, soilDef.Id, unadded);
+                        }
+                    }
+                }
+
+                Destroy(target);
+                ToastNotificationUI.Show("Toprak kaldırıldı (+1 Toprak iade)", ToastType.Success);
+            }
+        }
+
+        private void SetRemoveHighlight(GameObject target)
+        {
+            _highlightedTarget = target;
+            _savedTargetMaterials.Clear();
+
+            if (_removeHighlightMat == null)
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                _removeHighlightMat = new Material(sh);
+                Color redTint = new Color(0.92f, 0.22f, 0.18f, 1f);
+                if (_removeHighlightMat.HasProperty("_BaseColor")) _removeHighlightMat.SetColor("_BaseColor", redTint);
+                _removeHighlightMat.color = redTint;
+            }
+
+            Renderer[] rends = target.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                Renderer r = rends[i];
+                if (r == null) continue;
+                Material[] orig = r.sharedMaterials;
+                _savedTargetMaterials[r] = orig;
+
+                Material[] redMats = new Material[orig.Length];
+                for (int m = 0; m < redMats.Length; m++) redMats[m] = _removeHighlightMat;
+                r.sharedMaterials = redMats;
+            }
+        }
+
+        private void ClearRemoveHighlight()
+        {
+            foreach (var kv in _savedTargetMaterials)
+            {
+                if (kv.Key != null)
+                {
+                    kv.Key.sharedMaterials = kv.Value;
+                }
+            }
+            _savedTargetMaterials.Clear();
+            _highlightedTarget = null;
+        }
+
+        private void UpdateRemoveBannerText(string hoveredTargetName)
+        {
+            if (_removeBannerText == null) return;
+
+            if (!string.IsNullOrEmpty(hoveredTargetName))
+            {
+                _removeBannerText.text = $"KALDIR: {hoveredTargetName} (Çantana Alınır)  •  [Sol Tık] Al  •  [Sağ Tık / X / ESC] Çık";
+            }
+            else
+            {
+                _removeBannerText.text = "YAPI KALDIRMA MODU  •  Yapıya veya Toprağa Bakıp [Sol Tık] Yap  •  [Sağ Tık / X / ESC] Çık";
+            }
+        }
+
+        #endregion
     }
 }

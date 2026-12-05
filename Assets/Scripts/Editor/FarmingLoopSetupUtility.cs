@@ -159,11 +159,11 @@ namespace FarmASU.Editor
                 cropWheat, cropBarley, cropCorn, cropTomato
             });
 
-            // 6. Create CropDefinitions & CropDatabase
-            CropDefinition defWheat = CreateOrUpdateCropDef("CropDef_Wheat", "wheat", "Buğday", seedWheat, cropWheat, 3, 2, 3, requiresSickle: true, wheatVisual);
-            CropDefinition defBarley = CreateOrUpdateCropDef("CropDef_Barley", "barley", "Arpa", seedBarley, cropBarley, 3, 2, 3, requiresSickle: true, barleyVisual);
-            CropDefinition defCorn = CreateOrUpdateCropDef("CropDef_Corn", "corn", "Mısır", seedCorn, cropCorn, 4, 2, 3, requiresSickle: false, cornVisual);
-            CropDefinition defTomato = CreateOrUpdateCropDef("CropDef_Tomato", "tomato", "Domates", seedTomato, cropTomato, 3, 2, 4, requiresSickle: false, tomatoVisual);
+            // 6. Create CropDefinitions & CropDatabase (Hay Day real-time seconds + sustainable seed return + XP)
+            CropDefinition defWheat = CreateOrUpdateCropDef("CropDef_Wheat", "wheat", "Buğday", seedWheat, cropWheat, 2, 1, 2, requiresSickle: true, wheatVisual, growthDurationSeconds: 120f, minSeedReturn: 1, maxSeedReturn: 2, unlockLevel: 1, harvestXP: 2);
+            CropDefinition defBarley = CreateOrUpdateCropDef("CropDef_Barley", "barley", "Arpa", seedBarley, cropBarley, 3, 1, 2, requiresSickle: true, barleyVisual, growthDurationSeconds: 240f, minSeedReturn: 1, maxSeedReturn: 2, unlockLevel: 2, harvestXP: 3);
+            CropDefinition defCorn = CreateOrUpdateCropDef("CropDef_Corn", "corn", "Mısır", seedCorn, cropCorn, 4, 1, 2, requiresSickle: false, cornVisual, growthDurationSeconds: 300f, minSeedReturn: 1, maxSeedReturn: 2, unlockLevel: 2, harvestXP: 4);
+            CropDefinition defTomato = CreateOrUpdateCropDef("CropDef_Tomato", "tomato", "Domates", seedTomato, cropTomato, 3, 1, 2, requiresSickle: false, tomatoVisual, growthDurationSeconds: 360f, minSeedReturn: 1, maxSeedReturn: 2, unlockLevel: 3, harvestXP: 5);
 
             CropDatabase cropDb = AssetDatabase.LoadAssetAtPath<CropDatabase>(CropDatabasePath);
             if (cropDb == null)
@@ -850,7 +850,12 @@ namespace FarmASU.Editor
             int minYield,
             int maxYield,
             bool requiresSickle,
-            GameObject visualPrefab)
+            GameObject visualPrefab,
+            float growthDurationSeconds = 120f,
+            int minSeedReturn = 1,
+            int maxSeedReturn = 2,
+            int unlockLevel = 1,
+            int harvestXP = 2)
         {
             string path = $"{FarmingDefsDir}/{assetName}.asset";
             CropDefinition def = AssetDatabase.LoadAssetAtPath<CropDefinition>(path);
@@ -860,7 +865,7 @@ namespace FarmASU.Editor
                 AssetDatabase.CreateAsset(def, path);
             }
 
-            def.Initialize(cropId, displayName, seed, harvest, growthDays, minYield, maxYield, requiresSickle, visualPrefab);
+            def.Initialize(cropId, displayName, seed, harvest, growthDays, minYield, maxYield, requiresSickle, visualPrefab, growthDurationSeconds, minSeedReturn, maxSeedReturn, unlockLevel, harvestXP, 1.5f);
             EditorUtility.SetDirty(def);
             return def;
         }

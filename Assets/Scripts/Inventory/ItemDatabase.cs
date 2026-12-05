@@ -55,6 +55,17 @@ namespace FarmASU.Inventory
         }
 
         /// <summary>
+        /// Registers a runtime-created ItemDefinition (e.g. packed buildable structure items)
+        /// into the live lookup dictionary without mutating the serialized asset.
+        /// </summary>
+        public void RegisterRuntimeItem(ItemDefinition item)
+        {
+            if (item == null || string.IsNullOrEmpty(item.Id)) return;
+            if (!_isInitialized) BuildLookup();
+            _lookup[item.Id] = item;
+        }
+
+        /// <summary>
         /// Test or runtime helper to inject items dynamically into database.
         /// </summary>
         public void SetItemsForTesting(ItemDefinition[] items)

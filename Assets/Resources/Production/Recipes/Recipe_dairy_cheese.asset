@@ -1,0 +1,25 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fafaa09461d13cc4299546a7b4a2a336, type: 3}
+  m_Name: Recipe_dairy_cheese
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Production.ProductionRecipeDefinition
+  _recipeId: dairy_cheese
+  _displayName: Peynir
+  _unlockLevel: 4
+  _ingredients:
+  - ItemId: cow_milk
+    DisplayName: "\u0130nek S\xFCt\xFC"
+    Quantity: 3
+  _outputItem: {fileID: 11400000, guid: c85c584f95d62b04bb2e6e86c591ad79, type: 2}
+  _outputQuantity: 1
+  _durationSeconds: 540
+  _completionXP: 15

@@ -1,40 +1,39 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using System.IO;
+using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
+using FarmASU.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace FarmASU.Core
 {
     /// <summary>
-    /// Central manager for saving and loading the game state.
-    /// Handles deterministic JSON serialization via JsonUtility and atomic file IO.
+    /// Central manager for saving and loading the full game & world state:
+    /// Player position/gold, Inventory (including packed structure items), Time,
+    /// Farm Level/XP, Silo/Barn contents & levels, all placed Structures, and all Soil Plots + Crops.
     /// </summary>
     public class SaveManager : MonoBehaviour
     {
         public static SaveManager Instance { get; private set; }
         public static int PendingLoadSlotOnStart { get; set; } = -1;
+        public static bool StartFreshNewGame { get; set; } = false;
 
         [Header("System References")]
-        [Tooltip("Active player controller reference.")]
         [SerializeField] private PlayerController _playerController;
-
-        [Tooltip("Active player inventory controller reference.")]
         [SerializeField] private InventoryController _inventoryController;
-
-        [Tooltip("Item database asset used to validate and resolve item definitions during load.")]
         [SerializeField] private ItemDatabase _itemDatabase;
 
         [Header("Save Configuration")]
-        [Tooltip("Directory name under persistentDataPath where save files are stored.")]
         [SerializeField] private string _saveFolder = "Saves";
-
-        [Tooltip("Base filename for save slots.")]
         [SerializeField] private string _saveFileName = "save_slot_{0}.json";
-
-        [Tooltip("Allow F5 (QuickSave) and F9 (QuickLoad) keyboard shortcuts in debug/development.")]
         [SerializeField] private bool _enableDebugKeybinds = true;
+
+        public int LastSavedStructureCount { get; private set; }
+        public int LastSavedPlotCount { get; private set; }
 
         public event Action<SaveData> OnGameSaved;
         public event Action<SaveData> OnGameLoaded;
@@ -53,15 +52,31 @@ namespace FarmASU.Core
 
         private void Start()
         {
+            StartCoroutine(LoadSavedWorldAfterSceneInit());
+        }
+
+        private IEnumerator LoadSavedWorldAfterSceneInit()
+        {
+            // Wait 1 frame so BuildMenuUI, SoilPlotPlacer, ClockAndGoldHUD, and Hotbar finish their Start()
+            yield return null;
+
             if (PendingLoadSlotOnStart >= 0)
             {
                 int slotToLoad = PendingLoadSlotOnStart;
                 PendingLoadSlotOnStart = -1;
+                StartFreshNewGame = false;
                 if (HasSaveFile(slotToLoad))
                 {
                     LoadGame(slotToLoad);
                 }
             }
+            else if (!StartFreshNewGame && HasSaveFile(0))
+            {
+                // Auto-restore slot 0 when entering MainScene directly (e.g. pressing Play in Editor after saving!)
+                LoadGame(0);
+            }
+
+            StartFreshNewGame = false;
         }
 
         private void OnDestroy()
@@ -78,13 +93,17 @@ namespace FarmASU.Core
             {
                 if (Keyboard.current.f5Key.wasPressedThisFrame)
                 {
-                    Debug.Log("[SaveManager] F5 pressed: Quick-Saving game...");
-                    SaveGame(0);
+                    if (SaveGame(0))
+                    {
+                        ToastNotificationUI.Show($"Dünya kaydedildi! ({LastSavedStructureCount} yapı, {LastSavedPlotCount} toprak)", ToastType.Success);
+                    }
                 }
                 else if (Keyboard.current.f9Key.wasPressedThisFrame)
                 {
-                    Debug.Log("[SaveManager] F9 pressed: Quick-Loading game...");
-                    LoadGame(0);
+                    if (LoadGame(0))
+                    {
+                        ToastNotificationUI.Show("Kayıtlı dünya yüklendi!", ToastType.Info);
+                    }
                 }
             }
         }
@@ -105,11 +124,18 @@ namespace FarmASU.Core
             {
                 _inventoryController = FindAnyObjectByType<InventoryController>();
             }
+
+            if (_itemDatabase == null)
+            {
+                _itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
+                if (_itemDatabase == null)
+                {
+                    HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+                    if (hb != null) _itemDatabase = hb.ItemDatabase;
+                }
+            }
         }
 
-        /// <summary>
-        /// Gets the absolute filepath for a given save slot index.
-        /// </summary>
         public string GetSaveFilePath(int slotIndex = 0)
         {
             string folder = Path.Combine(Application.persistentDataPath, _saveFolder);
@@ -121,18 +147,11 @@ namespace FarmASU.Core
             return Path.Combine(folder, filename);
         }
 
-        /// <summary>
-        /// Checks if a valid save file exists for the given slot.
-        /// </summary>
         public bool HasSaveFile(int slotIndex = 0)
         {
-            string path = GetSaveFilePath(slotIndex);
-            return File.Exists(path);
+            return File.Exists(GetSaveFilePath(slotIndex));
         }
 
-        /// <summary>
-        /// Deletes the save file for the given slot if it exists.
-        /// </summary>
         public void DeleteSaveFile(int slotIndex = 0)
         {
             string path = GetSaveFilePath(slotIndex);
@@ -142,9 +161,6 @@ namespace FarmASU.Core
             }
         }
 
-        /// <summary>
-        /// Saves the active game state to disk using an atomic temporary write.
-        /// </summary>
         public bool SaveGame(int slotIndex = 0)
         {
             ResolveReferences();
@@ -157,15 +173,15 @@ namespace FarmASU.Core
                     TimestampUtc = DateTime.UtcNow.Ticks
                 };
 
-                // 1. Capture Player State
+                // 1. Player State & Gold
                 if (_playerController != null)
                 {
                     saveData.Player.Position = _playerController.transform.position;
                     saveData.Player.RotationY = _playerController.transform.eulerAngles.y;
-                    saveData.Player.Gold = 0; // Baseline currency
                 }
+                saveData.Player.Gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
 
-                // 2. Capture Inventory State
+                // 2. Inventory State
                 if (_inventoryController != null)
                 {
                     int slotCount = _inventoryController.SlotCount;
@@ -179,7 +195,7 @@ namespace FarmASU.Core
                     }
                 }
 
-                // 3. Capture Time State
+                // 3. Time State
                 if (TimeManager.Instance != null)
                 {
                     saveData.Time.Day = TimeManager.Instance.Day;
@@ -187,20 +203,66 @@ namespace FarmASU.Core
                     saveData.Time.Minute = TimeManager.Instance.Minute;
                 }
 
-                // 4. Atomic serialization write to disk
+                // 4. Farm Progression (Level & XP)
+                FarmProgressionManager prog = FarmProgressionManager.Instance;
+                if (prog != null)
+                {
+                    saveData.World.FarmLevel = prog.Level;
+                    saveData.World.FarmXP = prog.CurrentXP;
+                }
+
+                // 5. Silo & Barn Storage
+                FarmStorageManager storage = FarmStorageManager.Instance;
+                if (storage != null)
+                {
+                    saveData.World.SiloLevel = storage.SiloLevel;
+                    saveData.World.BarnLevel = storage.BarnLevel;
+                    saveData.World.SiloItems = ConvertStorageDict(storage.GetAllItems(FarmStorageKind.Silo));
+                    saveData.World.BarnItems = ConvertStorageDict(storage.GetAllItems(FarmStorageKind.Barn));
+                }
+
+                // 6. All Player-Placed Structures (RemovableStructure)
+                RemovableStructure[] structures = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<PlacedStructureSaveData> savedStructs = new List<PlacedStructureSaveData>(structures.Length);
+                for (int i = 0; i < structures.Length; i++)
+                {
+                    RemovableStructure s = structures[i];
+                    if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
+                    savedStructs.Add(new PlacedStructureSaveData(
+                        s.StructureId,
+                        s.transform.position,
+                        s.transform.eulerAngles.y));
+                }
+                saveData.World.PlacedStructures = savedStructs.ToArray();
+                LastSavedStructureCount = savedStructs.Count;
+
+                // 7. All Soil Plots + Planted Crops + Real-Time Growth Progress
+                FarmSoilPlot[] plots = FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<SoilPlotSaveData> savedPlots = new List<SoilPlotSaveData>(plots.Length);
+                for (int i = 0; i < plots.Length; i++)
+                {
+                    FarmSoilPlot p = plots[i];
+                    if (p == null) continue;
+                    savedPlots.Add(new SoilPlotSaveData(
+                        p.transform.position,
+                        p.transform.eulerAngles.y,
+                        (int)p.State,
+                        p.PlantedCrop != null ? p.PlantedCrop.CropId : string.Empty,
+                        p.ElapsedGrowthSeconds));
+                }
+                saveData.World.SoilPlots = savedPlots.ToArray();
+                LastSavedPlotCount = savedPlots.Count;
+
+                // 8. Atomic write to disk
                 string json = JsonUtility.ToJson(saveData, true);
                 string targetPath = GetSaveFilePath(slotIndex);
                 string tempPath = targetPath + ".tmp";
 
                 File.WriteAllText(tempPath, json);
-
-                if (File.Exists(targetPath))
-                {
-                    File.Delete(targetPath);
-                }
+                if (File.Exists(targetPath)) File.Delete(targetPath);
                 File.Move(tempPath, targetPath);
 
-                Debug.Log($"[SaveManager] Game saved successfully to: {targetPath}");
+                Debug.Log($"[SaveManager] World saved to '{targetPath}' ({LastSavedStructureCount} structures, {LastSavedPlotCount} plots, {saveData.Player.Gold}g).");
                 OnGameSaved?.Invoke(saveData);
                 return true;
             }
@@ -211,9 +273,6 @@ namespace FarmASU.Core
             }
         }
 
-        /// <summary>
-        /// Loads the game state from disk and deterministically restores subsystems.
-        /// </summary>
         public bool LoadGame(int slotIndex = 0)
         {
             ResolveReferences();
@@ -229,26 +288,30 @@ namespace FarmASU.Core
             {
                 string json = File.ReadAllText(path);
                 SaveData saveData = JsonUtility.FromJson<SaveData>(json);
+                if (saveData == null) throw new Exception("Parsed SaveData is null.");
 
-                if (saveData == null)
-                {
-                    throw new Exception("Parsed SaveData is null.");
-                }
-
-                // Version validation
                 if (saveData.SaveVersion > SaveData.CurrentSaveVersion)
                 {
-                    Debug.LogWarning($"[SaveManager] Unsupported save version {saveData.SaveVersion} (Current: {SaveData.CurrentSaveVersion}). Aborting load.");
+                    Debug.LogWarning($"[SaveManager] Unsupported save version {saveData.SaveVersion}. Aborting load.");
                     return false;
                 }
 
-                // 1. Deterministic Time Restoration
+                // Ensure BuildMenuUI has initialized catalog & registered all packed_* structure items before inventory restore!
+                BuildMenuUI buildMenu = BuildMenuUI.Instance != null
+                    ? BuildMenuUI.Instance
+                    : FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);
+                if (buildMenu != null)
+                {
+                    buildMenu.FindBuildDefById("soil_plot"); // Triggers InitializeIfNeeded + RegisterAllPackedStructureItems
+                }
+
+                // 1. Time Restoration
                 if (TimeManager.Instance != null && saveData.Time != null)
                 {
                     TimeManager.Instance.SetState(new GameTimeState(saveData.Time.Day, saveData.Time.Hour, saveData.Time.Minute));
                 }
 
-                // 2. Deterministic Inventory Restoration
+                // 2. Inventory Restoration (with dynamic packed_* support)
                 if (_inventoryController != null && saveData.Inventory != null)
                 {
                     int slotCount = saveData.Inventory.SlotCount > 0 ? saveData.Inventory.SlotCount : InventoryState.DefaultCapacity;
@@ -261,7 +324,12 @@ namespace FarmASU.Core
                             var savedSlot = saveData.Inventory.Slots[i];
                             if (savedSlot != null && !string.IsNullOrEmpty(savedSlot.ItemId))
                             {
-                                // Validate item against database if assigned
+                                if (savedSlot.ItemId.StartsWith(BuildMenuUI.PackedItemPrefix, StringComparison.OrdinalIgnoreCase) && buildMenu != null)
+                                {
+                                    string structId = savedSlot.ItemId.Substring(BuildMenuUI.PackedItemPrefix.Length);
+                                    buildMenu.GetOrCreatePackedStructureItem(structId);
+                                }
+
                                 if (_itemDatabase != null && _itemDatabase.GetItem(savedSlot.ItemId) == null)
                                 {
                                     Debug.LogWarning($"[SaveManager] Unknown item '{savedSlot.ItemId}' in save slot {i}. Skipping.");
@@ -276,32 +344,60 @@ namespace FarmASU.Core
                     _inventoryController.LoadState(restoredState);
                 }
 
-                // 3. Deterministic Player Position & Rotation Restoration
+                // 3. Player Position, Rotation & Gold Restoration
                 if (_playerController != null && saveData.Player != null)
                 {
                     CharacterController cc = _playerController.GetComponent<CharacterController>();
-                    if (cc != null)
-                    {
-                        cc.enabled = false; // Must disable CharacterController to avoid physics override during teleport
-                    }
+                    if (cc != null) cc.enabled = false;
 
                     _playerController.transform.position = saveData.Player.Position;
                     _playerController.transform.rotation = Quaternion.Euler(0.0f, saveData.Player.RotationY, 0.0f);
 
-                    if (cc != null)
-                    {
-                        cc.enabled = true;
-                    }
+                    if (cc != null) cc.enabled = true;
                 }
 
-                Debug.Log($"[SaveManager] Game loaded successfully from: {path}");
+                if (ClockAndGoldHUD.Instance != null && saveData.Player != null && saveData.Player.Gold > 0)
+                {
+                    ClockAndGoldHUD.Instance.SetGold(saveData.Player.Gold);
+                }
+
+                // 4. World Restoration (v2: Progression, Silo/Barn, Placed Structures, Soil Plots + Crops)
+                if (saveData.World != null)
+                {
+                    FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+                    if (prog != null && saveData.World.FarmLevel >= 1)
+                    {
+                        prog.LoadState(saveData.World.FarmLevel, saveData.World.FarmXP);
+                    }
+
+                    FarmStorageManager storage = FarmStorageManager.EnsureInstance();
+                    if (storage != null)
+                    {
+                        storage.LoadFullState(
+                            Mathf.Max(1, saveData.World.SiloLevel),
+                            Mathf.Max(1, saveData.World.BarnLevel),
+                            ToKeyValuePairs(saveData.World.SiloItems),
+                            ToKeyValuePairs(saveData.World.BarnItems));
+                    }
+
+                    RestorePlacedStructures(buildMenu, saveData.World.PlacedStructures);
+
+                    float offlineSeconds = 0f;
+                    if (saveData.TimestampUtc > 0)
+                    {
+                        double elapsedSec = (DateTime.UtcNow - new DateTime(saveData.TimestampUtc, DateTimeKind.Utc)).TotalSeconds;
+                        if (elapsedSec > 0) offlineSeconds = (float)Math.Min(elapsedSec, 86400.0);
+                    }
+                    RestoreSoilPlots(saveData.World.SoilPlots, offlineSeconds);
+                }
+
+                Debug.Log($"[SaveManager] Full world loaded successfully from: {path}");
                 OnGameLoaded?.Invoke(saveData);
                 return true;
             }
             catch (Exception ex)
             {
-                Debug.LogError($"[SaveManager] Failed to load save file (corrupt or invalid JSON): {ex.Message}");
-                // Preserve corrupt file for debugging
+                Debug.LogError($"[SaveManager] Failed to load save file: {ex.Message}");
                 try
                 {
                     string corruptBackupPath = path + ".corrupt";
@@ -309,9 +405,91 @@ namespace FarmASU.Core
                     File.Copy(path, corruptBackupPath);
                 }
                 catch { }
-
                 return false;
             }
+        }
+
+        private static void RestorePlacedStructures(BuildMenuUI buildMenu, PlacedStructureSaveData[] savedStructures)
+        {
+            // Clear existing runtime-placed structures before respawning
+            RemovableStructure[] existing = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (buildMenu == null || savedStructures == null) return;
+
+            for (int i = 0; i < savedStructures.Length; i++)
+            {
+                PlacedStructureSaveData s = savedStructures[i];
+                if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
+                buildMenu.SpawnSavedStructure(s.StructureId, s.Position, s.RotationY);
+            }
+        }
+
+        private static void RestoreSoilPlots(SoilPlotSaveData[] savedPlots, float offlineElapsedSeconds)
+        {
+            // Clear existing soil plots before respawning
+            FarmSoilPlot[] existing = FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (savedPlots == null || savedPlots.Length == 0) return;
+
+            SoilPlotPlacer placer = SoilPlotPlacer.Instance != null
+                ? SoilPlotPlacer.Instance
+                : FindAnyObjectByType<SoilPlotPlacer>(FindObjectsInactive.Include);
+            if (placer == null) return;
+
+            for (int i = 0; i < savedPlots.Length; i++)
+            {
+                SoilPlotSaveData sp = savedPlots[i];
+                if (sp == null) continue;
+
+                GameObject plotObj = placer.SpawnSoilPlotInstance(sp.Position, Quaternion.Euler(0f, sp.RotationY, 0f));
+                if (plotObj == null) continue;
+
+                FarmSoilPlot plot = plotObj.GetComponent<FarmSoilPlot>();
+                if (plot != null)
+                {
+                    plot.RestoreSavedState((SoilPlotState)sp.State, sp.PlantedCropId, sp.ElapsedGrowthSeconds);
+                    if (offlineElapsedSeconds > 0f)
+                    {
+                        plot.AdvanceGrowth(offlineElapsedSeconds);
+                    }
+                }
+            }
+        }
+
+        private static InventorySlotSaveData[] ConvertStorageDict(IReadOnlyDictionary<string, int> dict)
+        {
+            if (dict == null || dict.Count == 0) return Array.Empty<InventorySlotSaveData>();
+            List<InventorySlotSaveData> list = new List<InventorySlotSaveData>(dict.Count);
+            foreach (var kv in dict)
+            {
+                if (!string.IsNullOrEmpty(kv.Key) && kv.Value > 0)
+                {
+                    list.Add(new InventorySlotSaveData(kv.Key, kv.Value));
+                }
+            }
+            return list.ToArray();
+        }
+
+        private static List<KeyValuePair<string, int>> ToKeyValuePairs(InventorySlotSaveData[] arr)
+        {
+            List<KeyValuePair<string, int>> list = new List<KeyValuePair<string, int>>();
+            if (arr == null) return list;
+            for (int i = 0; i < arr.Length; i++)
+            {
+                if (arr[i] != null && !string.IsNullOrEmpty(arr[i].ItemId) && arr[i].Quantity > 0)
+                {
+                    list.Add(new KeyValuePair<string, int>(arr[i].ItemId, arr[i].Quantity));
+                }
+            }
+            return list;
         }
 
         #region Testing Helpers

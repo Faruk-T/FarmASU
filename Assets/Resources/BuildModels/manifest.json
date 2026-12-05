@@ -1,0 +1,1313 @@
+{
+  "items": [
+    {
+      "id": "fence_post_single",
+      "replaceId": "corner_post",
+      "displayName": "Bahçe Çiti (Tek)",
+      "category": 0,
+      "woodCost": 3,
+      "stoneCost": 0,
+      "wheatCost": 0,
+      "goldCost": 8,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        0.25,
+        1.24,
+        0.25
+      ],
+      "modelResourcePath": "BuildModels/fence_post_single/fence_post_single",
+      "iconResourcePath": "BuildModels/fence_post_single/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/fence_post_single/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/fence_post_single/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.85,
+          "smoothness": 0.56
+        }
+      ]
+    },
+    {
+      "id": "fence_gate_wood",
+      "replaceId": "fence_gate",
+      "displayName": "Çit Kapısı",
+      "category": 0,
+      "woodCost": 6,
+      "stoneCost": 0,
+      "wheatCost": 0,
+      "goldCost": 20,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        2.008,
+        1.34,
+        0.25
+      ],
+      "modelResourcePath": "BuildModels/fence_gate_wood/fence_gate_wood",
+      "iconResourcePath": "BuildModels/fence_gate_wood/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/fence_gate_wood/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/fence_gate_wood/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.85,
+          "smoothness": 0.56
+        }
+      ],
+      "doors": [
+        {
+          "name": "door_left",
+          "resourcePath": "BuildModels/fence_gate_wood/door_left",
+          "hingeLocalPos": [
+            -0.84,
+            0.0,
+            0.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -95.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_right",
+          "resourcePath": "BuildModels/fence_gate_wood/door_right",
+          "hingeLocalPos": [
+            0.84,
+            0.0,
+            0.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "raised_garden_bed",
+      "replaceId": "",
+      "displayName": "Yükseltilmiş Sebze Yatağı",
+      "category": 1,
+      "woodCost": 8,
+      "stoneCost": 2,
+      "wheatCost": 0,
+      "goldCost": 35,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        2.014,
+        0.473,
+        1.014
+      ],
+      "modelResourcePath": "BuildModels/raised_garden_bed/raised_garden_bed",
+      "iconResourcePath": "BuildModels/raised_garden_bed/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/raised_garden_bed/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/raised_garden_bed/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.08
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "",
+          "texResourcePath": "",
+          "color": [
+            0.4627450980392157,
+            0.4627450980392157,
+            0.48627450980392156,
+            1.0
+          ],
+          "metallic": 0.85,
+          "smoothness": 0.58
+        }
+      ]
+    },
+    {
+      "id": "sprinkler_basic",
+      "replaceId": "",
+      "displayName": "Sulama Fıskiyesi",
+      "category": 1,
+      "woodCost": 2,
+      "stoneCost": 4,
+      "wheatCost": 0,
+      "goldCost": 65,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        0.322,
+        0.463,
+        0.25
+      ],
+      "modelResourcePath": "BuildModels/sprinkler_basic/sprinkler_basic",
+      "iconResourcePath": "BuildModels/sprinkler_basic/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/sprinkler_basic/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.72,
+          "smoothness": 0.44
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/sprinkler_basic/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.8,
+          "smoothness": 0.6
+        }
+      ]
+    },
+    {
+      "id": "watering_trough",
+      "replaceId": "water_trough",
+      "displayName": "Sulama Yalağı",
+      "category": 1,
+      "woodCost": 6,
+      "stoneCost": 8,
+      "wheatCost": 0,
+      "goldCost": 60,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        1.679,
+        0.62,
+        0.72
+      ],
+      "modelResourcePath": "BuildModels/watering_trough/watering_trough",
+      "iconResourcePath": "BuildModels/watering_trough/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/watering_trough/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.2
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/watering_trough/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.82,
+          "smoothness": 0.55
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/watering_trough/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            0.8784313725490196
+          ],
+          "metallic": 0.05,
+          "smoothness": 0.88
+        }
+      ]
+    },
+    {
+      "id": "compost_barrel",
+      "replaceId": "compost_bin",
+      "displayName": "Gübre Varili",
+      "category": 1,
+      "woodCost": 10,
+      "stoneCost": 2,
+      "wheatCost": 4,
+      "goldCost": 45,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        0.774,
+        1.07,
+        0.73
+      ],
+      "modelResourcePath": "BuildModels/compost_barrel/compost_barrel",
+      "iconResourcePath": "BuildModels/compost_barrel/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/compost_barrel/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/compost_barrel/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.82,
+          "smoothness": 0.52
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/compost_barrel/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.08
+        }
+      ]
+    },
+    {
+      "id": "harvest_wheelbarrow",
+      "replaceId": "",
+      "displayName": "El Arabası",
+      "category": 1,
+      "woodCost": 10,
+      "stoneCost": 4,
+      "wheatCost": 0,
+      "goldCost": 55,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        0.706,
+        0.732,
+        1.546
+      ],
+      "modelResourcePath": "BuildModels/harvest_wheelbarrow/harvest_wheelbarrow",
+      "iconResourcePath": "BuildModels/harvest_wheelbarrow/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/harvest_wheelbarrow/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.25,
+          "smoothness": 0.48
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/harvest_wheelbarrow/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.2
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/harvest_wheelbarrow/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.72,
+          "smoothness": 0.44
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/harvest_wheelbarrow/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        }
+      ]
+    },
+    {
+      "id": "farm_scarecrow",
+      "replaceId": "",
+      "displayName": "Korkuluk",
+      "category": 1,
+      "woodCost": 5,
+      "stoneCost": 0,
+      "wheatCost": 10,
+      "goldCost": 50,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        1.685,
+        2.04,
+        0.644
+      ],
+      "modelResourcePath": "BuildModels/farm_scarecrow/farm_scarecrow",
+      "iconResourcePath": "BuildModels/farm_scarecrow/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/farm_scarecrow/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.15
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/farm_scarecrow/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.1
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/farm_scarecrow/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.08
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/farm_scarecrow/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        }
+      ]
+    },
+    {
+      "id": "stone_path_tile",
+      "replaceId": "stone_path",
+      "displayName": "Taş Yol",
+      "category": 3,
+      "woodCost": 0,
+      "stoneCost": 3,
+      "wheatCost": 0,
+      "goldCost": 5,
+      "alignToSlope": true,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        2.0,
+        0.08,
+        2.0
+      ],
+      "modelResourcePath": "BuildModels/stone_path_tile/stone_path_tile",
+      "iconResourcePath": "BuildModels/stone_path_tile/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/stone_path_tile/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.1
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/stone_path_tile/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.22
+        }
+      ]
+    },
+    {
+      "id": "lantern_post_iron",
+      "replaceId": "lantern_post",
+      "displayName": "Fener Direği",
+      "category": 3,
+      "woodCost": 6,
+      "stoneCost": 4,
+      "wheatCost": 0,
+      "goldCost": 45,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        0.268,
+        2.59,
+        0.765
+      ],
+      "modelResourcePath": "BuildModels/lantern_post_iron/lantern_post_iron",
+      "iconResourcePath": "BuildModels/lantern_post_iron/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/lantern_post_iron/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/lantern_post_iron/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.85,
+          "smoothness": 0.56
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/lantern_post_iron/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.75
+        }
+      ]
+    },
+    {
+      "id": "merchant_shop",
+      "replaceId": "",
+      "displayName": "Tüccar Mağazası",
+      "category": 2,
+      "woodCost": 45,
+      "stoneCost": 20,
+      "wheatCost": 0,
+      "goldCost": 250,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        4.543,
+        3.847,
+        3.561
+      ],
+      "modelResourcePath": "BuildModels/merchant_shop/merchant_shop",
+      "iconResourcePath": "BuildModels/merchant_shop/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.2
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.1
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.72,
+          "smoothness": 0.44
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/merchant_shop/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.18
+        }
+      ]
+    },
+    {
+      "id": "barn_custom",
+      "replaceId": "barn",
+      "displayName": "Ambar",
+      "category": 2,
+      "woodCost": 50,
+      "stoneCost": 20,
+      "wheatCost": 0,
+      "goldCost": 250,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        4.96,
+        4.85,
+        5.28
+      ],
+      "modelResourcePath": "BuildModels/barn_custom/barn_custom",
+      "iconResourcePath": "BuildModels/barn_custom/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.82,
+          "smoothness": 0.62
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.1
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.22
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.05,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/barn_custom/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.2
+        }
+      ],
+      "doors": [
+        {
+          "name": "door_left",
+          "resourcePath": "BuildModels/barn_custom/door_left",
+          "hingeLocalPos": [
+            -0.9,
+            0.0,
+            2.34
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -105.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_right",
+          "resourcePath": "BuildModels/barn_custom/door_right",
+          "hingeLocalPos": [
+            0.9,
+            0.0,
+            2.34
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            105.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "barn_custom_interior",
+      "replaceId": "",
+      "displayName": "Ambar (İç Kısım)",
+      "category": 2,
+      "woodCost": 50,
+      "stoneCost": 20,
+      "wheatCost": 0,
+      "goldCost": 250,
+      "alignToSlope": false,
+      "hiddenFromCatalog": true,
+      "worldSize": [
+        4.96,
+        4.85,
+        5.08
+      ],
+      "modelResourcePath": "BuildModels/barn_custom_interior/barn_custom_interior",
+      "iconResourcePath": "BuildModels/barn_custom_interior/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.2
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.22
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.05,
+          "smoothness": 0.18
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.82,
+          "smoothness": 0.62
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/barn_custom_interior/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.1
+        }
+      ]
+    },
+    {
+      "id": "silo",
+      "replaceId": "",
+      "displayName": "Tahıl Silosu",
+      "category": 2,
+      "woodCost": 30,
+      "stoneCost": 40,
+      "wheatCost": 0,
+      "goldCost": 320,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        3.159,
+        5.46,
+        3.339
+      ],
+      "modelResourcePath": "BuildModels/silo/silo",
+      "iconResourcePath": "BuildModels/silo/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/silo/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.78,
+          "smoothness": 0.58
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/silo/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.85,
+          "smoothness": 0.66
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/silo/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.92,
+          "smoothness": 0.78
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/silo/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.14
+        }
+      ]
+    },
+    {
+      "id": "chicken_coop_custom",
+      "replaceId": "",
+      "displayName": "Tavuk Kümesi",
+      "category": 2,
+      "woodCost": 30,
+      "stoneCost": 10,
+      "wheatCost": 0,
+      "goldCost": 180,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        7.02,
+        3.588,
+        4.827
+      ],
+      "modelResourcePath": "BuildModels/chicken_coop_custom/chicken_coop_custom",
+      "iconResourcePath": "BuildModels/chicken_coop_custom/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.24
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.28
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.72,
+          "smoothness": 0.62
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.35
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.75,
+          "smoothness": 0.58
+        },
+        {
+          "matName": "Mat_6",
+          "texFile": "tex_6.png",
+          "texResourcePath": "BuildModels/chicken_coop_custom/tex_6",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        }
+      ],
+      "doors": [
+        {
+          "name": "door_gate",
+          "resourcePath": "BuildModels/chicken_coop_custom/door_gate",
+          "hingeLocalPos": [
+            0.58,
+            0.0,
+            0.98
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "animal_barn_custom",
+      "replaceId": "",
+      "displayName": "Hayvan Ahırı",
+      "category": 2,
+      "woodCost": 55,
+      "stoneCost": 25,
+      "wheatCost": 0,
+      "goldCost": 320,
+      "alignToSlope": false,
+      "hiddenFromCatalog": false,
+      "worldSize": [
+        6.289,
+        6.51,
+        10.236
+      ],
+      "modelResourcePath": "BuildModels/animal_barn_custom/animal_barn_custom",
+      "iconResourcePath": "BuildModels/animal_barn_custom/icon",
+      "materials": [
+        {
+          "matName": "Mat_0",
+          "texFile": "tex_0.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_0",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.22
+        },
+        {
+          "matName": "Mat_1",
+          "texFile": "tex_1.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_1",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.35
+        },
+        {
+          "matName": "Mat_2",
+          "texFile": "tex_2.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_2",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.78,
+          "smoothness": 0.64
+        },
+        {
+          "matName": "Mat_3",
+          "texFile": "tex_3.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_3",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.26
+        },
+        {
+          "matName": "Mat_4",
+          "texFile": "tex_4.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_4",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.12
+        },
+        {
+          "matName": "Mat_5",
+          "texFile": "tex_5.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_5",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.0,
+          "smoothness": 0.14
+        },
+        {
+          "matName": "Mat_6",
+          "texFile": "tex_6.png",
+          "texResourcePath": "BuildModels/animal_barn_custom/tex_6",
+          "color": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "metallic": 0.65,
+          "smoothness": 0.55
+        }
+      ],
+      "doors": [
+        {
+          "name": "door_back_left",
+          "resourcePath": "BuildModels/animal_barn_custom/door_back_left",
+          "hingeLocalPos": [
+            -1.2,
+            0.0,
+            -4.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            95.0,
+            0.0
+          ]
+        },
+        {
+          "name": "door_back_right",
+          "resourcePath": "BuildModels/animal_barn_custom/door_back_right",
+          "hingeLocalPos": [
+            1.2,
+            0.0,
+            -4.0
+          ],
+          "closedEuler": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "openEuler": [
+            0.0,
+            -95.0,
+            0.0
+          ]
+        }
+      ]
+    }
+  ]
+}

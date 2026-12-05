@@ -17,6 +17,7 @@ namespace FarmASU.UI
             ("barley_seed", 12),
             ("corn_seed", 18),
             ("tomato_seed", 20),
+            ("sugarcane_seed", 22),
             ("strawberry", 40),
             ("wool", 110),
         };
