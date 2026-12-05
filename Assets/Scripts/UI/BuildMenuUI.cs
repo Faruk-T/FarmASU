@@ -120,7 +120,17 @@ namespace FarmASU.UI
 
         public bool IsOpen => _isBuildModeOpen || (_menuRoot != null && _menuRoot.activeSelf);
         public bool IsPlacing => _selectedBuildItem != null;
+        public bool IsRemoving => _isRemoveMode;
         public bool IsCatalogOpen => _catalogOverlayRoot != null && _catalogOverlayRoot.activeSelf;
+
+        private bool _isRemoveMode;
+        private bool _openedDirectlyForRemove;
+        private GameObject _highlightedTarget;
+        private readonly Dictionary<Renderer, Material[]> _savedTargetMaterials = new Dictionary<Renderer, Material[]>();
+        private Material _removeHighlightMat;
+        private Button _removeModeButton;
+        private GameObject _removeBannerRoot;
+        private TextMeshProUGUI _removeBannerText;
 
         private void Awake()
         {
@@ -173,9 +183,51 @@ namespace FarmASU.UI
 
         private void Update()
         {
+            Keyboard kb = Keyboard.current;
+
+            // Global [X] shortcut to toggle Structure Remove Mode from gameplay or Build Menu
+            if (kb != null && kb.xKey.wasPressedThisFrame)
+            {
+                bool rebinding = (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) ||
+                                 (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind);
+                if (!rebinding)
+                {
+                    if (_isRemoveMode)
+                    {
+                        ExitRemoveMode(reopenMenu: !_openedDirectlyForRemove);
+                        if (_openedDirectlyForRemove)
+                        {
+                            _openedDirectlyForRemove = false;
+                            if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                            else Close();
+                        }
+                        return;
+                    }
+                    else if (IsOpen)
+                    {
+                        _openedDirectlyForRemove = false;
+                        EnterRemoveMode();
+                        return;
+                    }
+                    else if (UIManager.Instance == null || !UIManager.Instance.IsAnyModalOpen)
+                    {
+                        _openedDirectlyForRemove = true;
+                        if (UIManager.Instance != null) UIManager.Instance.OpenModal(this);
+                        else Open();
+                        EnterRemoveMode();
+                        return;
+                    }
+                }
+            }
+
             if (!IsOpen) return;
 
-            Keyboard kb = Keyboard.current;
+            if (_isRemoveMode)
+            {
+                UpdateRemoveModeLoop();
+                return;
+            }
+
             if (kb != null && kb.tabKey.wasPressedThisFrame)
             {
                 ToggleCategoryCatalog();
@@ -257,6 +309,7 @@ namespace FarmASU.UI
 
             LoadExternalBuildModelsFromResources();
             EnsureCatalogBadgeOnBottomBar();
+            EnsureRemoveModeButtonOnBottomBar();
         }
 
         public void Open()
@@ -277,6 +330,8 @@ namespace FarmASU.UI
 
         public void Close()
         {
+            ExitRemoveMode(reopenMenu: false);
+            _openedDirectlyForRemove = false;
             _isBuildModeOpen = false;
             CloseCategoryCatalog();
             CancelPlacement();
@@ -313,6 +368,19 @@ namespace FarmASU.UI
             if (IsCatalogOpen)
             {
                 CloseCategoryCatalog();
+                return true;
+            }
+
+            if (_isRemoveMode)
+            {
+                bool closeAll = _openedDirectlyForRemove;
+                ExitRemoveMode(reopenMenu: !closeAll);
+                _openedDirectlyForRemove = false;
+                if (closeAll)
+                {
+                    if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                    else Close();
+                }
                 return true;
             }
 
@@ -748,6 +816,7 @@ namespace FarmASU.UI
                 placedPrefab.SetActive(true);
                 GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, alignToSlope);
                 AttachStructureInteractionIfApplicable(placedPrefab, _selectedBuildItem.Id);
+                AttachRemovableMetadata(placedPrefab, _selectedBuildItem);
             }
             else
             {
@@ -764,6 +833,8 @@ namespace FarmASU.UI
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", _selectedBuildItem.StructureColor);
                     r.sharedMaterial = mat;
                 }
+
+                AttachRemovableMetadata(placed, _selectedBuildItem);
             }
 
             ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} inşa edildi!", ToastType.Success, _selectedBuildItem.Icon);
@@ -1929,6 +2000,341 @@ namespace FarmASU.UI
             shopInstance.SetActive(true);
             GroundStructureBottomAndEnsureCollider(shopInstance, groundPos, isFlatGroundTile: false);
             AttachStructureInteractionIfApplicable(shopInstance, "merchant_shop");
+        }
+
+        #endregion
+
+        #region Structure Remove Mode ([X] + 100% Full Refund)
+
+        private static void AttachRemovableMetadata(GameObject target, BuildItemDef def)
+        {
+            if (target == null || def == null) return;
+            RemovableStructure rem = target.GetComponent<RemovableStructure>();
+            if (rem == null) rem = target.AddComponent<RemovableStructure>();
+            rem.ConfigureRefund(
+                def.Id,
+                def.DisplayName,
+                def.WoodCost,
+                def.StoneCost,
+                def.WheatCost,
+                def.GoldCost,
+                def.InventoryItemId,
+                def.InventoryItemCost);
+        }
+
+        private void EnsureRemoveModeButtonOnBottomBar()
+        {
+            if (_removeModeButton != null || _menuRoot == null) return;
+
+            GameObject btnObj = new GameObject("RemoveModeButton", typeof(RectTransform), typeof(Image), typeof(Button));
+            btnObj.transform.SetParent(_menuRoot.transform, false);
+
+            RectTransform rt = btnObj.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-232f, 34f);
+            rt.sizeDelta = new Vector2(176f, 34f);
+
+            Image bg = btnObj.GetComponent<Image>();
+            bg.color = new Color32(148, 44, 34, 245);
+            Outline outline = btnObj.AddComponent<Outline>();
+            outline.effectColor = new Color32(236, 188, 92, 230);
+            outline.effectDistance = new Vector2(1.5f, -1.5f);
+
+            GameObject labelGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            labelGo.transform.SetParent(btnObj.transform, false);
+            RectTransform lrt = labelGo.GetComponent<RectTransform>();
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = new Vector2(6f, 2f);
+            lrt.offsetMax = new Vector2(-6f, -2f);
+
+            TextMeshProUGUI tmp = labelGo.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            if (refTmp != null && refTmp.font != null) tmp.font = refTmp.font;
+            tmp.text = "Yapı Kaldır [X]";
+            tmp.fontSize = 14f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = Color.white;
+            tmp.raycastTarget = false;
+
+            _removeModeButton = btnObj.GetComponent<Button>();
+            _removeModeButton.targetGraphic = bg;
+            _removeModeButton.onClick.AddListener(() =>
+            {
+                _openedDirectlyForRemove = false;
+                EnterRemoveMode();
+            });
+        }
+
+        private void EnsureRemoveBanner()
+        {
+            if (_removeBannerRoot != null) return;
+
+            Canvas hostCanvas = GetComponentInParent<Canvas>();
+            if (hostCanvas == null) hostCanvas = FindAnyObjectByType<Canvas>();
+            if (hostCanvas == null) return;
+
+            _removeBannerRoot = new GameObject("RemoveModeHintBanner", typeof(RectTransform), typeof(Image));
+            _removeBannerRoot.transform.SetParent(hostCanvas.transform, false);
+
+            RectTransform rt = _removeBannerRoot.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 1f);
+            rt.anchorMax = new Vector2(0.5f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, -18f);
+            rt.sizeDelta = new Vector2(760f, 44f);
+
+            Image bg = _removeBannerRoot.GetComponent<Image>();
+            bg.color = new Color32(118, 28, 24, 232);
+            bg.raycastTarget = false;
+            Outline outline = _removeBannerRoot.AddComponent<Outline>();
+            outline.effectColor = new Color32(236, 178, 86, 235);
+            outline.effectDistance = new Vector2(2f, -2f);
+
+            GameObject txtGo = new GameObject("BannerText", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(_removeBannerRoot.transform, false);
+            RectTransform trt = txtGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = new Vector2(14f, 4f);
+            trt.offsetMax = new Vector2(-14f, -4f);
+
+            _removeBannerText = txtGo.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            if (refTmp != null && refTmp.font != null) _removeBannerText.font = refTmp.font;
+            _removeBannerText.alignment = TextAlignmentOptions.Center;
+            _removeBannerText.fontStyle = FontStyles.Bold;
+            _removeBannerText.enableAutoSizing = true;
+            _removeBannerText.fontSizeMin = 12f;
+            _removeBannerText.fontSizeMax = 16f;
+            _removeBannerText.color = Color.white;
+            _removeBannerText.raycastTarget = false;
+            _removeBannerRoot.SetActive(false);
+        }
+
+        public void EnterRemoveMode()
+        {
+            CancelPlacement();
+            CloseCategoryCatalog();
+
+            _isRemoveMode = true;
+            if (_menuRoot != null) _menuRoot.SetActive(false);
+            if (_placementHintBarRoot != null) _placementHintBarRoot.SetActive(false);
+
+            EnsureRemoveBanner();
+            if (_removeBannerRoot != null) _removeBannerRoot.SetActive(true);
+            UpdateRemoveBannerText(null);
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.RefreshInputLockState();
+            }
+        }
+
+        public void ExitRemoveMode(bool reopenMenu = true)
+        {
+            if (!_isRemoveMode && _highlightedTarget == null) return;
+
+            _isRemoveMode = false;
+            ClearRemoveHighlight();
+
+            if (_removeBannerRoot != null) _removeBannerRoot.SetActive(false);
+
+            if (reopenMenu && _isBuildModeOpen && _menuRoot != null)
+            {
+                _menuRoot.SetActive(true);
+                RefreshCards();
+            }
+
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.RefreshInputLockState();
+            }
+        }
+
+        private void UpdateRemoveModeLoop()
+        {
+            UpdateRemoveHighlight();
+
+            Mouse mouse = Mouse.current;
+            if (mouse == null) return;
+
+            if (mouse.rightButton.wasPressedThisFrame)
+            {
+                bool closeAll = _openedDirectlyForRemove;
+                ExitRemoveMode(reopenMenu: !closeAll);
+                _openedDirectlyForRemove = false;
+                if (closeAll)
+                {
+                    if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                    else Close();
+                }
+                return;
+            }
+
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject())
+                {
+                    return;
+                }
+                TryRemoveHighlightedTarget();
+            }
+        }
+
+        private void UpdateRemoveHighlight()
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+            {
+                ClearRemoveHighlight();
+                UpdateRemoveBannerText(null);
+                return;
+            }
+
+            Ray ray = new Ray(cam.transform.position, cam.transform.forward);
+            RaycastHit[] hits = Physics.RaycastAll(ray, 25f, ~0, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+
+            GameObject foundTarget = null;
+            string targetLabel = null;
+
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (col is TerrainCollider) continue;
+                if (col.GetComponentInParent<PlayerController>() != null) continue;
+
+                RemovableStructure rem = col.GetComponentInParent<RemovableStructure>();
+                if (rem != null)
+                {
+                    foundTarget = rem.gameObject;
+                    targetLabel = rem.DisplayName;
+                    break;
+                }
+
+                FarmSoilPlot plot = col.GetComponentInParent<FarmSoilPlot>();
+                if (plot != null)
+                {
+                    foundTarget = plot.gameObject;
+                    targetLabel = plot.HasPlantedCrop ? $"Toprak ({plot.CropDisplayName})" : "Toprak";
+                    break;
+                }
+            }
+
+            if (foundTarget != _highlightedTarget)
+            {
+                ClearRemoveHighlight();
+                if (foundTarget != null)
+                {
+                    SetRemoveHighlight(foundTarget);
+                }
+            }
+
+            UpdateRemoveBannerText(targetLabel);
+        }
+
+        private void TryRemoveHighlightedTarget()
+        {
+            if (_highlightedTarget == null)
+            {
+                ToastNotificationUI.Show("Kaldırılabilir bir yapıya veya toprağa nişan al!", ToastType.Info);
+                return;
+            }
+
+            GameObject target = _highlightedTarget;
+            ClearRemoveHighlight();
+
+            ItemDatabase itemDb = _hotbarRef != null ? _hotbarRef.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+
+            RemovableStructure rem = target.GetComponent<RemovableStructure>();
+            if (rem != null)
+            {
+                string name = rem.DisplayName;
+                string refundText = rem.GrantFullRefund(_inventory, itemDb, ClockAndGoldHUD.Instance);
+                Destroy(target);
+                ToastNotificationUI.Show($"{name} kaldırıldı{refundText}", ToastType.Success);
+                return;
+            }
+
+            FarmSoilPlot plot = target.GetComponent<FarmSoilPlot>();
+            if (plot != null)
+            {
+                if (_inventory != null && itemDb != null)
+                {
+                    ItemDefinition soilDef = itemDb.GetItem(SoilPlotPlacer.DrySoilItemId);
+                    if (soilDef != null)
+                    {
+                        int unadded = _inventory.TryAddItem(soilDef, 1);
+                        if (unadded > 0)
+                        {
+                            FarmStorageManager.Instance?.TryDeposit(FarmStorageKind.Barn, soilDef.Id, unadded);
+                        }
+                    }
+                }
+
+                Destroy(target);
+                ToastNotificationUI.Show("Toprak kaldırıldı (+1 Toprak iade)", ToastType.Success);
+            }
+        }
+
+        private void SetRemoveHighlight(GameObject target)
+        {
+            _highlightedTarget = target;
+            _savedTargetMaterials.Clear();
+
+            if (_removeHighlightMat == null)
+            {
+                Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                _removeHighlightMat = new Material(sh);
+                Color redTint = new Color(0.92f, 0.22f, 0.18f, 1f);
+                if (_removeHighlightMat.HasProperty("_BaseColor")) _removeHighlightMat.SetColor("_BaseColor", redTint);
+                _removeHighlightMat.color = redTint;
+            }
+
+            Renderer[] rends = target.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < rends.Length; i++)
+            {
+                Renderer r = rends[i];
+                if (r == null) continue;
+                Material[] orig = r.sharedMaterials;
+                _savedTargetMaterials[r] = orig;
+
+                Material[] redMats = new Material[orig.Length];
+                for (int m = 0; m < redMats.Length; m++) redMats[m] = _removeHighlightMat;
+                r.sharedMaterials = redMats;
+            }
+        }
+
+        private void ClearRemoveHighlight()
+        {
+            foreach (var kv in _savedTargetMaterials)
+            {
+                if (kv.Key != null)
+                {
+                    kv.Key.sharedMaterials = kv.Value;
+                }
+            }
+            _savedTargetMaterials.Clear();
+            _highlightedTarget = null;
+        }
+
+        private void UpdateRemoveBannerText(string hoveredTargetName)
+        {
+            if (_removeBannerText == null) return;
+
+            if (!string.IsNullOrEmpty(hoveredTargetName))
+            {
+                _removeBannerText.text = $"KALDIR: {hoveredTargetName} (%100 İade)  •  [Sol Tık] Kaldır  •  [Sağ Tık / X / ESC] Çık";
+            }
+            else
+            {
+                _removeBannerText.text = "YAPI KALDIRMA MODU  •  Yapıya veya Toprağa Bakıp [Sol Tık] Yap  •  [Sağ Tık / X / ESC] Çık";
+            }
         }
 
         #endregion

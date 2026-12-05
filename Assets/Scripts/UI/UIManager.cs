@@ -261,7 +261,7 @@ namespace FarmASU.UI
                 && _openModals.Count == 1
                 && BuildMenuUI.Instance != null
                 && ReferenceEquals(_openModals[0], BuildMenuUI.Instance)
-                && BuildMenuUI.Instance.IsPlacing;
+                && (BuildMenuUI.Instance.IsPlacing || BuildMenuUI.Instance.IsRemoving);
 
             bool lockGameplay = modalOpen && !isBuildPlacingOnly;
 
