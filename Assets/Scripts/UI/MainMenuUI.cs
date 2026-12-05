@@ -55,6 +55,23 @@ namespace FarmASU.UI
             Time.timeScale = 1f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            EnsureMenuCanvasVisible();
+        }
+
+        private static void EnsureMenuCanvasVisible()
+        {
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                Canvas canvas = canvases[i];
+                if (canvas == null || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+
+                Transform root = canvas.transform;
+                if (root.localScale.sqrMagnitude < 0.001f)
+                {
+                    root.localScale = Vector3.one;
+                }
+            }
         }
 
         private void Start()

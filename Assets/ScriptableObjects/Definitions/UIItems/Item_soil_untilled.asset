@@ -13,9 +13,9 @@ MonoBehaviour:
   m_Name: Item_soil_untilled
   m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
   _id: soil_untilled
-  _displayName: Kuru Toprak Parseli
+  _displayName: Toprak
   _category: 3
-  _description: "T\xFCccar'dan al\u0131nan ham kuru toprak. Eline al\u0131p Sol T\u0131k ile yere koy, sonra \xC7apa ile \xE7apala."
+  _description: "T\xFCccar'dan al\u0131nan ham toprak. Eline al\u0131p Sol T\u0131k ile yere koy, sonra \xC7apa ile \xE7apala."
   _icon: {fileID: 21300000, guid: f72e8ba849fcadd4390ee32dc7e7d872, type: 3}
   _heldPrefab: {fileID: 790353538175196914, guid: 32da4c94825fb6c49b2fa24c907bf85b, type: 3}
   _maxStack: 99

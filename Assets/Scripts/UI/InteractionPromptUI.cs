@@ -13,7 +13,7 @@ namespace FarmASU.UI
     /// Rustic wooden HUD interaction badge ("[E] Toprağı Sür") with 3D keycap and brass corner brackets.
     /// Responds to PlayerInteractionDetector targets as well as direct mouse click / [E] key in sandbox scenes.
     /// </summary>
-    public class InteractionPromptUI : MonoBehaviour, IPointerClickHandler
+    public class InteractionPromptUI : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         public static InteractionPromptUI Instance { get; private set; }
 
@@ -23,6 +23,9 @@ namespace FarmASU.UI
         [SerializeField] private TextMeshProUGUI _actionText;
         [SerializeField] private TextMeshProUGUI _keyBadgeText;
         [SerializeField] private Image _promptBackground;
+
+        private InteractHoldRingView _keyHoldRing;
+        private Transform _keyBadgeRoot;
 
         [Header("Animation")]
         [SerializeField] private float _fadeSpeed = 12.0f;
@@ -50,6 +53,13 @@ namespace FarmASU.UI
             if (_detector != null)
             {
                 _detector.OnTargetChanged += OnTargetChanged;
+                _detector.OnHoldProgressChanged += OnHoldProgressChanged;
+            }
+
+            _keyBadgeRoot = _keyBadgeText != null ? _keyBadgeText.transform.parent : transform;
+            if (_keyBadgeRoot != null)
+            {
+                _keyHoldRing = InteractHoldRingView.InstallOnKeycap(_keyBadgeRoot, _keyBadgeText);
             }
 
             if (_canvasGroup != null && string.IsNullOrEmpty(_overridePrompt))
@@ -81,6 +91,15 @@ namespace FarmASU.UI
             if (_detector != null)
             {
                 _detector.OnTargetChanged -= OnTargetChanged;
+                _detector.OnHoldProgressChanged -= OnHoldProgressChanged;
+            }
+        }
+
+        private void OnHoldProgressChanged(float progress01)
+        {
+            if (_keyHoldRing != null)
+            {
+                _keyHoldRing.SetProgress01(progress01);
             }
         }
 
@@ -118,17 +137,6 @@ namespace FarmASU.UI
                 transform.localScale = Vector3.one;
             }
 
-            if (shouldShow && _overrideAction != null && _detector == null)
-            {
-                if (SettingsUI.Instance == null || !SettingsUI.Instance.IsWaitingForRebind)
-                {
-                    Keyboard kb = Keyboard.current;
-                    if (kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].wasPressedThisFrame)
-                    {
-                        TriggerPromptAction();
-                    }
-                }
-            }
         }
 
         /// <summary>
@@ -146,24 +154,30 @@ namespace FarmASU.UI
             }
         }
 
-        public void TriggerPromptAction()
+        public void OnPointerDown(PointerEventData eventData)
         {
-            _pressPulseTimer = 1f;
-
-            if (_detector != null && _detector.CurrentTarget != null)
+            if (eventData.button != PointerEventData.InputButton.Left) return;
+            if (_detector != null)
             {
-                _detector.TriggerInteract();
-                return;
+                _detector.SetPointerInteractHeld(true);
             }
-
-            _overrideAction?.Invoke();
         }
 
-        public void OnPointerClick(PointerEventData eventData)
+        public void OnPointerUp(PointerEventData eventData)
         {
-            if (eventData.button == PointerEventData.InputButton.Left)
+            if (_detector != null)
             {
-                TriggerPromptAction();
+                _detector.SetPointerInteractHeld(false);
+            }
+
+            _pressPulseTimer = 0.35f;
+        }
+
+        public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_detector != null)
+            {
+                _detector.SetPointerInteractHeld(false);
             }
         }
 
@@ -196,7 +210,7 @@ namespace FarmASU.UI
                 _actionText.fontSizeMin = 15f;
                 _actionText.fontSizeMax = 24f;
                 _actionText.textWrappingMode = TextWrappingModes.NoWrap;
-                _actionText.overflowMode = TextOverflowModes.Ellipsis;
+                _actionText.overflowMode = TextOverflowModes.Truncate;
                 _actionText.text = cleaned;
 
                 // Dynamically expand wooden plank width to fit longer prompts on a crisp single line

@@ -1,5 +1,4 @@
 using System;
-using FarmASU.Core;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
@@ -17,7 +16,7 @@ namespace FarmASU.Farming
     public class SoilPlotPlacer : MonoBehaviour
     {
         public const string DrySoilItemId = "soil_untilled";
-        private const float GridStep = 1.6f;
+        private const float GridStep = 1.50f;
 
         public static SoilPlotPlacer Instance { get; private set; }
 
@@ -98,14 +97,42 @@ namespace FarmASU.Farming
                     return;
                 }
 
-                bool canPlace = GameTestMode.UnlimitedResources ||
-                                (_inventory != null && _inventory.RemoveItem(DrySoilItemId, 1));
-                if (canPlace)
+                if (TryConsumeDrySoilAndSpawn(snapPos, Quaternion.identity))
                 {
-                    SpawnSoilPlotInstance(snapPos, Quaternion.identity);
-                    ToastNotificationUI.Show("Kuru Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
+                    ToastNotificationUI.Show("Toprak yerleştirildi! Çapa ile çapala.", ToastType.Success);
+                }
+                else
+                {
+                    ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
                 }
             }
+        }
+
+        public static bool IsPlacementBlocked(Vector3 groundedWorldPos)
+        {
+            if (FarmSoilPlot.IsGridCellOccupied(groundedWorldPos))
+            {
+                return true;
+            }
+
+            return IsPhysicsSpotBlocked(groundedWorldPos);
+        }
+
+        /// <summary>Spawns one plot after removing one dry-soil stack from inventory (always required).</summary>
+        public bool TryConsumeDrySoilAndSpawn(Vector3 worldPos, Quaternion rotation)
+        {
+            ResolveRefs();
+
+            if (_soilPlotPrefab == null) return false;
+            if (IsPlacementBlocked(worldPos)) return false;
+
+            if (_inventory == null || !_inventory.RemoveItem(DrySoilItemId, 1))
+            {
+                return false;
+            }
+
+            SpawnSoilPlotInstance(worldPos, rotation);
+            return true;
         }
 
         public GameObject SpawnSoilPlotInstance(Vector3 worldPos, Quaternion rotation)
@@ -174,6 +201,16 @@ namespace FarmASU.Farming
 
         private static bool IsSpotOccupied(Vector3 center)
         {
+            if (FarmSoilPlot.IsGridCellOccupied(center))
+            {
+                return true;
+            }
+
+            return IsPhysicsSpotBlocked(center);
+        }
+
+        private static bool IsPhysicsSpotBlocked(Vector3 center)
+        {
             Collider[] hits = Physics.OverlapBox(center + Vector3.up * 0.25f, new Vector3(0.65f, 0.35f, 0.65f));
             for (int i = 0; i < hits.Length; i++)
             {
@@ -184,6 +221,7 @@ namespace FarmASU.Farming
                 if (c.GetComponentInParent<FarmSoilPlot>() != null) return true;
                 if (!c.isTrigger) return true;
             }
+
             return false;
         }
 

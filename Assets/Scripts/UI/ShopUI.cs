@@ -72,6 +72,8 @@ namespace FarmASU.UI
         [SerializeField] private ShopCatalogItem[] _buyCatalog;
         [SerializeField] private ShopRowRefs[] _rowPool;
         [SerializeField] private GameObject _emptySellMessage;
+        [SerializeField] private ScrollRect _shopScrollRect;
+        [SerializeField] private RectTransform _shopScrollContent;
 
         [Header("System References")]
         [SerializeField] private InventoryController _inventory;
@@ -164,6 +166,9 @@ namespace FarmASU.UI
                 }
             }
 
+            EnsureFarmingBuyCatalog();
+            EnsureShopScrollSetup();
+
             if (_closeButton != null)
             {
                 _closeButton.onClick.RemoveAllListeners();
@@ -207,6 +212,25 @@ namespace FarmASU.UI
                         row.QuantitySlider.wholeNumbers = true;
                         row.QuantitySlider.onValueChanged.RemoveAllListeners();
                         row.QuantitySlider.onValueChanged.AddListener(val => SetRowQuantity(idx, Mathf.RoundToInt(val)));
+
+                        UIScrollRelay relay = row.QuantitySlider.GetComponent<UIScrollRelay>();
+                        if (relay == null)
+                        {
+                            relay = row.QuantitySlider.gameObject.AddComponent<UIScrollRelay>();
+                        }
+
+                        relay.SetTarget(_shopScrollRect);
+                    }
+
+                    if (row.Root != null && _shopScrollRect != null)
+                    {
+                        UIScrollRelay rowRelay = row.Root.GetComponent<UIScrollRelay>();
+                        if (rowRelay == null)
+                        {
+                            rowRelay = row.Root.AddComponent<UIScrollRelay>();
+                        }
+
+                        rowRelay.SetTarget(_shopScrollRect);
                     }
 
                     if (row.ActionButton != null)
@@ -238,6 +262,7 @@ namespace FarmASU.UI
             else gameObject.SetActive(true);
 
             transform.SetAsLastSibling();
+            RefreshShopScrollLayout();
             SelectTab(_activeTab);
         }
 
@@ -295,6 +320,8 @@ namespace FarmASU.UI
             {
                 PopulateSellRows();
             }
+
+            RefreshShopScrollLayout();
         }
 
         private void RefreshGoldHeader()
@@ -398,7 +425,6 @@ namespace FarmASU.UI
 
             if (row.ItemNameText != null) row.ItemNameText.text = item.DisplayName;
             if (row.UnitPriceText != null) row.UnitPriceText.text = $"{unitPrice}g";
-            if (row.MinQtyText != null) row.MinQtyText.text = "1";
             if (row.MaxQtyText != null) row.MaxQtyText.text = row.MaxQty.ToString();
             if (row.ActionButtonText != null) row.ActionButtonText.text = actionLabel;
 
@@ -409,7 +435,7 @@ namespace FarmASU.UI
                 row.QuantitySlider.SetValueWithoutNotify(row.SelectedQty);
             }
 
-            UpdateRowTotalText(row);
+            UpdateRowQuantityUi(row);
         }
 
         private void StepRowQuantity(int rowIdx, int delta)
@@ -433,15 +459,53 @@ namespace FarmASU.UI
                 row.QuantitySlider.SetValueWithoutNotify(row.SelectedQty);
             }
 
-            UpdateRowTotalText(row);
+            UpdateRowQuantityUi(row);
         }
 
-        private static void UpdateRowTotalText(ShopRowRefs row)
+        private static void UpdateRowQuantityUi(ShopRowRefs row)
         {
+            if (row.MinQtyText != null)
+            {
+                row.MinQtyText.text = row.SelectedQty.ToString();
+            }
+
             if (row.TotalPriceText != null)
             {
                 int total = row.UnitPrice * row.SelectedQty;
                 row.TotalPriceText.text = $"{total}g";
+            }
+        }
+
+        private void EnsureShopScrollSetup()
+        {
+            if (_shopScrollRect == null)
+            {
+                _shopScrollRect = GetComponentInChildren<ScrollRect>(true);
+            }
+
+            if (_shopScrollRect != null && _shopScrollContent == null)
+            {
+                _shopScrollContent = _shopScrollRect.content;
+            }
+
+            if (_shopScrollRect != null)
+            {
+                _shopScrollRect.scrollSensitivity = 28f;
+            }
+        }
+
+        private void RefreshShopScrollLayout()
+        {
+            EnsureShopScrollSetup();
+            if (_shopScrollContent == null)
+            {
+                return;
+            }
+
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_shopScrollContent);
+            if (_shopScrollRect != null)
+            {
+                _shopScrollRect.verticalNormalizedPosition = 1f;
             }
         }
 
@@ -507,6 +571,28 @@ namespace FarmASU.UI
         private void HandleGoldChanged(int _)
         {
             if (IsOpen) RefreshGoldHeader();
+        }
+
+        /// <summary>
+        /// Older ShopUI prefabs only had demo goods (wool/milk). Merge in farming essentials from ItemDatabase when missing.
+        /// </summary>
+        private void EnsureFarmingBuyCatalog()
+        {
+            if (ShopCatalogDefaults.CatalogHasFarmingEssentials(_buyCatalog))
+            {
+                return;
+            }
+
+            if (_itemDatabase == null)
+            {
+                return;
+            }
+
+            ShopUI.ShopCatalogItem[] merged = ShopCatalogDefaults.BuildFromDatabase(_itemDatabase);
+            if (merged.Length > 0)
+            {
+                _buyCatalog = merged;
+            }
         }
     }
 }

@@ -1,52 +1,43 @@
 using System;
 using FarmASU.Core;
+using FarmASU.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace FarmASU.Player
 {
     /// <summary>
-    /// Scans the player's immediate physical surroundings for interactable objects.
-    /// Uses sphere overlap with forward viewing cone filtering to select the optimal target.
-    /// Responds to the Player.Interact input action.
+    /// Scans for interactable targets and supports instant interact (UI stations) or hold-to-complete (farming).
     /// </summary>
     public class PlayerInteractionDetector : MonoBehaviour
     {
         [Header("Detection Geometry")]
-        [Tooltip("Maximum interaction radius in meters.")]
         [SerializeField] private float _interactionRadius = 2.2f;
-
-        [Tooltip("Forward offset of the detection sphere center relative to the player.")]
         [SerializeField] private float _forwardOffset = 0.6f;
-
-        [Tooltip("Height offset of the detection sphere center from player feet.")]
         [SerializeField] private float _heightOffset = 0.5f;
-
-        [Tooltip("Maximum viewing angle cone in degrees (half-angle from player forward).")]
         [Range(30f, 90f)]
         [SerializeField] private float _maxViewingAngle = 65.0f;
 
         [Header("Layer Filtering")]
-        [Tooltip("Layer mask for interactable physics colliders.")]
         [SerializeField] private LayerMask _interactableLayer = ~0;
 
         [Header("Debug Display")]
-        [Tooltip("Whether to draw an OnGUI interaction prompt on screen.")]
         [SerializeField] private bool _showDebugPrompt = true;
 
         private readonly Collider[] _overlapResults = new Collider[16];
         private IInteractable _currentTarget;
         private FarmASUInputActions _inputActions;
+        private bool _pointerInteractHeld;
+        private bool _holdActive;
+        private float _holdProgress01;
+        private IInteractable _holdTarget;
 
-        /// <summary>
-        /// Currently targeted interactable object, or null if none in range.
-        /// </summary>
         public IInteractable CurrentTarget => _currentTarget;
+        public float HoldProgress01 => _holdProgress01;
+        public bool IsHoldInProgress => _holdActive && _holdProgress01 > 0f;
 
-        /// <summary>
-        /// Event fired whenever the active interactable target changes.
-        /// </summary>
         public event Action<IInteractable> OnTargetChanged;
+        public event Action<float> OnHoldProgressChanged;
 
         private void Awake()
         {
@@ -56,24 +47,26 @@ namespace FarmASU.Player
         private void OnEnable()
         {
             _inputActions.Enable();
-            _inputActions.Player.Interact.performed += OnInteractInput;
         }
 
         private void OnDisable()
         {
-            _inputActions.Player.Interact.performed -= OnInteractInput;
             _inputActions.Disable();
+            CancelHold();
             SetTarget(null);
         }
 
         private void Update()
         {
             ScanForInteractables();
+            UpdateHoldInteraction();
         }
 
-        /// <summary>
-        /// Performs sphere overlap and determines the highest priority interactable.
-        /// </summary>
+        public void SetPointerInteractHeld(bool held)
+        {
+            _pointerInteractHeld = held;
+        }
+
         public void ScanForInteractables()
         {
             Vector3 scanCenter = transform.position + (Vector3.up * _heightOffset) + (transform.forward * _forwardOffset);
@@ -90,7 +83,6 @@ namespace FarmASU.Player
                     continue;
                 }
 
-                // Search for IInteractable on collider or its root
                 IInteractable interactable = col.GetComponentInParent<IInteractable>();
                 if (interactable == null || !interactable.CanInteract(gameObject))
                 {
@@ -109,7 +101,6 @@ namespace FarmASU.Player
 
                 if (horizontalDist < 0.001f)
                 {
-                    // Directly on top of player
                     bestTarget = interactable;
                     break;
                 }
@@ -123,7 +114,6 @@ namespace FarmASU.Player
                     continue;
                 }
 
-                // Weighted score: prefer closer objects, penalize wider angles slightly
                 float score = horizontalDist * (1.0f + (1.0f - dot) * 0.5f);
                 if (score < bestScore)
                 {
@@ -137,45 +127,187 @@ namespace FarmASU.Player
 
         private void SetTarget(IInteractable newTarget)
         {
-            if (_currentTarget != newTarget)
+            if (_currentTarget == newTarget)
             {
-                _currentTarget = newTarget;
-                OnTargetChanged?.Invoke(_currentTarget);
+                return;
+            }
+
+            if (_holdActive && _holdTarget != newTarget)
+            {
+                CancelHold();
+            }
+
+            _currentTarget = newTarget;
+            OnTargetChanged?.Invoke(_currentTarget);
+        }
+
+        private void UpdateHoldInteraction()
+        {
+            if (IsInteractionBlocked())
+            {
+                CancelHold();
+                return;
+            }
+
+            bool pressed = IsInteractPressed();
+            bool pressedThisFrame = IsInteractPressedThisFrame();
+
+            IInteractable target = _currentTarget;
+            if (target == null || !target.CanInteract(gameObject))
+            {
+                CancelHold();
+                return;
+            }
+
+            float holdDuration = InteractableHoldRules.GetHoldDurationSeconds(target, gameObject);
+            if (holdDuration <= 0.01f)
+            {
+                CancelHold();
+                if (pressedThisFrame)
+                {
+                    TriggerInteract();
+                }
+
+                return;
+            }
+
+            if (!pressed)
+            {
+                CancelHold();
+                return;
+            }
+
+            if (!_holdActive || _holdTarget != target)
+            {
+                _holdActive = true;
+                _holdTarget = target;
+                _holdProgress01 = 0f;
+                SetHoldProgress(0f);
+            }
+
+            _holdProgress01 += Time.deltaTime / holdDuration;
+            SetHoldProgress(_holdProgress01);
+
+            if (_holdProgress01 >= 1f)
+            {
+                CompleteHold();
             }
         }
 
-        private void OnInteractInput(InputAction.CallbackContext context)
+        private void CompleteHold()
         {
-            TriggerInteract();
+            IInteractable target = _holdTarget;
+            CancelHold();
+            if (target != null && target.CanInteract(gameObject))
+            {
+                ExecuteInteract(target);
+            }
         }
 
-        /// <summary>
-        /// Interacts with the current target if available.
-        /// Can also be called directly by tests or AI.
-        /// </summary>
-        public bool TriggerInteract()
+        private void CancelHold()
         {
-            if (_currentTarget != null && _currentTarget.CanInteract(gameObject))
+            if (!_holdActive && _holdProgress01 <= 0f)
             {
-                // Trigger pickup bending animation on character
-                PlayerController pc = GetComponent<PlayerController>();
-                if (pc != null)
-                {
-                    pc.PlayPickUpAnimation();
-                }
-                else
-                {
-                    Animator anim = GetComponentInChildren<Animator>();
-                    if (anim != null) anim.SetTrigger("PickUp");
-                }
+                return;
+            }
 
-                _currentTarget.Interact(gameObject);
-                // Immediately re-scan to update prompt if target was destroyed or consumed
-                ScanForInteractables();
+            _holdActive = false;
+            _holdTarget = null;
+            SetHoldProgress(0f);
+        }
+
+        private void SetHoldProgress(float value)
+        {
+            _holdProgress01 = Mathf.Clamp01(value);
+            OnHoldProgressChanged?.Invoke(_holdProgress01);
+        }
+
+        private bool IsInteractionBlocked()
+        {
+            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen)
+            {
+                return true;
+            }
+
+            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen)
+            {
+                return true;
+            }
+
+            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind)
+            {
                 return true;
             }
 
             return false;
+        }
+
+        private bool IsInteractPressed()
+        {
+            if (_pointerInteractHeld)
+            {
+                return true;
+            }
+
+            if (_inputActions.Player.Interact.IsPressed())
+            {
+                return true;
+            }
+
+            Keyboard kb = Keyboard.current;
+            return kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].isPressed;
+        }
+
+        private bool IsInteractPressedThisFrame()
+        {
+            if (_pointerInteractHeld)
+            {
+                return false;
+            }
+
+            if (_inputActions.Player.Interact.WasPressedThisFrame())
+            {
+                return true;
+            }
+
+            Keyboard kb = Keyboard.current;
+            return kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].wasPressedThisFrame;
+        }
+
+        /// <summary>Instant interact (stations, info toasts). Farming charges use hold in Update.</summary>
+        public bool TriggerInteract()
+        {
+            if (_currentTarget == null || !_currentTarget.CanInteract(gameObject))
+            {
+                return false;
+            }
+
+            float hold = InteractableHoldRules.GetHoldDurationSeconds(_currentTarget, gameObject);
+            if (hold > 0.01f)
+            {
+                return false;
+            }
+
+            ExecuteInteract(_currentTarget);
+            ScanForInteractables();
+            return true;
+        }
+
+        private void ExecuteInteract(IInteractable target)
+        {
+            PlayerController pc = GetComponent<PlayerController>();
+            if (pc != null)
+            {
+                pc.PlayPickUpAnimation();
+            }
+            else
+            {
+                Animator anim = GetComponentInChildren<Animator>();
+                if (anim != null) anim.SetTrigger("PickUp");
+            }
+
+            target.Interact(gameObject);
+            ScanForInteractables();
         }
 
         private void OnGUI()
@@ -191,7 +323,6 @@ namespace FarmASU.Player
                 return;
             }
 
-            // Draw a clean centered prompt label near the bottom-middle of the screen
             GUIStyle style = new GUIStyle(GUI.skin.box)
             {
                 alignment = TextAnchor.MiddleCenter,
@@ -214,7 +345,6 @@ namespace FarmASU.Player
             Vector3 center = transform.position + (Vector3.up * _heightOffset) + (transform.forward * _forwardOffset);
             Gizmos.DrawWireSphere(center, _interactionRadius);
 
-            // Draw viewing cone boundaries
             Gizmos.color = Color.yellow;
             Vector3 leftBoundary = Quaternion.Euler(0, -_maxViewingAngle, 0) * transform.forward * _interactionRadius;
             Vector3 rightBoundary = Quaternion.Euler(0, _maxViewingAngle, 0) * transform.forward * _interactionRadius;

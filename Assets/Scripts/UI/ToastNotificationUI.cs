@@ -220,7 +220,7 @@ namespace FarmASU.UI
                 slot.MessageText.fontSizeMin = 13f;
                 slot.MessageText.fontSizeMax = 21f;
                 slot.MessageText.textWrappingMode = TextWrappingModes.Normal;
-                slot.MessageText.overflowMode = TextOverflowModes.Ellipsis;
+                slot.MessageText.overflowMode = TextOverflowModes.Truncate;
                 slot.MessageText.text = req.Message;
                 slot.MessageText.color = GetTextColor(req.Type);
 

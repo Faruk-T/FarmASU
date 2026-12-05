@@ -59,6 +59,11 @@ namespace FarmASU.UI
             _currentItem = itemDef;
             _isSelected = isSelected;
 
+            if (_quantityText != null)
+            {
+                InventoryDetailTypography.ApplyQuantityStyle(_quantityText);
+            }
+
             if (_selectionBorder != null)
             {
                 _selectionBorder.gameObject.SetActive(isSelected);
@@ -100,16 +105,8 @@ namespace FarmASU.UI
 
             if (_quantityText != null)
             {
-                if (slot.Quantity > 1)
-                {
-                    _quantityText.gameObject.SetActive(true);
-                    _quantityText.text = $"x{slot.Quantity}";
-                }
-                else
-                {
-                    _quantityText.gameObject.SetActive(false);
-                    _quantityText.text = string.Empty;
-                }
+                _quantityText.gameObject.SetActive(true);
+                _quantityText.text = slot.Quantity > 1 ? $"x{slot.Quantity}" : slot.Quantity.ToString();
             }
         }
 

@@ -22,9 +22,13 @@ namespace FarmASU.Farming
         [SerializeField] private ItemDefinition _harvestItem;
 
         [Header("Growth & Harvest Rules")]
-        [Tooltip("Number of watered nights required to reach full maturity.")]
+        [Tooltip("Growth stages required while soil stays watered.")]
         [Range(1, 14)]
         [SerializeField] private int _growthDays = 3;
+
+        [Tooltip("Game hours (while watered) per growth stage. Lower = faster harvest.")]
+        [Range(1, 12)]
+        [SerializeField] private int _gameHoursPerGrowthStage = 2;
 
         [Range(1, 10)]
         [SerializeField] private int _minYield = 2;
@@ -44,6 +48,7 @@ namespace FarmASU.Farming
         public ItemDefinition SeedItem => _seedItem;
         public ItemDefinition HarvestItem => _harvestItem;
         public int GrowthDays => Mathf.Max(1, _growthDays);
+        public int GameHoursPerGrowthStage => Mathf.Max(1, _gameHoursPerGrowthStage);
         public int MinYield => Mathf.Max(1, _minYield);
         public int MaxYield => Mathf.Max(_minYield, _maxYield);
         public bool RequiresSickle => _requiresSickle;

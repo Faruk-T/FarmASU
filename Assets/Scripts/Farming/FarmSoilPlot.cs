@@ -1,4 +1,6 @@
 using System;
+using System.Collections;
+using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -27,6 +29,18 @@ namespace FarmASU.Farming
         public const string HoeItemId = "hoe";
         public const string WateringCanItemId = "watering_can";
         public const string SickleItemId = "scythe";
+        public const float PlotGridStep = 1.50f;
+
+        public const float HoldTillSeconds = 0.85f;
+        public const float HoldWaterSeconds = 0.7f;
+        public const float HoldPlantSeconds = 0.8f;
+        public const float HoldHarvestSeconds = 1.0f;
+
+        private static readonly HashSet<FarmSoilPlot> ActivePlots = new HashSet<FarmSoilPlot>();
+        private static readonly int NeighborsPropId = Shader.PropertyToID("_Neighbors");
+        private static Material s_organicUntilledMat;
+        private static Material s_organicTilledDryMat;
+        private static Material s_organicTilledWetMat;
 
         [Header("3 Soil State Visual Models (SoilPack)")]
         [SerializeField] private GameObject _untilledModel;
@@ -41,12 +55,16 @@ namespace FarmASU.Farming
         [SerializeField] private SoilPlotState _state = SoilPlotState.Untilled;
         [SerializeField] private CropDefinition _plantedCrop;
         [SerializeField] private int _growthDay;
+        [SerializeField] private int _wateredHoursAccumulated;
 
         private CropVisualizer _activeCropVisualizer;
         private HotbarController _hotbar;
         private InventoryController _inventory;
         private WateringCanState _wateringCan;
         private PlayerController _playerController;
+        private MeshRenderer _organicSurfaceRenderer;
+        private MeshFilter _organicSurfaceFilter;
+        private MaterialPropertyBlock _mpb;
 
         public SoilPlotState State => _state;
         public bool IsWatered => _state == SoilPlotState.TilledWet;
@@ -57,39 +75,82 @@ namespace FarmASU.Farming
         public int MaxGrowthDays => _plantedCrop != null ? _plantedCrop.GrowthDays : 0;
         public string CropDisplayName => _plantedCrop != null ? _plantedCrop.DisplayName : GetSoilStateTitle();
 
-        public string InteractionPrompt => BuildContextualPrompt();
+        public string InteractionPrompt
+        {
+            get
+            {
+                ResolvePlayerReferences();
+                string prompt = BuildContextualPrompt();
+                GameObject interactor = _playerController != null ? _playerController.gameObject : null;
+                if (interactor != null && GetInteractHoldDuration(interactor) > 0.01f)
+                {
+                    return $"{prompt} · Basılı tut";
+                }
+
+                return prompt;
+            }
+        }
+
+        /// <summary>True when another plot already occupies this 1.5m farm grid cell.</summary>
+        public static bool IsGridCellOccupied(Vector3 worldPos)
+        {
+            float sx = Mathf.Round(worldPos.x / PlotGridStep) * PlotGridStep;
+            float sz = Mathf.Round(worldPos.z / PlotGridStep) * PlotGridStep;
+            float tol = PlotGridStep * 0.35f;
+
+            foreach (FarmSoilPlot plot in ActivePlots)
+            {
+                if (plot == null) continue;
+                float dx = Mathf.Abs(plot.transform.position.x - sx);
+                float dz = Mathf.Abs(plot.transform.position.z - sz);
+                if (dx < tol && dz < tol)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         private void Awake()
         {
+            _mpb = new MaterialPropertyBlock();
             ApplySoilVisualState();
         }
 
         private void OnEnable()
         {
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            ActivePlots.Add(this);
+            SubscribeToDayChanges();
         }
 
         private void Start()
         {
             ResolvePlayerReferences();
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
-                TimeManager.Instance.OnDayChanged += HandleDayChanged;
-            }
+            SubscribeToDayChanges();
+            StartCoroutine(EnsureDayChangeSubscriptionWhenReady());
+
+            EnsureOrganicTerrainSurface();
             ApplySoilVisualState();
+            RefreshSelfAndNeighbors();
         }
 
         private void OnDisable()
         {
-            if (TimeManager.Instance != null)
+            ActivePlots.Remove(this);
+            RefreshNearbyNeighborsOnly();
+            UnsubscribeFromTimeEvents();
+        }
+
+        private void UnsubscribeFromTimeEvents()
+        {
+            if (TimeManager.Instance == null)
             {
-                TimeManager.Instance.OnDayChanged -= HandleDayChanged;
+                return;
             }
+
+            TimeManager.Instance.OnDayChanged -= HandleDayChanged;
+            TimeManager.Instance.OnHourChanged -= HandleHourChanged;
         }
 
         public void ConfigurePrefabReferences(
@@ -111,6 +172,84 @@ namespace FarmASU.Farming
         public bool CanInteract(GameObject interactor)
         {
             return true;
+        }
+
+        /// <summary>Seconds to hold Interact; 0 means instant (info toasts, wrong tool).</summary>
+        public float GetInteractHoldDuration(GameObject interactor)
+        {
+            return TryGetChargedFarmAction(interactor, out FarmChargedAction action)
+                ? action.HoldSeconds
+                : 0f;
+        }
+
+        private struct FarmChargedAction
+        {
+            public float HoldSeconds;
+        }
+
+        private bool TryGetChargedFarmAction(GameObject interactor, out FarmChargedAction action)
+        {
+            action = default;
+            ResolvePlayerReferences();
+            ItemDefinition heldItem = GetCurrentlyHeldItem();
+            string heldId = heldItem != null ? heldItem.Id : string.Empty;
+
+            if (_state == SoilPlotState.Untilled)
+            {
+                if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    action.HoldSeconds = HoldTillSeconds;
+                    return true;
+                }
+
+                return false;
+            }
+
+            if (_plantedCrop != null && IsMature)
+            {
+                if (_plantedCrop.RequiresSickle &&
+                    !string.Equals(heldId, SickleItemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return false;
+                }
+
+                action.HoldSeconds = HoldHarvestSeconds;
+                return true;
+            }
+
+            if (string.Equals(heldId, WateringCanItemId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_state == SoilPlotState.TilledWet)
+                {
+                    return false;
+                }
+
+                if (_wateringCan != null && _wateringCan.CurrentWater <= 0)
+                {
+                    return false;
+                }
+
+                action.HoldSeconds = HoldWaterSeconds;
+                return true;
+            }
+
+            if (_plantedCrop == null)
+            {
+                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
+                if (seedCrop != null)
+                {
+                    if (!GameTestMode.UnlimitedResources &&
+                        (_inventory == null || !_inventory.HasItem(heldId, 1)))
+                    {
+                        return false;
+                    }
+
+                    action.HoldSeconds = HoldPlantSeconds;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         public void Interact(GameObject interactor)
@@ -194,7 +333,7 @@ namespace FarmASU.Farming
                     }
                     else
                     {
-                        ToastNotificationUI.Show($"{seedCrop.DisplayName} sulu toprağa ekildi! Gece büyüyecek.", ToastType.Success, seedCrop.SeedItem.Icon);
+                        ToastNotificationUI.Show($"{seedCrop.DisplayName} ekildi! Suluyken saatler ilerledikçe büyür.", ToastType.Success, seedCrop.SeedItem.Icon);
                     }
                     return;
                 }
@@ -217,7 +356,9 @@ namespace FarmASU.Farming
             }
             else
             {
-                ToastNotificationUI.Show($"{_plantedCrop.DisplayName} sulandı ({_growthDay}/{_plantedCrop.GrowthDays} Gün). Büyümesi için uyu veya yeni günü bekle.", ToastType.Info);
+                ToastNotificationUI.Show(
+                    $"{_plantedCrop.DisplayName} büyüyor ({_growthDay}/{_plantedCrop.GrowthDays}). Toprak sulu kalsın.",
+                    ToastType.Info);
             }
         }
 
@@ -225,6 +366,7 @@ namespace FarmASU.Farming
         {
             _plantedCrop = crop;
             _growthDay = 0;
+            _wateredHoursAccumulated = 0;
 
             ClearCropVisual();
 
@@ -271,19 +413,76 @@ namespace FarmASU.Farming
 
         private void HandleDayChanged(int newDay)
         {
-            // Watered crops advance 1 growth day overnight!
-            if (_plantedCrop != null && !IsMature && _state == SoilPlotState.TilledWet)
-            {
-                _growthDay = Mathf.Min(_plantedCrop.GrowthDays, _growthDay + 1);
-                UpdateCropStageVisual();
-            }
-
-            // Morning evaporation: watered tilled soil returns to TilledDry (unless crop just matured, still TilledDry)
+            // Morning evaporation: watered soil dries; re-water to keep crops growing.
             if (_state == SoilPlotState.TilledWet)
             {
                 _state = SoilPlotState.TilledDry;
                 ApplySoilVisualState();
             }
+        }
+
+        private void HandleHourChanged(int hour, int day)
+        {
+            if (_plantedCrop == null || IsMature || _state != SoilPlotState.TilledWet)
+            {
+                return;
+            }
+
+            int hoursPerStage = _plantedCrop.GameHoursPerGrowthStage;
+            _wateredHoursAccumulated++;
+
+            if (_wateredHoursAccumulated < hoursPerStage)
+            {
+                return;
+            }
+
+            _wateredHoursAccumulated = 0;
+            int previousGrowth = _growthDay;
+            _growthDay = Mathf.Min(_plantedCrop.GrowthDays, _growthDay + 1);
+            UpdateCropStageVisual();
+
+            if (_growthDay <= previousGrowth)
+            {
+                return;
+            }
+
+            if (IsMature)
+            {
+                ToastNotificationUI.Show(
+                    $"{_plantedCrop.DisplayName} olgunlaştı! Hasat edebilirsin.",
+                    ToastType.Success,
+                    _plantedCrop.HarvestItem != null ? _plantedCrop.HarvestItem.Icon : null);
+            }
+            else
+            {
+                ToastNotificationUI.Show(
+                    $"{_plantedCrop.DisplayName} büyüdü ({_growthDay}/{_plantedCrop.GrowthDays}).",
+                    ToastType.Info);
+            }
+        }
+
+        private void SubscribeToDayChanges()
+        {
+            if (TimeManager.Instance == null)
+            {
+                return;
+            }
+
+            TimeManager.Instance.OnDayChanged -= HandleDayChanged;
+            TimeManager.Instance.OnDayChanged += HandleDayChanged;
+            TimeManager.Instance.OnHourChanged -= HandleHourChanged;
+            TimeManager.Instance.OnHourChanged += HandleHourChanged;
+        }
+
+        private IEnumerator EnsureDayChangeSubscriptionWhenReady()
+        {
+            const int maxFrames = 180;
+            for (int i = 0; i < maxFrames && TimeManager.Instance == null; i++)
+            {
+                yield return null;
+            }
+
+            SubscribeToDayChanges();
         }
 
         private void UpdateCropStageVisual()
@@ -300,9 +499,192 @@ namespace FarmASU.Farming
 
         private void ApplySoilVisualState()
         {
+            if (_organicSurfaceRenderer != null)
+            {
+                if (_untilledModel != null) _untilledModel.SetActive(false);
+                if (_tilledDryModel != null) _tilledDryModel.SetActive(false);
+                if (_tilledWetModel != null) _tilledWetModel.SetActive(false);
+
+                Material targetMat = GetOrganicMaterialForState(_state);
+                if (targetMat != null)
+                {
+                    _organicSurfaceRenderer.sharedMaterial = targetMat;
+                }
+                return;
+            }
+
             if (_untilledModel != null) _untilledModel.SetActive(_state == SoilPlotState.Untilled);
             if (_tilledDryModel != null) _tilledDryModel.SetActive(_state == SoilPlotState.TilledDry);
             if (_tilledWetModel != null) _tilledWetModel.SetActive(_state == SoilPlotState.TilledWet);
+        }
+
+        private void EnsureOrganicTerrainSurface()
+        {
+            if (_organicSurfaceRenderer != null) return;
+
+            Shader organicShader = Shader.Find("FarmASU/OrganicSoilBlend");
+            if (organicShader == null) return;
+
+            // Build cached shared organic blend materials from existing SoilPack textures
+            if (s_organicUntilledMat == null)
+                s_organicUntilledMat = BuildOrganicMatFromModel(organicShader, _untilledModel, new Color(0.95f, 0.90f, 0.84f), 0.10f);
+            if (s_organicTilledDryMat == null)
+                s_organicTilledDryMat = BuildOrganicMatFromModel(organicShader, _tilledDryModel, new Color(0.88f, 0.78f, 0.68f), 0.16f);
+            if (s_organicTilledWetMat == null)
+                s_organicTilledWetMat = BuildOrganicMatFromModel(organicShader, _tilledWetModel, new Color(0.55f, 0.44f, 0.36f), 0.55f);
+
+            // Reset transform tilt to world-up so our terrain-conforming vertex grid maps cleanly to world XZ
+            Vector3 worldPos = transform.position;
+            transform.rotation = Quaternion.identity;
+            transform.position = SoilPlotPlacer.SampleGroundHeight(worldPos);
+
+            GameObject surfGo = new GameObject("OrganicSoilSurface");
+            surfGo.transform.SetParent(transform, false);
+            surfGo.transform.localPosition = Vector3.zero;
+            surfGo.transform.localRotation = Quaternion.identity;
+
+            _organicSurfaceFilter = surfGo.AddComponent<MeshFilter>();
+            _organicSurfaceRenderer = surfGo.AddComponent<MeshRenderer>();
+            _organicSurfaceRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _organicSurfaceRenderer.receiveShadows = true;
+            _organicSurfaceFilter.sharedMesh = BuildTerrainConformingPatchMesh(transform.position, PlotGridStep, 8);
+
+            if (_cropAnchor != null)
+            {
+                _cropAnchor.localPosition = new Vector3(0f, 0.02f, 0f);
+            }
+        }
+
+        private static Material BuildOrganicMatFromModel(Shader shader, GameObject modelRoot, Color tint, float smoothness)
+        {
+            Material mat = new Material(shader);
+            mat.SetColor("_BaseColor", tint);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.SetFloat("_WorldScale", 0.42f);
+            mat.SetFloat("_EdgeSoftness", 0.14f);
+            mat.SetFloat("_NoiseAmp", 0.085f);
+
+            if (modelRoot != null)
+            {
+                Renderer r = modelRoot.GetComponentInChildren<Renderer>(true);
+                if (r != null && r.sharedMaterial != null)
+                {
+                    Material src = r.sharedMaterial;
+                    Texture diff = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : (src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null);
+                    Texture bump = src.HasProperty("_BumpMap") ? src.GetTexture("_BumpMap") : null;
+                    if (diff != null) mat.SetTexture("_BaseMap", diff);
+                    if (bump != null) mat.SetTexture("_BumpMap", bump);
+                }
+            }
+
+            return mat;
+        }
+
+        private static Material GetOrganicMaterialForState(SoilPlotState state)
+        {
+            switch (state)
+            {
+                case SoilPlotState.TilledDry: return s_organicTilledDryMat;
+                case SoilPlotState.TilledWet: return s_organicTilledWetMat;
+                default: return s_organicUntilledMat;
+            }
+        }
+
+        private static Mesh BuildTerrainConformingPatchMesh(Vector3 originWS, float size, int subdivisions)
+        {
+            int vertPerSide = subdivisions + 1;
+            Vector3[] verts = new Vector3[vertPerSide * vertPerSide];
+            Vector3[] norms = new Vector3[verts.Length];
+            Vector2[] uvs = new Vector2[verts.Length];
+            int[] tris = new int[subdivisions * subdivisions * 6];
+
+            float half = size * 0.5f;
+            for (int iz = 0; iz < vertPerSide; iz++)
+            {
+                float vz = (float)iz / subdivisions;
+                float localZ = Mathf.Lerp(-half, half, vz);
+                for (int ix = 0; ix < vertPerSide; ix++)
+                {
+                    float vx = (float)ix / subdivisions;
+                    float localX = Mathf.Lerp(-half, half, vx);
+
+                    Vector3 samplePos = new Vector3(originWS.x + localX, originWS.y, originWS.z + localZ);
+                    SoilPlotPlacer.SampleGroundPointAndNormal(samplePos, out Vector3 gp, out Vector3 gn);
+
+                    int idx = iz * vertPerSide + ix;
+                    verts[idx] = new Vector3(localX, (gp.y - originWS.y) + 0.022f, localZ);
+                    norms[idx] = gn;
+                    uvs[idx] = new Vector2(vx, vz);
+                }
+            }
+
+            int t = 0;
+            for (int iz = 0; iz < subdivisions; iz++)
+            {
+                for (int ix = 0; ix < subdivisions; ix++)
+                {
+                    int bl = iz * vertPerSide + ix;
+                    int br = bl + 1;
+                    int tl = bl + vertPerSide;
+                    int tr = tl + 1;
+
+                    tris[t++] = bl; tris[t++] = tl; tris[t++] = tr;
+                    tris[t++] = bl; tris[t++] = tr; tris[t++] = br;
+                }
+            }
+
+            Mesh mesh = new Mesh { name = "OrganicSoilPatch" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void RefreshSelfAndNeighbors()
+        {
+            UpdateNeighborMask();
+            RefreshNearbyNeighborsOnly();
+        }
+
+        private void RefreshNearbyNeighborsOnly()
+        {
+            float maxDist = PlotGridStep * 1.35f;
+            foreach (FarmSoilPlot other in ActivePlots)
+            {
+                if (other == null || other == this) continue;
+                Vector2 d = new Vector2(other.transform.position.x - transform.position.x, other.transform.position.z - transform.position.z);
+                if (d.magnitude <= maxDist)
+                {
+                    other.UpdateNeighborMask();
+                }
+            }
+        }
+
+        public void UpdateNeighborMask()
+        {
+            if (_organicSurfaceRenderer == null) return;
+            if (_mpb == null) _mpb = new MaterialPropertyBlock();
+
+            float n = 0f, s = 0f, e = 0f, w = 0f;
+            float tol = PlotGridStep * 0.42f;
+
+            foreach (FarmSoilPlot other in ActivePlots)
+            {
+                if (other == null || other == this) continue;
+                float dx = other.transform.position.x - transform.position.x;
+                float dz = other.transform.position.z - transform.position.z;
+
+                if (Mathf.Abs(dx) < tol && Mathf.Abs(dz - PlotGridStep) < tol) n = 1f;
+                if (Mathf.Abs(dx) < tol && Mathf.Abs(dz + PlotGridStep) < tol) s = 1f;
+                if (Mathf.Abs(dz) < tol && Mathf.Abs(dx - PlotGridStep) < tol) e = 1f;
+                if (Mathf.Abs(dz) < tol && Mathf.Abs(dx + PlotGridStep) < tol) w = 1f;
+            }
+
+            _organicSurfaceRenderer.GetPropertyBlock(_mpb);
+            _mpb.SetVector(NeighborsPropId, new Vector4(n, s, e, w));
+            _organicSurfaceRenderer.SetPropertyBlock(_mpb);
         }
 
         private void ClearCropVisual()
