@@ -160,20 +160,22 @@ namespace FarmASU.UI
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
-            bool bagPressed = (SettingsUI.BagKey != Key.None && kb[SettingsUI.BagKey].wasPressedThisFrame) ||
-                              (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame);
+            bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
+
+            bool bagPressed = !buildOpen && (
+                (SettingsUI.BagKey != Key.None && kb[SettingsUI.BagKey].wasPressedThisFrame) ||
+                (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame));
 
             if (bagPressed)
             {
                 ToggleInventoryAction();
             }
-            else if (kb.cKey.wasPressedThisFrame)
+            else if (!buildOpen && kb.cKey.wasPressedThisFrame)
             {
                 ToggleCraftingAction();
             }
             else if (SettingsUI.BuildKey != Key.None && kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
-                bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
                 bool otherModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen && !buildOpen;
                 if (!otherModalOpen)
                 {
