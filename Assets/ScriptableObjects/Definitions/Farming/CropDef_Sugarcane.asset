@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eac9f002e3462ad4b83a4c9044543073, type: 3}
+  m_Name: CropDef_Sugarcane
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.CropDefinition
+  _cropId: sugarcane
+  _displayName: "\u015Eeker Kam\u0131\u015F\u0131"
+  _seedItem: {fileID: 11400000, guid: 2b0c7329866854344b80ccea30c3135a, type: 2}
+  _harvestItem: {fileID: 11400000, guid: 7a33f962888a0894482a4f2ac2da1ab2, type: 2}
+  _growthDurationSeconds: 180
+  _waterSpeedMultiplier: 1.5
+  _growthDays: 3
+  _gameHoursPerGrowthStage: 2
+  _minYield: 1
+  _maxYield: 2
+  _minSeedReturn: 1
+  _maxSeedReturn: 2
+  _unlockLevel: 2
+  _harvestXP: 4
+  _requiresSickle: 1
+  _visualPrefab: {fileID: 6106859402762246728, guid: 122504b07a810f64cafcc3ed746c75d0, type: 3}

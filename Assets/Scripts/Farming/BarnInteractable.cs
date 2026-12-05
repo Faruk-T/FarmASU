@@ -1,11 +1,14 @@
 using FarmASU.Core;
+using FarmASU.Inventory;
+using FarmASU.UI;
 using UnityEngine;
 
 namespace FarmASU.Farming
 {
     /// <summary>
     /// Interactive Barn ("Ambar") controller that lets the player toggle between
-    /// the closed exterior model (ambar.3mf) and the detailed interior cutaway (ambar iç kısım.3mf) with [E].
+    /// the closed exterior model and the detailed interior cutaway AND open the
+    /// FarmStorageUI Barn storage/upgrade modal with [E].
     /// </summary>
     public class BarnInteractable : MonoBehaviour, IInteractable
     {
@@ -14,7 +17,15 @@ namespace FarmASU.Farming
         private BoxCollider _frontDoorBlocker;
         private bool _isInteriorOpen;
 
-        public string InteractionPrompt => _isInteriorOpen ? "Ambar Kapısını Kapat" : "Ambar İçini Aç";
+        public string InteractionPrompt
+        {
+            get
+            {
+                FarmStorageManager mgr = FarmStorageManager.Instance;
+                string stat = mgr != null ? $" ({mgr.GetUsedCapacity(FarmStorageKind.Barn)}/{mgr.BarnCapacity})" : "";
+                return $"Ambar Deposu Aç{stat}";
+            }
+        }
 
         public void Initialize(GameObject exteriorVisual, GameObject interiorVisual, BoxCollider frontDoorBlocker)
         {
@@ -26,14 +37,22 @@ namespace FarmASU.Farming
 
         public bool CanInteract(GameObject interactor)
         {
-            return _exteriorVisual != null && _interiorVisual != null;
+            return true;
         }
 
         public void Interact(GameObject interactor)
         {
-            if (!CanInteract(interactor)) return;
-            _isInteriorOpen = !_isInteriorOpen;
-            ApplyState();
+            if (_exteriorVisual != null && _interiorVisual != null && !_isInteriorOpen)
+            {
+                _isInteriorOpen = true;
+                ApplyState();
+            }
+
+            FarmStorageUI storageUi = FarmStorageUI.EnsureInstance();
+            if (storageUi != null)
+            {
+                storageUi.OpenFor(FarmStorageKind.Barn);
+            }
         }
 
         private void ApplyState()

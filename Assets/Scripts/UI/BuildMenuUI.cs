@@ -4,6 +4,7 @@ using FarmASU.Core;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
+using FarmASU.Production;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -1577,7 +1578,35 @@ namespace FarmASU.UI
                 barnItemDef.StructurePrefab = combinedBarn;
             }
 
+            // Phase 4: Register Hay Day Production Buildings (Fırın, Mandıra, Şeker Değirmeni) in Build Menu
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.BakeryId, "Fırın", 120, new Vector3(3.4f, 2.8f, 3.0f), new Color32(198, 122, 68, 255));
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.DairyId, "Mandıra", 180, new Vector3(3.6f, 2.8f, 3.2f), new Color32(108, 152, 196, 255));
+            EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
+
             _catalog = catalogList.ToArray();
+        }
+
+        private void EnsureProductionBuildEntry(List<BuildItemDef> catalogList, string machineId, string displayName, int goldCost, Vector3 size, Color color)
+        {
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == machineId) return;
+            }
+
+            GameObject template = ProductionMachineCatalog.BuildStylizedMachineModel(machineId, $"Template_{machineId}");
+            template.transform.SetParent(_runtimeTemplatesRoot.transform, false);
+            template.SetActive(false);
+
+            catalogList.Add(new BuildItemDef
+            {
+                Id = machineId,
+                DisplayName = displayName,
+                Category = BuildCategory.Structures,
+                GoldCost = goldCost,
+                WorldSize = size,
+                StructureColor = color,
+                StructurePrefab = template
+            });
         }
 
         private static BoxCollider AddBoxCol(GameObject parent, string childName, Vector3 center, Vector3 size, bool isTrigger)
@@ -1630,6 +1659,21 @@ namespace FarmASU.UI
                     if (barn == null) barn = instance.AddComponent<BarnInteractable>();
                     barn.Initialize(extTr.gameObject, intTr.gameObject, frontDoorBlocker);
                 }
+            }
+            else if (itemId == "silo")
+            {
+                AddBoxCol(instance, "SiloInteractTrigger", new Vector3(0f, 2.0f, 0f), new Vector3(4.2f, 4.0f, 4.2f), isTrigger: true);
+                WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
+                if (station == null) station = instance.AddComponent<WorldStationInteractable>();
+                station.Configure(WorldStationKind.FarmSilo);
+            }
+            else if (itemId == ProductionMachineCatalog.BakeryId ||
+                     itemId == ProductionMachineCatalog.DairyId ||
+                     itemId == ProductionMachineCatalog.SugarMillId)
+            {
+                ProductionMachine machine = instance.GetComponent<ProductionMachine>();
+                if (machine == null) machine = instance.AddComponent<ProductionMachine>();
+                ProductionMachineCatalog.ConfigureMachine(machine, itemId);
             }
         }
 
