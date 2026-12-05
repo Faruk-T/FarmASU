@@ -40,6 +40,9 @@ namespace FarmASU.UI
         [SerializeField] private TextMeshProUGUI _buildPlankText;
         [SerializeField] private Image _buildPlankBackground;
 
+        private InteractHoldRingView _interactHoldRing;
+        private PlayerInteractionDetector _detectorForHoldRing;
+
         private bool _hasInteractableTarget;
         private bool _isBuildModeActive;
 
@@ -81,7 +84,21 @@ namespace FarmASU.UI
             if (_interactPlankButton != null)
             {
                 _interactPlankButton.onClick.RemoveAllListeners();
-                _interactPlankButton.onClick.AddListener(TriggerInteractAction);
+                if (_interactPlankButton.GetComponent<InteractHoldUIButton>() == null)
+                {
+                    _interactPlankButton.gameObject.AddComponent<InteractHoldUIButton>();
+                }
+
+                _interactHoldRing = InteractHoldRingView.InstallOnPlank(
+                    _interactPlankButton.transform,
+                    _interactPlankText);
+            }
+
+            _detectorForHoldRing = _interactionDetector;
+            if (_detectorForHoldRing != null)
+            {
+                _detectorForHoldRing.OnHoldProgressChanged -= HandleInteractHoldProgress;
+                _detectorForHoldRing.OnHoldProgressChanged += HandleInteractHoldProgress;
             }
 
             if (_bagPlankButton != null)
@@ -121,6 +138,19 @@ namespace FarmASU.UI
             {
                 _interactionDetector.OnTargetChanged -= HandleTargetChanged;
             }
+
+            if (_detectorForHoldRing != null)
+            {
+                _detectorForHoldRing.OnHoldProgressChanged -= HandleInteractHoldProgress;
+            }
+        }
+
+        private void HandleInteractHoldProgress(float progress01)
+        {
+            if (_interactHoldRing != null)
+            {
+                _interactHoldRing.SetProgress01(progress01);
+            }
         }
 
         private void Update()
@@ -149,18 +179,6 @@ namespace FarmASU.UI
                 {
                     ToggleBuildModeAction();
                 }
-            }
-        }
-
-        public void TriggerInteractAction()
-        {
-            if (InteractionPromptUI.Instance != null)
-            {
-                InteractionPromptUI.Instance.TriggerPromptAction();
-            }
-            else if (_interactionDetector != null)
-            {
-                _interactionDetector.TriggerInteract();
             }
         }
 

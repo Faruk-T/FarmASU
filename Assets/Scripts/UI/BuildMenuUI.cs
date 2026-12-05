@@ -43,6 +43,9 @@ namespace FarmASU.UI
             public int StoneCost;
             public int WheatCost;
             public int GoldCost;
+            /// <summary>Item id from inventory required per placement (e.g. soil_untilled). Never skipped in test mode.</summary>
+            public string InventoryItemId;
+            public int InventoryItemCost;
             public Vector3 WorldSize = new Vector3(2.2f, 1.8f, 2.2f);
             public Color StructureColor = new Color32(168, 92, 62, 255);
             public GameObject StructurePrefab;
@@ -350,10 +353,21 @@ namespace FarmASU.UI
                     else card.CardBackground.color = Color.white;
                 }
 
-                SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
-                SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
-                SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                int invCost = string.IsNullOrEmpty(def.InventoryItemId) ? 0 : def.InventoryItemCost;
+                if (invCost > 0)
+                {
+                    SetCostBadge(card.WoodCostGroup, card.WoodCostText, invCost, "x{0}", HasInventoryItem(def.InventoryItemId, invCost));
+                    SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
+                    SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
+                    SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                }
+                else
+                {
+                    SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
+                    SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
+                    SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
+                    SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                }
             }
         }
 
@@ -375,6 +389,12 @@ namespace FarmASU.UI
             if (_selectedBuildItem == clicked)
             {
                 CancelPlacement();
+                return;
+            }
+
+            if (!CanAfford(clicked))
+            {
+                ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
                 return;
             }
 
@@ -470,6 +490,38 @@ namespace FarmASU.UI
             Vector3 upAxis = alignToSlope ? groundNormal : Vector3.up;
             _ghostPreview.transform.position = groundPos + upAxis * (_selectedBuildItem.WorldSize.y * 0.5f);
             _ghostPreview.transform.rotation = targetRot;
+
+            bool placementOk = CanAfford(_selectedBuildItem) && !IsSelectedPlacementBlocked(groundPos);
+            if (_ghostRenderer != null && _ghostRenderer.sharedMaterial != null)
+            {
+                Color c = placementOk ? new Color(0.35f, 0.85f, 0.4f, 0.55f) : new Color(0.85f, 0.3f, 0.25f, 0.55f);
+                _ghostRenderer.sharedMaterial.color = c;
+                if (_ghostRenderer.sharedMaterial.HasProperty("_BaseColor"))
+                {
+                    _ghostRenderer.sharedMaterial.SetColor("_BaseColor", c);
+                }
+            }
+        }
+
+        private bool IsSelectedPlacementBlocked(Vector3 groundedGridPos)
+        {
+            if (_selectedBuildItem == null) return true;
+
+            if (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path")
+            {
+                return SoilPlotPlacer.IsPlacementBlocked(groundedGridPos);
+            }
+
+            return false;
+        }
+
+        private static Vector3 SnapToFarmGrid(Vector3 worldPos)
+        {
+            float step = FarmSoilPlot.PlotGridStep;
+            float gx = Mathf.Round(worldPos.x / step) * step;
+            float gz = Mathf.Round(worldPos.z / step) * step;
+            SoilPlotPlacer.SampleGroundPointAndNormal(new Vector3(gx, worldPos.y, gz), out Vector3 snapped, out _);
+            return snapped;
         }
 
         private static Vector3 RaycastTerrainSurface(Ray ray)
@@ -504,12 +556,38 @@ namespace FarmASU.UI
 
             if (!CanAfford(_selectedBuildItem))
             {
-                ToastNotificationUI.Show("Yetersiz malzeme veya altın!", ToastType.Warning);
+                ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
                 return;
             }
 
             Vector3 rawPos = _ghostPreview != null ? _ghostPreview.transform.position : Vector3.zero;
             SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 spawnPos, out Vector3 groundNormal);
+            spawnPos = SnapToFarmGrid(spawnPos);
+
+            if (_selectedBuildItem.Id == "soil_plot")
+            {
+                if (SoilPlotPlacer.IsPlacementBlocked(spawnPos))
+                {
+                    ToastNotificationUI.Show("Bu noktada zaten toprak var!", ToastType.Warning);
+                    return;
+                }
+
+                if (SoilPlotPlacer.Instance == null || SoilPlotPlacer.Instance.SoilPlotPrefab == null)
+                {
+                    ToastNotificationUI.Show("Toprak prefabı bulunamadı!", ToastType.Warning);
+                    return;
+                }
+
+                if (!SoilPlotPlacer.Instance.TryConsumeDrySoilAndSpawn(spawnPos, Quaternion.Euler(0f, _placementRotationY, 0f)))
+                {
+                    ToastNotificationUI.Show("Envanterde yerleştirilecek toprak yok!", ToastType.Warning);
+                    return;
+                }
+
+                ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirildi!", ToastType.Success, _selectedBuildItem.Icon);
+                RefreshCards();
+                return;
+            }
 
             // Prevent building a solid structure directly on top of the player (trapping them inside!)
             if (_selectedBuildItem.Id != "soil_plot" && _selectedBuildItem.Id != "stone_path")
@@ -528,20 +606,10 @@ namespace FarmASU.UI
                 }
             }
 
-            // Deduct resources & gold (skipped in unlimited test mode)
-            if (!GameTestMode.UnlimitedResources)
+            if (!ConsumeBuildMaterialCosts(_selectedBuildItem))
             {
-                if (_inventory != null)
-                {
-                    if (_selectedBuildItem.WoodCost > 0) _inventory.RemoveItem("wood", _selectedBuildItem.WoodCost);
-                    if (_selectedBuildItem.StoneCost > 0) _inventory.RemoveItem("stone", _selectedBuildItem.StoneCost);
-                    if (_selectedBuildItem.WheatCost > 0) _inventory.RemoveItem("wheat", _selectedBuildItem.WheatCost);
-                }
-
-                if (_selectedBuildItem.GoldCost > 0 && ClockAndGoldHUD.Instance != null)
-                {
-                    ClockAndGoldHUD.Instance.AddGold(-_selectedBuildItem.GoldCost);
-                }
+                ToastNotificationUI.Show("Malzeme düşülemedi — işlem iptal.", ToastType.Warning);
+                return;
             }
 
             bool alignToSlope = (_selectedBuildItem.Id == "soil_plot" || _selectedBuildItem.Id == "stone_path");
@@ -549,12 +617,7 @@ namespace FarmASU.UI
                 ? SoilPlotPlacer.AlignRotationToSurface(groundNormal, _placementRotationY)
                 : Quaternion.Euler(0f, _placementRotationY, 0f);
 
-            // Spawn real 3D soil plot or structure prefab if assigned, otherwise fallback primitive
-            if (_selectedBuildItem.Id == "soil_plot" && SoilPlotPlacer.Instance != null && SoilPlotPlacer.Instance.SoilPlotPrefab != null)
-            {
-                SoilPlotPlacer.Instance.SpawnSoilPlotInstance(spawnPos, Quaternion.Euler(0f, _placementRotationY, 0f));
-            }
-            else if (_selectedBuildItem.StructurePrefab != null)
+            if (_selectedBuildItem.StructurePrefab != null)
             {
                 GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
                 placedPrefab.name = $"Built_{_selectedBuildItem.DisplayName}";
@@ -584,22 +647,66 @@ namespace FarmASU.UI
         private bool CanAfford(BuildItemDef def)
         {
             if (def == null) return false;
-            return HasResource("wood", def.WoodCost) &&
+            return HasInventoryItem(def.InventoryItemId, def.InventoryItemCost) &&
+                   HasResource("wood", def.WoodCost) &&
                    HasResource("stone", def.StoneCost) &&
                    HasResource("wheat", def.WheatCost) &&
                    HasGold(def.GoldCost);
         }
 
+        private bool HasInventoryItem(string itemId, int amount)
+        {
+            if (string.IsNullOrEmpty(itemId) || amount <= 0) return true;
+            return _inventory != null && _inventory.CountItem(itemId) >= amount;
+        }
+
         private bool HasResource(string id, int amount)
         {
-            if (GameTestMode.UnlimitedResources || amount <= 0) return true;
+            if (GameTestMode.FreeBuildAndCraftMaterials || amount <= 0) return true;
             return _inventory != null && _inventory.CountItem(id) >= amount;
         }
 
         private static bool HasGold(int amount)
         {
-            if (GameTestMode.UnlimitedResources || amount <= 0) return true;
+            if (GameTestMode.FreeBuildAndCraftMaterials || amount <= 0) return true;
             return ClockAndGoldHUD.Instance != null && ClockAndGoldHUD.Instance.CurrentGold >= amount;
+        }
+
+        private bool ConsumeBuildMaterialCosts(BuildItemDef def)
+        {
+            if (def == null) return false;
+
+            if (!string.IsNullOrEmpty(def.InventoryItemId) && def.InventoryItemCost > 0)
+            {
+                if (_inventory == null || !_inventory.RemoveItem(def.InventoryItemId, def.InventoryItemCost))
+                {
+                    return false;
+                }
+            }
+
+            if (GameTestMode.FreeBuildAndCraftMaterials)
+            {
+                return true;
+            }
+
+            if (_inventory != null)
+            {
+                if (def.WoodCost > 0 && !_inventory.RemoveItem("wood", def.WoodCost)) return false;
+                if (def.StoneCost > 0 && !_inventory.RemoveItem("stone", def.StoneCost)) return false;
+                if (def.WheatCost > 0 && !_inventory.RemoveItem("wheat", def.WheatCost)) return false;
+            }
+
+            if (def.GoldCost > 0)
+            {
+                if (ClockAndGoldHUD.Instance == null || ClockAndGoldHUD.Instance.CurrentGold < def.GoldCost)
+                {
+                    return false;
+                }
+
+                ClockAndGoldHUD.Instance.AddGold(-def.GoldCost);
+            }
+
+            return true;
         }
 
         private static void GroundStructureBottomAndEnsureCollider(GameObject instance, Vector3 targetGroundPos, bool isFlatGroundTile)

@@ -199,7 +199,7 @@ namespace FarmASU.UI
 
             if (_dayText != null)
             {
-                _dayText.text = $"Gün {dayInSeason} / {season}";
+                _dayText.text = $"{season} · {dayInSeason}. Gün";
             }
 
             if (_timeText != null)

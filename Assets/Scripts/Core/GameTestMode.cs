@@ -1,12 +1,14 @@
 namespace FarmASU.Core
 {
     /// <summary>
-    /// Global toggle for development & playtest convenience.
-    /// While UnlimitedResources is true, Gold, Build materials, Crafting ingredients,
-    /// Soil plots, Seeds, and Watering Can charges never run out.
+    /// Playtest convenience: free wood/stone/wheat, crafting ingredients, watering charges, and high gold.
+    /// Inventory items consumed by placement (e.g. soil_untilled) are always required — never bypassed here.
     /// </summary>
     public static class GameTestMode
     {
         public static bool UnlimitedResources = true;
+
+        /// <summary>True when build/craft material checks (not inventory placement items) can be skipped.</summary>
+        public static bool FreeBuildAndCraftMaterials => UnlimitedResources;
     }
 }

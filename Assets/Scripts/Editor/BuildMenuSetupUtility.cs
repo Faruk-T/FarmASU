@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.IO;
+using FarmASU.Farming;
 using FarmASU.UI;
 using TMPro;
 using UnityEditor;
@@ -228,7 +229,17 @@ namespace FarmASU.Editor
                 new BuildMenuUI.BuildItemDef { Id = "corner_post", DisplayName = "Köşe Direği", Category = BuildMenuUI.BuildCategory.Fences, Icon = art.WoodLogIcon, WoodCost = 2, GoldCost = 5, WorldSize = new Vector3(0.4f, 1.3f, 0.4f), StructureColor = new Color32(126, 82, 42, 255) },
 
                 // TARLA (Farming)
-                new BuildMenuUI.BuildItemDef { Id = "soil_plot", DisplayName = "Toprak", Category = BuildMenuUI.BuildCategory.Farming, Icon = art.CropGrowthIcon, WoodCost = 2, GoldCost = 15, WorldSize = new Vector3(1.5f, 0.2f, 1.5f), StructureColor = new Color32(102, 71, 43, 255) },
+                new BuildMenuUI.BuildItemDef
+                {
+                    Id = "soil_plot",
+                    DisplayName = "Toprak",
+                    Category = BuildMenuUI.BuildCategory.Farming,
+                    Icon = art.CropGrowthIcon,
+                    InventoryItemId = SoilPlotPlacer.DrySoilItemId,
+                    InventoryItemCost = 1,
+                    WorldSize = new Vector3(1.5f, 0.2f, 1.5f),
+                    StructureColor = new Color32(102, 71, 43, 255)
+                },
                 new BuildMenuUI.BuildItemDef { Id = "compost_bin", DisplayName = "Gübre Kutusu", Category = BuildMenuUI.BuildCategory.Farming, Icon = art.FertilizerIcon, WoodCost = 10, WheatCost = 4, GoldCost = 40, WorldSize = new Vector3(1.2f, 1.0f, 1.2f), StructureColor = new Color32(138, 96, 54, 255) },
                 new BuildMenuUI.BuildItemDef { Id = "water_trough", DisplayName = "Sulama Yalağı", Category = BuildMenuUI.BuildCategory.Farming, Icon = art.WaterDropIcon, StoneCost = 12, GoldCost = 60, WorldSize = new Vector3(1.8f, 0.7f, 0.9f), StructureColor = new Color32(128, 144, 158, 255) },
                 new BuildMenuUI.BuildItemDef { Id = "storage_chest", DisplayName = "Tarla Sandığı", Category = BuildMenuUI.BuildCategory.Farming, Icon = art.ChestIcon, WoodCost = 12, GoldCost = 50, WorldSize = new Vector3(1.1f, 0.8f, 0.8f), StructureColor = new Color32(158, 106, 56, 255) },

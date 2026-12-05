@@ -216,6 +216,16 @@ namespace FarmASU.UI
                 Close();
             }
 
+            if (Time.timeScale == 0f)
+            {
+                Time.timeScale = 1f;
+            }
+
+            if (TimeManager.Instance != null && TimeManager.Instance.IsPaused)
+            {
+                TimeManager.Instance.Resume();
+            }
+
             ToastNotificationUI.Show($"Gün {nextDay} Başladı!", ToastType.Info);
         }
 
