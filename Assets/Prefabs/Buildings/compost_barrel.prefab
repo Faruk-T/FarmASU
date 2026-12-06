@@ -1,5 +1,58 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2934063363426918949
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 623294218463244207}
+  - component: {fileID: 375639010315570873}
+  m_Layer: 0
+  m_Name: CompostInteractTrigger
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &623294218463244207
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2934063363426918949}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2230189555370716790}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &375639010315570873
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2934063363426918949}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.7, y: 1.5, z: 1.7}
+  m_Center: {x: 0, y: 0.65, z: 0}
 --- !u!1 &3866657900773778370
 GameObject:
   m_ObjectHideFlags: 0
@@ -102,6 +155,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2230189555370716790}
   - component: {fileID: 7301636399815563417}
+  - component: {fileID: 783030797622892127}
   m_Layer: 0
   m_Name: compost_barrel
   m_TagString: Untagged
@@ -123,6 +177,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1368529417656498647}
+  - {fileID: 623294218463244207}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &7301636399815563417
@@ -146,3 +201,31 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.77442, y: 1.0699, z: 0.73014}
   m_Center: {x: 0, y: 0.53495, z: 0}
+--- !u!114 &783030797622892127
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5183917516675299636}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 89de80316f275ca45be06aaf8f190436, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.CompostBarrelInteractable
+  _maxCapacity: 100
+  _currentFill: 0
+  _fillPerWasteItem: 20
+  _fertilizerYield: 1
+  _barShowDistance: 4.2
+  _barHeightOffset: 1.48
+  _acceptedWasteItemIds:
+  - compost_waste
+  - organic_waste
+  - waste
+  - rotten_crop
+  - spoiled_crop
+  - animal_manure
+  - manure
+  - straw_waste
+  - weed

@@ -157,6 +157,7 @@ namespace FarmASU.UI
         private void Start()
         {
             InitializeIfNeeded();
+            EnsureFlatStarterWorldAligned();
             EnsureWorldMerchantShopSpawned();
             if (_inventory != null)
             {
@@ -685,14 +686,36 @@ namespace FarmASU.UI
             Renderer[] rends = ghost.GetComponentsInChildren<Renderer>(true);
             if (rends.Length == 0) return;
 
-            Bounds b = rends[0].bounds;
-            for (int i = 1; i < rends.Length; i++)
+            bool hasBounds = false;
+            Bounds b = default;
+            for (int i = 0; i < rends.Length; i++)
             {
-                if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+                Renderer r = rends[i];
+                if (r == null) continue;
+                string rName = r.gameObject.name;
+                if (rName == "EntranceRamp" || rName == "StoneFoundationPlinth") continue;
+                if (!hasBounds)
+                {
+                    b = r.bounds;
+                    hasBounds = true;
+                }
+                else
+                {
+                    b.Encapsulate(r.bounds);
+                }
             }
 
-            // Exact bottom lift (works whether pivot is centered, below, or above mesh base!)
-            _ghostBottomYOffset = -b.min.y + 0.01f;
+            if (!hasBounds)
+            {
+                b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+                }
+            }
+
+            // Exact bottom lift using building body only so ground-meeting ramps never lift the structure
+            _ghostBottomYOffset = -b.min.y;
             float sx = b.size.x;
             float sz = b.size.z;
             if (sx > 0.2f || sz > 0.2f)
@@ -1209,13 +1232,35 @@ namespace FarmASU.UI
 
         private static void GroundStructureBottomAndEnsureCollider(GameObject instance, Vector3 targetGroundPos, bool isFlatGroundTile)
         {
-            Renderer[] renderers = instance.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) return;
+            Renderer[] allRenderers = instance.GetComponentsInChildren<Renderer>();
+            if (allRenderers.Length == 0) return;
 
-            Bounds worldBounds = renderers[0].bounds;
-            for (int i = 1; i < renderers.Length; i++)
+            // Exclude entrance ramp and foundation skirt from grounding bounds so the ramp never lifts the building into the air
+            var bodyRenderers = new List<Renderer>(allRenderers.Length);
+            Material plinthMat = null;
+            for (int i = 0; i < allRenderers.Length; i++)
             {
-                worldBounds.Encapsulate(renderers[i].bounds);
+                Renderer r = allRenderers[i];
+                if (r == null) continue;
+                string rName = r.gameObject.name;
+                if (rName == "EntranceRamp")
+                {
+                    if (plinthMat == null) plinthMat = r.sharedMaterial;
+                    continue;
+                }
+                if (rName == "StoneFoundationPlinth") continue;
+                bodyRenderers.Add(r);
+            }
+
+            if (bodyRenderers.Count == 0)
+            {
+                bodyRenderers.AddRange(allRenderers);
+            }
+
+            Bounds worldBounds = bodyRenderers[0].bounds;
+            for (int i = 1; i < bodyRenderers.Count; i++)
+            {
+                worldBounds.Encapsulate(bodyRenderers[i].bounds);
             }
 
             float seatY = targetGroundPos.y;
@@ -1236,8 +1281,8 @@ namespace FarmASU.UI
                         if (h > maxGroundY) maxGroundY = h;
                     }
                 }
-                // Seat floor cleanly ABOVE the highest terrain point so grass never pokes inside and walls never sink
-                seatY = maxGroundY + 0.03f;
+                // Seat flush on flat ground (0 gap), or slightly above the peak on sloped ground
+                seatY = (maxGroundY - minGroundY > 0.02f) ? (maxGroundY + 0.02f) : maxGroundY;
             }
 
             float liftY = seatY - worldBounds.min.y;
@@ -1249,8 +1294,8 @@ namespace FarmASU.UI
                 Quaternion savedRot = instance.transform.rotation;
                 instance.transform.rotation = Quaternion.identity;
 
-                Bounds unrotatedBounds = renderers[0].bounds;
-                for (int i = 1; i < renderers.Length; i++) unrotatedBounds.Encapsulate(renderers[i].bounds);
+                Bounds unrotatedBounds = bodyRenderers[0].bounds;
+                for (int i = 1; i < bodyRenderers.Count; i++) unrotatedBounds.Encapsulate(bodyRenderers[i].bounds);
 
                 Vector3 lossy = instance.transform.lossyScale;
                 float sx = Mathf.Max(0.001f, Mathf.Abs(lossy.x));
@@ -1279,14 +1324,14 @@ namespace FarmASU.UI
                     plinth.transform.SetParent(instance.transform, false);
                     float localBottomY = localCenter.y - (localSize.y * 0.5f);
                     float localPlinthH = plinthHeight / sy;
-                    plinth.transform.localPosition = new Vector3(localCenter.x, localBottomY - (localPlinthH * 0.5f) + 0.01f, localCenter.z);
+                    plinth.transform.localPosition = new Vector3(localCenter.x, localBottomY - (localPlinthH * 0.5f) + 0.04f, localCenter.z);
                     plinth.transform.localRotation = Quaternion.identity;
-                    plinth.transform.localScale = new Vector3(localSize.x * 0.92f, localPlinthH, localSize.z * 0.92f);
+                    plinth.transform.localScale = new Vector3(localSize.x * 0.90f, localPlinthH, localSize.z * 0.90f);
 
                     Renderer pr = plinth.GetComponent<Renderer>();
                     if (pr != null)
                     {
-                        Material baseMat = renderers[0].sharedMaterial;
+                        Material baseMat = plinthMat != null ? plinthMat : bodyRenderers[0].sharedMaterial;
                         if (baseMat != null)
                         {
                             pr.sharedMaterial = baseMat;
@@ -2063,25 +2108,18 @@ namespace FarmASU.UI
                 openPrompt = "Ambar Kapısını Aç";
                 closePrompt = "Ambar Kapısını Kapat";
 
-                Material barnWallMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : wallMat;
                 Material barnPlinthMat = (builtMats != null && builtMats.Length > 4) ? builtMats[4] : rampMat;
 
-                // Scale doors to ~2.5m world height (0.285x inside 5x building) & frame remaining opening
-                ResizeDoorHinge(target, "Hinge_door_left", new Vector3(-0.25f, 0.33f, 2.34f), 0.285f);
-                ResizeDoorHinge(target, "Hinge_door_right", new Vector3(0.25f, 0.33f, 2.34f), 0.285f);
-                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.59f, 2.32f), new Vector3(1.86f, 1.28f, 0.14f), barnWallMat);
-                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
-                AddVisualPanel(target, "DoorFillRight", new Vector3(0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
-
+                // Keep original full-size brown wooden X-doors (1.0x inside 1.3x barn) with wide threshold ramp
                 AddBoxCol(target, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), false);
                 AddBoxCol(target, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), false);
                 AddBoxCol(target, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
                 AddBoxCol(target, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
-                AddBoxCol(target, "FrontWallLeftCol", new Vector3(-1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
-                AddBoxCol(target, "FrontWallRightCol", new Vector3(1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
-                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.58f, 0.28f, 2.36f, 3.55f, barnPlinthMat);
-                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.72f, 2.34f), new Vector3(0.54f, 0.60f, 0.24f), false));
-                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.70f, 2.65f), new Vector3(1.10f, 1.00f, 1.25f), true);
+                AddBoxCol(target, "FrontWallLeftCol", new Vector3(-1.69f, 2.4f, 2.34f), new Vector3(1.58f, 4.8f, 0.24f), false);
+                AddBoxCol(target, "FrontWallRightCol", new Vector3(1.69f, 2.4f, 2.34f), new Vector3(1.58f, 4.8f, 0.24f), false);
+                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 1.84f, 0.29f, 2.34f, 3.85f, barnPlinthMat);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 1.35f, 2.34f), new Vector3(1.82f, 2.15f, 0.24f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 1.30f, 2.75f), new Vector3(2.20f, 2.20f, 1.60f), true);
             }
             else if (itemId == "animal_barn_custom")
             {
@@ -2110,23 +2148,25 @@ namespace FarmASU.UI
                 openPrompt = "Kümes Kapısını Aç";
                 closePrompt = "Kümes Kapısını Kapat";
 
-                Material coopPlinthMat = (builtMats != null && builtMats.Length > 5) ? builtMats[5] : rampMat;
-
-                // Scale gate to ~2.44m world height (0.29x inside 5x building) & frame remaining opening
-                ResizeDoorHinge(target, "Hinge_door_gate", new Vector3(0.17f, 0.17f, 0.98f), 0.29f);
-                AddVisualPanel(target, "DoorFillTop", new Vector3(0f, 1.22f, 0.98f), new Vector3(1.20f, 1.16f, 0.12f), wallMat);
-                AddVisualPanel(target, "DoorFillLeft", new Vector3(-0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
-                AddVisualPanel(target, "DoorFillRight", new Vector3(0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
-
+                // Original 1.0x coop scale with full-size gate + rear/side nesting box ("folluk kapısı") egg collection
                 AddBoxCol(target, "FloorCol", new Vector3(0f, 0.10f, -0.45f), new Vector3(6.80f, 0.20f, 3.20f), false);
                 AddBoxCol(target, "BackWallCol", new Vector3(0f, 1.5f, -2.05f), new Vector3(6.80f, 3.0f, 0.22f), false);
                 AddBoxCol(target, "LeftWallCol", new Vector3(-3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
                 AddBoxCol(target, "RightWallCol", new Vector3(3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
-                AddBoxCol(target, "FrontLeftCol", new Vector3(-1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
-                AddBoxCol(target, "FrontRightCol", new Vector3(1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
-                AddSlopedRampFromThresholdToGround(target, "EntranceRamp", 0.44f, 0.20f, 0.98f, 1.95f, coopPlinthMat);
-                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(0f, 0.45f, 0.98f), new Vector3(0.38f, 0.55f, 0.20f), false));
-                AddBoxCol(target, "DoorInteractTrigger", new Vector3(0f, 0.50f, 1.30f), new Vector3(0.95f, 0.90f, 1.15f), true);
+                AddBoxCol(target, "FrontLeftCol", new Vector3(-1.35f, 1.5f, 0.82f), new Vector3(4.00f, 3.0f, 0.22f), false);
+                AddBoxCol(target, "FrontRightCol", new Vector3(2.85f, 1.5f, 0.82f), new Vector3(1.00f, 3.0f, 0.22f), false);
+                blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(1.50f, 0.95f, 0.82f), new Vector3(1.64f, 1.85f, 0.22f), false));
+                AddBoxCol(target, "DoorInteractTrigger", new Vector3(1.50f, 1.00f, 1.25f), new Vector3(2.00f, 1.90f, 1.50f), true);
+
+                // Egg-collection-only trigger at the rear/side nesting box ("folluk kapısı")
+                GameObject nestGo = new GameObject("NestBoxEggTrigger");
+                nestGo.transform.SetParent(target.transform, false);
+                nestGo.transform.localPosition = new Vector3(-3.55f, 1.15f, -0.75f);
+                BoxCollider nestCol = nestGo.AddComponent<BoxCollider>();
+                nestCol.isTrigger = true;
+                nestCol.center = Vector3.zero;
+                nestCol.size = new Vector3(1.90f, 2.30f, 3.20f);
+                nestGo.AddComponent<CoopEggNestInteractable>();
             }
             else if (itemId == "fence_gate_wood")
             {
@@ -2166,13 +2206,13 @@ namespace FarmASU.UI
         private static void AddSlopedRampFromThresholdToGround(GameObject parent, string childName, float width, float yThresh, float zThresh, float zGround, Material mat)
         {
             Vector3 topPt = new Vector3(0f, yThresh, zThresh);
-            Vector3 botPt = new Vector3(0f, -0.05f, zGround);
+            Vector3 botPt = new Vector3(0f, 0.0f, zGround);
             Vector3 dir = botPt - topPt;
             float length = dir.magnitude;
             if (length < 0.01f) return;
 
             Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            float thickness = 0.14f;
+            float thickness = 0.08f;
             Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
 
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -2187,9 +2227,9 @@ namespace FarmASU.UI
 
         private static float GetEnterableScaleFactor(string itemId)
         {
-            return (itemId == "barn_custom" || itemId == "animal_barn_custom" || itemId == "chicken_coop_custom")
-                ? 5.0f
-                : 1.0f;
+            if (itemId == "barn_custom") return 1.30f;
+            if (itemId == "animal_barn_custom") return 5.0f;
+            return 1.0f;
         }
 
         private static void AddEntranceRampCol(GameObject parent, string childName, Vector3 localPos, Vector3 size, Vector3 localEuler)
@@ -2242,14 +2282,10 @@ namespace FarmASU.UI
             }
             else if (itemId == "barn_custom")
             {
-                GameObject desk = new GameObject("AmbarDepoEtkilesim");
-                desk.transform.SetParent(instance.transform, false);
-                desk.transform.localPosition = new Vector3(0f, 1.2f, -1.2f);
-                BoxCollider deskTrigger = desk.AddComponent<BoxCollider>();
-                deskTrigger.isTrigger = true;
-                deskTrigger.size = new Vector3(3.4f, 2.4f, 2.6f);
-                WorldStationInteractable deskStation = desk.AddComponent<WorldStationInteractable>();
-                deskStation.Configure(WorldStationKind.FarmBarn);
+                AddBarnStorageTriggerZone(instance, "AmbarDepoEtkilesim", new Vector3(0f, 1.30f, -0.50f), new Vector3(4.20f, 2.60f, 3.90f));
+                AddBarnStorageTriggerZone(instance, "AmbarDepoYanSol", new Vector3(-2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
+                AddBarnStorageTriggerZone(instance, "AmbarDepoYanSag", new Vector3(2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
+                AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.30f, -2.85f), new Vector3(4.80f, 2.60f, 1.10f));
             }
             else if (itemId == "silo")
             {
@@ -2257,6 +2293,17 @@ namespace FarmASU.UI
                 WorldStationInteractable station = instance.GetComponent<WorldStationInteractable>();
                 if (station == null) station = instance.AddComponent<WorldStationInteractable>();
                 station.Configure(WorldStationKind.FarmSilo);
+            }
+            else if (itemId == "compost_barrel")
+            {
+                if (instance.transform.Find("CompostInteractTrigger") == null)
+                {
+                    AddBoxCol(instance, "CompostInteractTrigger", new Vector3(0f, 0.65f, 0f), new Vector3(1.70f, 1.50f, 1.70f), isTrigger: true);
+                }
+                if (instance.GetComponent<CompostBarrelInteractable>() == null)
+                {
+                    instance.AddComponent<CompostBarrelInteractable>();
+                }
             }
             else if (IsModularFenceItem(itemId))
             {
@@ -2284,6 +2331,91 @@ namespace FarmASU.UI
                 ProductionMachine machine = instance.GetComponent<ProductionMachine>();
                 if (machine == null) machine = instance.AddComponent<ProductionMachine>();
                 ProductionMachineCatalog.ConfigureMachine(machine, itemId);
+            }
+        }
+
+        private static void AddBarnStorageTriggerZone(GameObject parent, string zoneName, Vector3 localPos, Vector3 size)
+        {
+            if (parent.transform.Find(zoneName) != null) return;
+            GameObject zone = new GameObject(zoneName);
+            zone.transform.SetParent(parent.transform, false);
+            zone.transform.localPosition = localPos;
+            BoxCollider col = zone.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = size;
+            WorldStationInteractable st = zone.AddComponent<WorldStationInteractable>();
+            st.Configure(WorldStationKind.FarmBarn);
+        }
+
+        private static readonly string[] LegacyFloatingStarterClutterNames =
+        {
+            "Farm_Ambar_Station",
+            "Farm_Silo_Station",
+            "Farm_FeedMill_Machine",
+            "Farm_ChickenCoop_Pen",
+            "Farm_CowPasture_Pen",
+            "Farm_SheepPasture_Pen",
+            "Farm_Bakery_Machine",
+            "Farm_Dairy_Machine",
+            "Farm_SugarMill_Machine",
+            "Merchant_Cart_Shop",
+            "Pickup_Wood",
+            "Pickup_Stone",
+            "[FarmPlots]"
+        };
+
+        /// <summary>
+        /// Guards against MainScene.unity being saved with pre-flatten heights (e.g. [Farmstead] at Y=6.5)
+        /// while FarmValleyTerrainData.asset is flattened to Y=0. Snaps starter objects to live terrain
+        /// and hides legacy floating pre-placed pens/machines so the starter scene matches the clean flat world.
+        /// </summary>
+        private void EnsureFlatStarterWorldAligned()
+        {
+            PlayerController player = FindAnyObjectByType<PlayerController>();
+            if (player == null) return;
+
+            GameObject farmstead = GameObject.Find("[Farmstead]");
+            bool hadFloatingFarmstead = false;
+            if (farmstead != null)
+            {
+                Vector3 fp = farmstead.transform.position;
+                float groundY = SoilPlotPlacer.SampleGroundHeight(fp).y;
+                if (Mathf.Abs(fp.y - groundY) > 0.35f)
+                {
+                    hadFloatingFarmstead = true;
+                    farmstead.transform.position = new Vector3(fp.x, groundY, fp.z);
+
+                    GameObject sleepDoor = GameObject.Find("Cottage_SleepDoor_Trigger");
+                    if (sleepDoor != null)
+                    {
+                        Vector3 sp = sleepDoor.transform.position;
+                        float sleepGroundY = SoilPlotPlacer.SampleGroundHeight(sp).y;
+                        sleepDoor.transform.position = new Vector3(sp.x, sleepGroundY, sp.z);
+                    }
+
+                    Vector3 pp = player.transform.position;
+                    float playerGroundY = SoilPlotPlacer.SampleGroundHeight(pp).y;
+                    if (Mathf.Abs(pp.y - playerGroundY) > 0.5f)
+                    {
+                        CharacterController cc = player.GetComponent<CharacterController>();
+                        if (cc != null) cc.enabled = false;
+                        player.transform.position = new Vector3(pp.x, playerGroundY + 0.05f, pp.z);
+                        if (cc != null) cc.enabled = true;
+                    }
+                }
+            }
+
+            for (int i = 0; i < LegacyFloatingStarterClutterNames.Length; i++)
+            {
+                GameObject clutter = GameObject.Find(LegacyFloatingStarterClutterNames[i]);
+                if (clutter == null) continue;
+                float clutterGroundY = SoilPlotPlacer.SampleGroundHeight(clutter.transform.position).y;
+                if (hadFloatingFarmstead || clutter.transform.position.y > clutterGroundY + 0.8f ||
+                    LegacyFloatingStarterClutterNames[i] == "Pickup_Stone" ||
+                    LegacyFloatingStarterClutterNames[i] == "Pickup_Wood")
+                {
+                    clutter.SetActive(false);
+                }
             }
         }
 
