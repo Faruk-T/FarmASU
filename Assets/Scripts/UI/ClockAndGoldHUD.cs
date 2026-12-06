@@ -1,5 +1,6 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Environment;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -35,6 +36,7 @@ namespace FarmASU.UI
 
         private TimeManager _timeManager;
         private FarmProgressionManager _progression;
+        private WeatherManager _weatherManager;
         private Image _xpFillImage;
         private TextMeshProUGUI _levelXpText;
         private int _previewDay = 1;
@@ -66,6 +68,7 @@ namespace FarmASU.UI
             }
             BindTimeManager();
             BindProgressionManager();
+            BindWeatherManager();
             EnsureLevelXpBar();
             RefreshTimeDisplay(force: true);
             RefreshGoldDisplay();
@@ -90,6 +93,11 @@ namespace FarmASU.UI
             {
                 _progression.OnXPChanged -= HandleXPChanged;
             }
+
+            if (_weatherManager != null)
+            {
+                _weatherManager.OnWeatherChanged -= HandleWeatherChanged;
+            }
         }
 
         private void Update()
@@ -101,6 +109,12 @@ namespace FarmASU.UI
                 {
                     RefreshTimeDisplay(force: true);
                 }
+            }
+
+            if (_weatherManager == null && WeatherManager.Instance != null)
+            {
+                BindWeatherManager();
+                RefreshTimeDisplay(force: true);
             }
         }
 
@@ -171,6 +185,16 @@ namespace FarmASU.UI
             _timeManager.OnDayChanged += HandleDayChanged;
         }
 
+        private void BindWeatherManager()
+        {
+            _weatherManager = WeatherManager.Instance != null ? WeatherManager.Instance : FindAnyObjectByType<WeatherManager>();
+            if (_weatherManager == null) return;
+            _weatherManager.OnWeatherChanged -= HandleWeatherChanged;
+            _weatherManager.OnWeatherChanged += HandleWeatherChanged;
+        }
+
+        private void HandleWeatherChanged(WeatherKind kind) => RefreshTimeDisplay(force: true);
+
         private void HandleMinuteChanged(int minute, int hour) => RefreshTimeDisplay(force: false);
         private void HandleHourChanged(int hour, int day) => RefreshTimeDisplay(force: false);
         private void HandleDayChanged(int day) => RefreshTimeDisplay(force: true);
@@ -210,7 +234,8 @@ namespace FarmASU.UI
 
             if (_dayText != null)
             {
-                _dayText.text = $"{season} · {dayInSeason}. Gün";
+                string weatherSuffix = _weatherManager != null ? $" · {_weatherManager.CurrentWeatherLabel}" : string.Empty;
+                _dayText.text = $"{season} · {dayInSeason}. Gün{weatherSuffix}";
             }
 
             if (_timeText != null)

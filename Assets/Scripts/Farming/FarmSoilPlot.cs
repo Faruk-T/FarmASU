@@ -371,6 +371,7 @@ namespace FarmASU.Farming
                     PlantCrop(seedCrop);
                     TriggerPlayerActionAnim();
                     StarterQuestManager.Instance?.NotifyCropPlanted(seedCrop.CropId);
+                    FarmJournalAndAchievementsManager.Instance?.RecordCropPlanted(1);
                     if (IsWatered)
                     {
                         StarterQuestManager.Instance?.NotifyPlotWatered();
@@ -413,6 +414,23 @@ namespace FarmASU.Farming
             {
                 ToastNotificationUI.Show($"{_plantedCrop.DisplayName} büyüyor ({FormattedRemainingTime} kaldı).", ToastType.Info);
             }
+        }
+
+        /// <summary>
+        /// Automatically waters a tilled dry soil plot during Rainy weather (Phase 7) without consuming watering can charges.
+        /// Returns true if the plot transitioned from dry to watered.
+        /// </summary>
+        public bool WaterFromRain()
+        {
+            if (_state != SoilPlotState.TilledDry) return false;
+
+            _state = SoilPlotState.TilledWet;
+            ApplySoilVisualState();
+            if (_plantedCrop != null)
+            {
+                StarterQuestManager.Instance?.NotifyPlotWatered();
+            }
+            return true;
         }
 
         public void PlantCrop(CropDefinition crop)
@@ -482,6 +500,7 @@ namespace FarmASU.Farming
             }
             FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
             StarterQuestManager.Instance?.NotifyCropHarvested(harvested.CropId);
+            FarmJournalAndAchievementsManager.Instance?.RecordCropHarvested(Mathf.Max(1, addedCrops));
 
             string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;
             string seedPart = addedSeeds > 0 && harvested.SeedItem != null

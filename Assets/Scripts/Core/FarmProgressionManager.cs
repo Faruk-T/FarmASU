@@ -191,6 +191,7 @@ namespace FarmASU.Core
                 }
 
                 OnLevelUp?.Invoke(_level, MaxSoilPlots);
+                FarmJournalAndAchievementsManager.Instance?.RecordLevelReached(_level);
 
                 if (showLevelUpToast && Application.isPlaying)
                 {
