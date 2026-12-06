@@ -71,6 +71,7 @@ namespace FarmASU.UI
 
         private ActiveTab _activeTab = ActiveTab.Inventory;
         private int _inspectedSlotIndex = -1;
+        private int _backpackPage;
         private InventorySlotUI _draggingSourceSlot;
         private Canvas _rootCanvas;
         private bool _isInitialized;
@@ -183,7 +184,8 @@ namespace FarmASU.UI
 
             EnsureDiscardButton();
             ConfigureDetailTypography();
-            InventoryScreenLayout.Apply(transform);
+            EnsureFullHotbarRow();
+            InventoryScreenLayout.Apply(transform, _backpackPage);
 
             WireSlotEvents(_gridSlots, isQuickAccess: false);
             WireSlotEvents(_quickAccessSlots, isQuickAccess: true);
@@ -192,6 +194,32 @@ namespace FarmASU.UI
             {
                 _dragGhostRect.gameObject.SetActive(false);
             }
+        }
+
+        private void EnsureFullHotbarRow()
+        {
+            if (_quickAccessSlots == null || _quickAccessSlots.Length == 0 || _quickAccessSlots.Length >= 8) return;
+
+            InventorySlotUI template = _quickAccessSlots[_quickAccessSlots.Length - 1];
+            if (template == null) return;
+
+            var slots = new System.Collections.Generic.List<InventorySlotUI>(_quickAccessSlots);
+            Transform parent = template.transform.parent;
+            while (slots.Count < 8)
+            {
+                InventorySlotUI copy = Instantiate(template, parent);
+                copy.name = "QuickSlot_0" + slots.Count;
+                copy.gameObject.SetActive(true);
+                slots.Add(copy);
+            }
+
+            _quickAccessSlots = slots.ToArray();
+        }
+
+        private static void SetWorldHotbarVisible(bool visible)
+        {
+            HotbarController bar = FindAnyObjectByType<HotbarController>();
+            if (bar != null) bar.SetHudVisible(visible);
         }
 
         private void WireSlotEvents(InventorySlotUI[] slots, bool isQuickAccess)
@@ -218,7 +246,26 @@ namespace FarmASU.UI
 
                 slotUI.OnDroppedOn -= HandleDroppedOn;
                 slotUI.OnDroppedOn += HandleDroppedOn;
+
+                slotUI.OnHovered -= HandleSlotHovered;
+                slotUI.OnHovered += HandleSlotHovered;
+                slotUI.OnUnhovered -= HandleSlotUnhovered;
+                slotUI.OnUnhovered += HandleSlotUnhovered;
             }
+        }
+
+        private void HandleSlotHovered(InventorySlotUI slot)
+        {
+            if (slot == null || slot.CurrentItem == null) return;
+            ItemHoverTooltip tip = ItemHoverTooltip.Ensure(transform);
+            if (tip == null) return;
+            Vector2 pos = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+            tip.Show(slot.CurrentItem, slot.CurrentSlot.Durability, pos);
+        }
+
+        private void HandleSlotUnhovered(InventorySlotUI slot)
+        {
+            if (ItemHoverTooltip.Instance != null) ItemHoverTooltip.Instance.Hide();
         }
 
         public void Open()
@@ -235,7 +282,9 @@ namespace FarmASU.UI
             }
 
             EnsureDefaultInspectedSlot();
-            InventoryScreenLayout.Apply(transform);
+            _backpackPage = 0;
+            InventoryScreenLayout.Apply(transform, _backpackPage);
+            SetWorldHotbarVisible(false);
             RefreshTabVisuals();
             RefreshAll();
         }
@@ -243,6 +292,7 @@ namespace FarmASU.UI
         public void Close()
         {
             CancelActiveDrag();
+            SetWorldHotbarVisible(true);
 
             if (_windowRoot != null)
             {
@@ -252,6 +302,12 @@ namespace FarmASU.UI
             {
                 gameObject.SetActive(false);
             }
+        }
+
+        public void ToggleBackpackPage()
+        {
+            _backpackPage = 1 - _backpackPage;
+            InventoryScreenLayout.SetBackpackPage(transform, _backpackPage);
         }
 
         public void RequestClose()
@@ -310,6 +366,11 @@ namespace FarmASU.UI
             }
 
             RefreshDetailCards();
+            InventoryBagChrome chrome = GetComponentInChildren<InventoryBagChrome>(true);
+            if (chrome != null)
+            {
+                chrome.RefreshBag(_inventory, _hotbar, _itemDatabase);
+            }
         }
 
         private void RefreshTabVisuals()

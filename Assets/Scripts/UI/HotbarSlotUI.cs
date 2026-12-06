@@ -30,9 +30,14 @@ namespace FarmASU.UI
         private int _slotIndex;
         private bool _isSelected;
         private bool _isHovered;
+        private ItemDefinition _currentItem;
+        private InventorySlot _currentSlot;
 
         public int SlotIndex => _slotIndex;
+        public ItemDefinition CurrentItem => _currentItem;
+        public InventorySlot CurrentSlot => _currentSlot;
         public event Action<int> OnSlotClicked;
+        public event Action<HotbarSlotUI, bool> OnHoverChanged;
 
         public void Initialize(int slotIndex, string keyLabel)
         {
@@ -45,6 +50,8 @@ namespace FarmASU.UI
 
         public void SetSlot(InventorySlot slot, ItemDefinition itemDef, bool isSelected)
         {
+            _currentSlot = slot;
+            _currentItem = itemDef;
             _isSelected = isSelected;
 
             if (_selectionHighlight != null)
@@ -71,6 +78,8 @@ namespace FarmASU.UI
                     _quantityText.gameObject.SetActive(false);
                     _quantityText.text = string.Empty;
                 }
+
+                ToolDurability.ApplyBar(transform, null, 0);
                 return;
             }
 
@@ -86,6 +95,8 @@ namespace FarmASU.UI
                 _quantityText.gameObject.SetActive(true);
                 _quantityText.text = slot.Quantity > 1 ? $"x{slot.Quantity}" : slot.Quantity.ToString();
             }
+
+            ToolDurability.ApplyBar(transform, itemDef != null ? itemDef.Id : null, slot.Durability);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -100,12 +111,14 @@ namespace FarmASU.UI
         {
             _isHovered = true;
             RefreshBackgroundTint();
+            OnHoverChanged?.Invoke(this, true);
         }
 
         public void OnPointerExit(PointerEventData eventData)
         {
             _isHovered = false;
             RefreshBackgroundTint();
+            OnHoverChanged?.Invoke(this, false);
         }
 
         private void RefreshBackgroundTint()
