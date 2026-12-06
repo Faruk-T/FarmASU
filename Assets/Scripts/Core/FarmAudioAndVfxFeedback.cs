@@ -121,8 +121,10 @@ namespace FarmASU.Core
             go.transform.position = pos;
 
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             ParticleSystem.MainModule main = ps.main;
-            main.duration = 0.25f;
+            main.playOnAwake = false;
+            main.duration = Mathf.Max(0.35f, lifetime);
             main.loop = false;
             main.startLifetime = lifetime;
             main.startSpeed = speed;
