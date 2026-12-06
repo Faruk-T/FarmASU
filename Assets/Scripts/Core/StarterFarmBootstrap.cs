@@ -30,6 +30,8 @@ namespace FarmASU.Core
 
             StarterQuestManager.EnsureInstance();
             StarterQuestHUD.EnsureCreated();
+            LevelUpCelebrationUI.EnsureCreated();
+            FarmAudioAndVfxFeedback.EnsureInstance();
             OrderBoardManager.EnsureInstance();
             OrderBoardUI.EnsureCreated();
             EnsureWorldOrderBoardSpawned();

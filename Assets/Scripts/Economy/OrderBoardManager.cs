@@ -331,6 +331,7 @@ namespace FarmASU.Economy
                 $"{customer} siparişi teslim edildi! (+{gold}g, +{xp} XP)",
                 ToastType.Success);
 
+            FarmAudioAndVfxFeedback.PlayCoinReward();
             StarterQuestManager.Instance?.NotifyOrderCompleted();
             OnOrdersChanged?.Invoke();
             return true;

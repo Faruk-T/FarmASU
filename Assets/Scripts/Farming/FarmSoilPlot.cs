@@ -334,6 +334,7 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
                 TriggerPlayerActionAnim();
+                FarmAudioAndVfxFeedback.PlayWaterFeedback(transform.position);
                 StarterQuestManager.Instance?.NotifyPlotWatered();
 
                 string remTxt = _wateringCan != null ? $" (Matara: {_wateringCan.CurrentWater}/{_wateringCan.MaxWater})" : "";
@@ -479,6 +480,7 @@ namespace FarmASU.Farming
             {
                 FarmProgressionManager.EnsureInstance()?.AddXP(xpEarned);
             }
+            FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
             StarterQuestManager.Instance?.NotifyCropHarvested(harvested.CropId);
 
             string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;

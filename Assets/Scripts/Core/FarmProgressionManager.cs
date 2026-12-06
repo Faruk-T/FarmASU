@@ -4,8 +4,26 @@ using UnityEngine;
 
 namespace FarmASU.Core
 {
+    public readonly struct FarmLevelRewardInfo
+    {
+        public readonly int NewLevel;
+        public readonly int PreviousSoilLimit;
+        public readonly int NewSoilLimit;
+        public readonly int GoldBonus;
+        public readonly string[] Unlocks;
+
+        public FarmLevelRewardInfo(int newLevel, int prevSoilLimit, int newSoilLimit, int goldBonus, string[] unlocks)
+        {
+            NewLevel = newLevel;
+            PreviousSoilLimit = prevSoilLimit;
+            NewSoilLimit = newSoilLimit;
+            GoldBonus = goldBonus;
+            Unlocks = unlocks ?? Array.Empty<string>();
+        }
+    }
+
     /// <summary>
-    /// Manages Hay Day-style Farm Level, XP progression, and soil plot capacity unlocks.
+    /// Manages Hay Day-style Farm Level, XP progression, level-up gold bonuses, and soil plot capacity unlocks.
     /// Level 1 starts with 6 soil plots and unlocks +3 plots per level.
     /// </summary>
     public class FarmProgressionManager : MonoBehaviour
@@ -66,6 +84,61 @@ namespace FarmASU.Core
             return BaseSoilPlotLimit + (safeLevel - 1) * SoilPlotsPerLevel;
         }
 
+        public static int CalculateLevelUpGoldBonus(int newLevel)
+        {
+            int safeLevel = Mathf.Max(2, newLevel);
+            return safeLevel * 50;
+        }
+
+        public static FarmLevelRewardInfo GetLevelRewardInfo(int newLevel)
+        {
+            int lvl = Mathf.Max(2, newLevel);
+            int prevPlots = CalculateMaxSoilPlots(lvl - 1);
+            int newPlots = CalculateMaxSoilPlots(lvl);
+            int goldBonus = CalculateLevelUpGoldBonus(lvl);
+
+            string[] unlocks;
+            switch (lvl)
+            {
+                case 2:
+                    unlocks = new[]
+                    {
+                        "Yeni Ekinler: Mısır ve Şeker Kamışı",
+                        "Yeni Üretim: Fırın (Ekmek), Yem Değirmeni, Esmer Şeker",
+                        "Yeni Hayvancılık: Tavuk Kümesi ve Taze Yumurta",
+                        "Sipariş Panosu: Mısır, Yumurta ve Ekmek siparişleri açıldı"
+                    };
+                    break;
+                case 3:
+                    unlocks = new[]
+                    {
+                        "Yeni Ekin: Domates",
+                        "Yeni Üretim: Mandıra (Krema), Mısır Ekmeği, Beyaz Şeker",
+                        "Yeni Hayvancılık: İnek Ahırı ve Taze İnek Sütü",
+                        "Sipariş Panosu: Süt, Krema ve Mısır Ekmeği siparişleri açıldı"
+                    };
+                    break;
+                case 4:
+                    unlocks = new[]
+                    {
+                        "Yeni Üretim: Tereyağı, Peynir, Kurabiye ve Şeker Şurubu",
+                        "Yeni Hayvancılık: Koyun Ağılı ve Yün Üretimi",
+                        "Sipariş Panosu: Yüksek kazançlı Peynir & Kurabiye siparişleri açıldı"
+                    };
+                    break;
+                default:
+                    unlocks = new[]
+                    {
+                        $"Çiftlik Kapasitesi Arttı: Toplam {newPlots} tarla parseli",
+                        $"Usta Çiftçi Ödülü: +{goldBonus}g Altın kasana eklendi",
+                        "Sipariş Panosu: Tüm büyük köy siparişleri aktif"
+                    };
+                    break;
+            }
+
+            return new FarmLevelRewardInfo(lvl, prevPlots, newPlots, goldBonus, unlocks);
+        }
+
         private void Awake()
         {
             if (s_instance != null && s_instance != this)
@@ -111,13 +184,27 @@ namespace FarmASU.Core
                 _level++;
                 leveledUp = true;
 
+                int goldBonus = CalculateLevelUpGoldBonus(_level);
+                if (ClockAndGoldHUD.Instance != null && goldBonus > 0)
+                {
+                    ClockAndGoldHUD.Instance.AddGold(goldBonus);
+                }
+
                 OnLevelUp?.Invoke(_level, MaxSoilPlots);
 
                 if (showLevelUpToast && Application.isPlaying)
                 {
-                    ToastNotificationUI.Show(
-                        $"Seviye {_level} Oldun! Yeni Toprak Limiti: {MaxSoilPlots} parsel",
-                        ToastType.Success);
+                    LevelUpCelebrationUI celebration = LevelUpCelebrationUI.EnsureCreated();
+                    if (celebration != null)
+                    {
+                        celebration.EnqueueLevelUp(GetLevelRewardInfo(_level));
+                    }
+                    else
+                    {
+                        ToastNotificationUI.Show(
+                            $"Seviye {_level} Oldun! +{goldBonus}g • Yeni Toprak Limiti: {MaxSoilPlots} parsel",
+                            ToastType.Success);
+                    }
                 }
             }
 

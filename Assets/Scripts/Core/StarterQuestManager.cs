@@ -203,6 +203,7 @@ namespace FarmASU.Core
             {
                 ClockAndGoldHUD.Instance.AddGold(completed.RewardGold);
             }
+            FarmAudioAndVfxFeedback.PlayCoinReward();
 
             FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
             if (prog != null && completed.RewardXP > 0)
