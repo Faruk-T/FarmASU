@@ -366,11 +366,6 @@ namespace FarmASU.UI
             }
 
             RefreshDetailCards();
-            InventoryBagChrome chrome = GetComponentInChildren<InventoryBagChrome>(true);
-            if (chrome != null)
-            {
-                chrome.RefreshBag(_inventory, _hotbar, _itemDatabase);
-            }
         }
 
         private void RefreshTabVisuals()
