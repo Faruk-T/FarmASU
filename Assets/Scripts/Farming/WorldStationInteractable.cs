@@ -12,7 +12,8 @@ namespace FarmASU.Farming
         SleepHouse = 2,
         CraftingTable = 3,
         FarmSilo = 4,
-        FarmBarn = 5
+        FarmBarn = 5,
+        OrderBoard = 6
     }
 
     /// <summary>
@@ -49,6 +50,8 @@ namespace FarmASU.Farming
                         FarmStorageManager barnMgr = FarmStorageManager.Instance;
                         string barnStat = barnMgr != null ? $" ({barnMgr.GetUsedCapacity(FarmStorageKind.Barn)}/{barnMgr.BarnCapacity})" : "";
                         return $"Ambar — Malzeme Deposu{barnStat}";
+                    case WorldStationKind.OrderBoard:
+                        return "Sipariş Panosu";
                     default:
                         return "Etkileşim";
                 }
@@ -133,6 +136,14 @@ namespace FarmASU.Farming
                     if (barnUi != null)
                     {
                         barnUi.OpenFor(FarmStorageKind.Barn);
+                    }
+                    break;
+
+                case WorldStationKind.OrderBoard:
+                    OrderBoardUI orderBoard = OrderBoardUI.EnsureCreated();
+                    if (orderBoard != null)
+                    {
+                        orderBoard.OpenBoard();
                     }
                     break;
             }

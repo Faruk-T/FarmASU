@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using FarmASU.Economy;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -228,6 +229,13 @@ namespace FarmASU.Core
                     saveData.World.StarterQuestProgress = quests.CurrentProgress;
                 }
 
+                OrderBoardManager orders = OrderBoardManager.Instance;
+                if (orders != null)
+                {
+                    saveData.World.CompletedOrderCount = orders.TotalCompletedOrders;
+                    saveData.World.ActiveOrders = orders.ExportOrdersForSave();
+                }
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -400,6 +408,12 @@ namespace FarmASU.Core
                     if (quests != null)
                     {
                         quests.LoadState(saveData.World.StarterQuestStep, saveData.World.StarterQuestProgress);
+                    }
+
+                    OrderBoardManager orders = OrderBoardManager.EnsureInstance();
+                    if (orders != null)
+                    {
+                        orders.LoadState(saveData.World.ActiveOrders, saveData.World.CompletedOrderCount);
                     }
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();

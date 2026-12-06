@@ -11,8 +11,9 @@ namespace FarmASU.Core
         HarvestFirstCrop = 2,
         PlaceFencesOrGate = 3,
         VisitMerchant = 4,
-        BuildProductionMachine = 5,
-        AllCompleted = 6
+        CompleteFirstOrder = 5,
+        BuildProductionMachine = 6,
+        AllCompleted = 7
     }
 
     public readonly struct StarterQuestInfo
@@ -50,8 +51,9 @@ namespace FarmASU.Core
             new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         "Can Suyu",         "Sulama Matarası [2] ile ektiğin buğdayı sula",  1,  15, 10),
             new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       "İlk Hasat",        "Olgunlaşan buğdayı Orak [3] ile hasat et",      1,  30, 15),
             new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      "Tarlanı Çevir",    "[B] menüsünden 2 Bahçe Çiti veya Çit Kapısı koy", 2, 40, 15),
-            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          "Tüccar Ziyareti",  "Tüccarda [E] tohum satın al veya mahsul sat",   1,  50, 20),
-            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, "Üretime Geç",      "[B] menüsünden Fırın veya Yem Değirmeni kur",   1, 100, 35)
+            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          "Tüccar Ziyareti",  "Tüccarda [E] tohum satın al veya mahsul sat",    1,  50, 20),
+            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     "İlk Sipariş",      "Sipariş Panosundan [E] 1 sipariş teslim et",     1,  75, 25),
+            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, "Üretime Geç",      "[B] menüsünden Fırın veya Yem Değirmeni kur",    1, 100, 35)
         };
 
         private int _currentStepIndex = 0;
@@ -167,6 +169,11 @@ namespace FarmASU.Core
         public void NotifyMerchantTrade()
         {
             AdvanceIfActive(StarterQuestStep.VisitMerchant, 1);
+        }
+
+        public void NotifyOrderCompleted()
+        {
+            AdvanceIfActive(StarterQuestStep.CompleteFirstOrder, 1);
         }
 
         private void AdvanceIfActive(StarterQuestStep expectedStep, int delta)

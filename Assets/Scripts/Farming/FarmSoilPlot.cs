@@ -204,12 +204,10 @@ namespace FarmASU.Farming
             return true;
         }
 
-        /// <summary>Seconds to hold Interact; 0 means instant (info toasts, wrong tool).</summary>
+        /// <summary>Seconds to hold Interact; always 0 (instant single-tap [E] interaction).</summary>
         public float GetInteractHoldDuration(GameObject interactor)
         {
-            return TryGetChargedFarmAction(interactor, out FarmChargedAction action)
-                ? action.HoldSeconds
-                : 0f;
+            return 0f;
         }
 
         private struct FarmChargedAction
