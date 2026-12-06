@@ -294,6 +294,7 @@ namespace FarmASU.Farming
                     _state = SoilPlotState.TilledDry;
                     ApplySoilVisualState();
                     TriggerPlayerActionAnim();
+                    WearHeldTool();
                     ToastNotificationUI.Show("Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.", ToastType.Success);
                 }
                 else
@@ -519,6 +520,11 @@ namespace FarmASU.Farming
             if (bonusMat != null)
             {
                 ToastNotificationUI.Show($"Bonus Yükseltme Malzemesi: +1 {bonusMat.DisplayName}!", ToastType.Info, bonusMat.Icon);
+            }
+
+            if (harvested.RequiresSickle)
+            {
+                WearHeldTool();
             }
 
             ClearCropVisual();
@@ -864,6 +870,21 @@ namespace FarmASU.Farming
             if (_inventory == null) _inventory = FindAnyObjectByType<InventoryController>();
             if (_wateringCan == null) _wateringCan = FindAnyObjectByType<WateringCanState>();
             if (_playerController == null) _playerController = FindAnyObjectByType<PlayerController>();
+        }
+
+        private void WearHeldTool()
+        {
+            ResolvePlayerReferences();
+            if (_hotbar == null || _inventory == null) return;
+
+            ItemDefinition held = GetCurrentlyHeldItem();
+            if (held == null || ToolDurability.MaxUses(held.Id) <= 0) return;
+
+            if (_inventory.TryWearTool(_hotbar.SelectedSlotIndex, out string brokenId) && !string.IsNullOrEmpty(brokenId))
+            {
+                string name = held.DisplayName;
+                ToastNotificationUI.Show($"{name} kırıldı!", ToastType.Warning);
+            }
         }
 
         private void TriggerPlayerActionAnim()

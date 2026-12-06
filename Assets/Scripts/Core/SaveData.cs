@@ -71,17 +71,20 @@ namespace FarmASU.Core
     {
         public string ItemId;
         public int Quantity;
+        public int Durability;
 
         public InventorySlotSaveData()
         {
             ItemId = string.Empty;
             Quantity = 0;
+            Durability = 0;
         }
 
-        public InventorySlotSaveData(string itemId, int quantity)
+        public InventorySlotSaveData(string itemId, int quantity, int durability = 0)
         {
             ItemId = itemId ?? string.Empty;
             Quantity = quantity;
+            Durability = Mathf.Max(0, durability);
         }
     }
 
