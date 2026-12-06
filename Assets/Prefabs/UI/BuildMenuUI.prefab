@@ -5528,7 +5528,7 @@ MonoBehaviour:
     GoldCost: 250
     InventoryItemId: 
     InventoryItemCost: 0
-    WorldSize: {x: 24.8, y: 24.25, z: 26.400002}
+    WorldSize: {x: 6.448, y: 6.305, z: 6.864}
     StructureColor: {r: 0.68235296, g: 0.24313726, b: 0.1882353, a: 1}
     AlignToSlope: 0
     StructurePrefab: {fileID: 6394374096702975102, guid: cc3d6fee8c14ba44283d1376a0178b4b, type: 3}
@@ -5752,7 +5752,7 @@ MonoBehaviour:
     GoldCost: 180
     InventoryItemId: 
     InventoryItemCost: 0
-    WorldSize: {x: 35.1, y: 17.94, z: 24.135}
+    WorldSize: {x: 7.02, y: 3.588, z: 4.827}
     StructureColor: {r: 0.7764706, g: 0.5019608, b: 0.28235295, a: 1}
     AlignToSlope: 0
     StructurePrefab: {fileID: 2852599661836203105, guid: c7ea6fdff1de7274daa210562fbb59c3, type: 3}

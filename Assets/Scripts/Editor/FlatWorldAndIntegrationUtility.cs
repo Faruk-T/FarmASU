@@ -1,9 +1,11 @@
 #if UNITY_EDITOR
 using System;
+using System.IO;
 using FarmASU.Farming;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FarmASU.Editor
 {
@@ -16,7 +18,8 @@ namespace FarmASU.Editor
     /// </summary>
     public static class FlatWorldAndIntegrationUtility
     {
-        private const string TerrainDataAssetPath = "Assets/Art/Valley/FarmValleyTerrainData.asset";
+        private const string MainSceneAssetPath = "Assets/Scenes/Main/MainScene.unity";
+        private const string TerrainDataAssetPath = "Assets/Art/Environment/FarmValleyTerrainData.asset";
 
         private static readonly string[] ExtraSceneObjectNamesToRemove =
         {
@@ -35,25 +38,90 @@ namespace FarmASU.Editor
             "[FarmPlots]"
         };
 
+        [InitializeOnLoadMethod]
+        private static void AutoFixFloatingMainSceneOnLoad()
+        {
+            EditorApplication.delayCall += TryAutoFixFloatingMainScene;
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.EnteredEditMode)
+            {
+                EditorApplication.delayCall += TryAutoFixFloatingMainScene;
+            }
+        }
+
+        private static void TryAutoFixFloatingMainScene()
+        {
+            if (Application.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!File.Exists(MainSceneAssetPath)) return;
+
+            // Fast text check so already-fixed MainScene.unity incurs zero scene-loading overhead
+            string sceneText = File.ReadAllText(MainSceneAssetPath);
+            bool hasFloatingClutter = sceneText.Contains("m_Name: Farm_ChickenCoop_Pen") ||
+                                      sceneText.Contains("y: 6.502105") ||
+                                      sceneText.Contains("y: 6.4594517");
+            if (!hasFloatingClutter) return;
+
+            Scene activeScene = EditorSceneManager.GetActiveScene();
+            bool isMainOpen = activeScene.IsValid() && string.Equals(activeScene.path, MainSceneAssetPath, StringComparison.OrdinalIgnoreCase);
+
+            if (isMainOpen)
+            {
+                FlattenSceneInternal(activeScene);
+                AssetDatabase.SaveAssets();
+                EditorSceneManager.SaveScene(activeScene);
+                Debug.Log("[FlatWorld] Auto-fixed floating objects in open MainScene.unity and saved.");
+            }
+            else
+            {
+                Scene loadedMain = EditorSceneManager.OpenScene(MainSceneAssetPath, OpenSceneMode.Additive);
+                if (loadedMain.IsValid())
+                {
+                    FlattenSceneInternal(loadedMain);
+                    AssetDatabase.SaveAssets();
+                    EditorSceneManager.SaveScene(loadedMain);
+                    EditorSceneManager.CloseScene(loadedMain, true);
+                    Debug.Log("[FlatWorld] Auto-fixed floating objects in MainScene.unity (additive) and saved.");
+                }
+            }
+        }
+
         [MenuItem("FarmASU/Dunya/Dunyayi Duzlestir ve Temiz Baslangic Kur", false, -20)]
         public static void FlattenWorldAndCleanStarterScene()
         {
-            FlattenTerrainOnly();
-            RemoveExtraSceneClutterKeepStarterCottage();
-            SnapStarterObjectsToFlatGround();
+            Scene activeScene = EditorSceneManager.GetActiveScene();
+            FlattenSceneInternal(activeScene);
 
             AssetDatabase.SaveAssets();
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            EditorSceneManager.SaveScene(activeScene);
             Debug.Log("[FlatWorld] === DUNYA DUZLESTIRILDI (Y=0) VE SADECE BASLANGIC EVI + KUYU + MASA BIRAKILDI! ===");
+        }
+
+        private static void FlattenSceneInternal(Scene targetScene)
+        {
+            FlattenTerrainOnly(targetScene);
+            RemoveExtraSceneClutterKeepStarterCottage(targetScene);
+            SnapStarterObjectsToFlatGround(targetScene);
         }
 
         [MenuItem("FarmASU/Dunya/Sadece Dunyayi Duzlestir (Y = 0)", false, -19)]
         public static void FlattenTerrainOnly()
         {
-            Terrain terrain = Terrain.activeTerrain != null
-                ? Terrain.activeTerrain
-                : UnityEngine.Object.FindAnyObjectByType<Terrain>();
+            Scene activeScene = EditorSceneManager.GetActiveScene();
+            FlattenTerrainOnly(activeScene);
+            AssetDatabase.SaveAssets();
+            EditorSceneManager.MarkSceneDirty(activeScene);
+            EditorSceneManager.SaveScene(activeScene);
+        }
 
+        private static void FlattenTerrainOnly(Scene targetScene)
+        {
+            Terrain terrain = FindComponentInScene<Terrain>(targetScene);
             TerrainData td = terrain != null ? terrain.terrainData : null;
             if (td == null)
             {
@@ -79,35 +147,37 @@ namespace FarmASU.Editor
                 EditorUtility.SetDirty(terrain);
             }
 
-            AssetDatabase.SaveAssets();
-            EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
             Debug.Log($"[FlatWorld] Terrain '{td.name}' completely flattened to Y = 0 ({res}x{res} heightmap).");
         }
 
-        private static void RemoveExtraSceneClutterKeepStarterCottage()
+        private static void RemoveExtraSceneClutterKeepStarterCottage(Scene targetScene)
         {
+            if (!targetScene.IsValid()) return;
             int removed = 0;
 
-            for (int i = 0; i < ExtraSceneObjectNamesToRemove.Length; i++)
-            {
-                GameObject obj = GameObject.Find(ExtraSceneObjectNamesToRemove[i]);
-                while (obj != null)
-                {
-                    UnityEngine.Object.DestroyImmediate(obj);
-                    removed++;
-                    obj = GameObject.Find(ExtraSceneObjectNamesToRemove[i]);
-                }
-            }
-
-            // Also remove any previously built runtime/test structures or loose soil plots in Edit Mode
-            GameObject[] roots = EditorSceneManager.GetActiveScene().GetRootGameObjects();
+            GameObject[] roots = targetScene.GetRootGameObjects();
             for (int i = 0; i < roots.Length; i++)
             {
                 GameObject r = roots[i];
                 if (r == null) continue;
-                if (r.name.StartsWith("Built_", StringComparison.OrdinalIgnoreCase) ||
-                    r.name.StartsWith("FarmSoilPlot_", StringComparison.OrdinalIgnoreCase) ||
-                    r.name.StartsWith("Pickup_", StringComparison.OrdinalIgnoreCase))
+
+                bool shouldRemove = r.name.StartsWith("Built_", StringComparison.OrdinalIgnoreCase) ||
+                                    r.name.StartsWith("FarmSoilPlot_", StringComparison.OrdinalIgnoreCase) ||
+                                    r.name.StartsWith("Pickup_", StringComparison.OrdinalIgnoreCase);
+
+                if (!shouldRemove)
+                {
+                    for (int n = 0; n < ExtraSceneObjectNamesToRemove.Length; n++)
+                    {
+                        if (string.Equals(r.name, ExtraSceneObjectNamesToRemove[n], StringComparison.Ordinal))
+                        {
+                            shouldRemove = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (shouldRemove)
                 {
                     UnityEngine.Object.DestroyImmediate(r);
                     removed++;
@@ -117,21 +187,56 @@ namespace FarmASU.Editor
             Debug.Log($"[FlatWorld] Cleaned {removed} extra world objects. Kept starter [Farmstead] cottage, well & table props intact.");
         }
 
-        private static void SnapStarterObjectsToFlatGround()
+        private static void SnapStarterObjectsToFlatGround(Scene targetScene)
         {
-            GameObject player = GameObject.Find("Player") ?? GameObject.FindWithTag("Player");
-            if (player != null)
+            if (!targetScene.IsValid()) return;
+            GameObject[] roots = targetScene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
             {
-                Vector3 p = player.transform.position;
-                player.transform.position = new Vector3(p.x, 0.05f, p.z);
-            }
+                GameObject r = roots[i];
+                if (r == null) continue;
 
-            GameObject farmstead = GameObject.Find("[Farmstead]");
-            if (farmstead != null)
-            {
-                Vector3 f = farmstead.transform.position;
-                farmstead.transform.position = new Vector3(f.x, 0f, f.z);
+                if (r.name == "Player" || r.CompareTag("Player"))
+                {
+                    Vector3 p = r.transform.position;
+                    r.transform.position = new Vector3(p.x, 0.05f, p.z);
+                    EditorUtility.SetDirty(r.transform);
+                }
+                else if (r.name == "[Farmstead]")
+                {
+                    Vector3 f = r.transform.position;
+                    r.transform.position = new Vector3(f.x, 0f, f.z);
+                    EditorUtility.SetDirty(r.transform);
+                }
+                else if (r.name == "Cottage_SleepDoor_Trigger")
+                {
+                    Vector3 s = r.transform.position;
+                    r.transform.position = new Vector3(s.x, 0f, s.z);
+                    EditorUtility.SetDirty(r.transform);
+                }
+                else if (r.name == "Main Camera" || r.name == "CinemachineCamera_ThirdPerson")
+                {
+                    Vector3 c = r.transform.position;
+                    if (c.y > 5f)
+                    {
+                        r.transform.position = new Vector3(c.x, c.y - 6.5f, c.z);
+                        EditorUtility.SetDirty(r.transform);
+                    }
+                }
             }
+        }
+
+        private static T FindComponentInScene<T>(Scene scene) where T : Component
+        {
+            if (!scene.IsValid()) return null;
+            GameObject[] roots = scene.GetRootGameObjects();
+            for (int i = 0; i < roots.Length; i++)
+            {
+                if (roots[i] == null) continue;
+                T comp = roots[i].GetComponentInChildren<T>(true);
+                if (comp != null) return comp;
+            }
+            return null;
         }
     }
 }
