@@ -47,7 +47,7 @@ namespace FarmASU.Core
 
         private static readonly StarterQuestInfo[] Steps =
         {
-            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        "İlk Ekim",         "Çapa [1] ile çapala, Buğday Tohumu [4] ek",     1,  15, 10),
+            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        "İlk Ekim",         "Çapa ile çapala, Buğday Tohumu ek",             1,  15, 10),
             new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         "Can Suyu",         "Sulama Matarası [2] ile ektiğin buğdayı sula",  1,  15, 10),
             new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       "İlk Hasat",        "Olgunlaşan buğdayı Orak [3] ile hasat et",      1,  30, 15),
             new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      "Tarlanı Çevir",    "[B] menüsünden 2 Bahçe Çiti veya Çit Kapısı koy", 2, 40, 15),
