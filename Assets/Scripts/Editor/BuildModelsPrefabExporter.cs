@@ -76,15 +76,29 @@ namespace FarmASU.Editor
                 if (!File.Exists(ManifestAssetPath)) return;
 
                 string barnPrefabFile = $"{PrefabsOutputDir}/animal_barn_custom.prefab";
+                string ambarPrefabFile = $"{PrefabsOutputDir}/barn_custom.prefab";
+                string coopPrefabFile = $"{PrefabsOutputDir}/chicken_coop_custom.prefab";
+                string compostPrefabFile = $"{PrefabsOutputDir}/compost_barrel.prefab";
                 GameObject barnCheck = AssetDatabase.LoadAssetAtPath<GameObject>(barnPrefabFile);
+                GameObject ambarCheck = AssetDatabase.LoadAssetAtPath<GameObject>(ambarPrefabFile);
+                GameObject coopCheck = AssetDatabase.LoadAssetAtPath<GameObject>(coopPrefabFile);
+                GameObject compostCheck = AssetDatabase.LoadAssetAtPath<GameObject>(compostPrefabFile);
                 bool manifestNewer = !File.Exists(barnPrefabFile) ||
                     File.GetLastWriteTimeUtc(ManifestAssetPath) > File.GetLastWriteTimeUtc(barnPrefabFile);
                 Transform rampTr = barnCheck != null ? barnCheck.transform.Find("EntranceRamp") : null;
                 bool needsDoorUpgrade = barnCheck == null ||
+                    ambarCheck == null ||
+                    coopCheck == null ||
+                    compostCheck == null ||
                     barnCheck.GetComponent<HingedDoorInteractable>() == null ||
                     barnCheck.transform.localScale.x < 4.5f ||
+                    Mathf.Abs(ambarCheck.transform.localScale.x - 1.30f) > 0.05f ||
+                    ambarCheck.transform.Find("DoorFillTop") != null ||
+                    coopCheck.transform.localScale.x > 1.05f ||
+                    coopCheck.transform.Find("NestBoxEggTrigger") == null ||
+                    compostCheck.GetComponent<CompostBarrelInteractable>() == null ||
                     rampTr == null ||
-                    rampTr.localPosition.y > 0.11f ||
+                    rampTr.localScale.y > 0.10f ||
                     manifestNewer;
 
                 // Export if key prefabs are missing or haven't been upgraded with hinged doors yet
@@ -190,6 +204,14 @@ namespace FarmASU.Editor
             {
                 AddTriggerAndStation(root, new Vector3(0f, 0.7f, 0f), new Vector3(2.4f, 1.6f, 1.6f), WorldStationKind.WaterWell);
             }
+            else if (entry.id == "compost_barrel")
+            {
+                AddBoxCol(root, "CompostInteractTrigger", new Vector3(0f, 0.65f, 0f), new Vector3(1.70f, 1.50f, 1.70f), isTrigger: true);
+                if (root.GetComponent<CompostBarrelInteractable>() == null)
+                {
+                    root.AddComponent<CompostBarrelInteractable>();
+                }
+            }
 
             string prefabPath = $"{PrefabsOutputDir}/{entry.id}.prefab";
             GameObject saved = PrefabUtility.SaveAsPrefabAsset(root, prefabPath);
@@ -245,24 +267,18 @@ namespace FarmASU.Editor
                 openPrompt = "Ambar Kapısını Aç";
                 closePrompt = "Ambar Kapısını Kapat";
 
-                Material barnWallMat = (mats != null && mats.Length > 5) ? mats[5] : wallMat;
                 Material barnPlinthMat = (mats != null && mats.Length > 4) ? mats[4] : rampMat;
 
-                ResizeDoorHinge(root, "Hinge_door_left", new Vector3(-0.25f, 0.33f, 2.34f), 0.285f);
-                ResizeDoorHinge(root, "Hinge_door_right", new Vector3(0.25f, 0.33f, 2.34f), 0.285f);
-                AddVisualPanel(root, "DoorFillTop", new Vector3(0f, 1.59f, 2.32f), new Vector3(1.86f, 1.28f, 0.14f), barnWallMat);
-                AddVisualPanel(root, "DoorFillLeft", new Vector3(-0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
-                AddVisualPanel(root, "DoorFillRight", new Vector3(0.59f, 0.71f, 2.32f), new Vector3(0.68f, 0.56f, 0.14f), barnWallMat);
-
+                // Keep original full-size brown wooden X-doors (1.0x inside 1.3x barn) with wide threshold ramp
                 AddBoxCol(root, "FloorCol", new Vector3(0f, 0.14f, 0f), new Vector3(4.96f, 0.28f, 5.10f), false);
                 AddBoxCol(root, "BackWallCol", new Vector3(0f, 2.4f, -2.48f), new Vector3(4.96f, 4.8f, 0.24f), false);
                 AddBoxCol(root, "LeftWallCol", new Vector3(-2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
                 AddBoxCol(root, "RightWallCol", new Vector3(2.36f, 2.4f, 0f), new Vector3(0.24f, 4.8f, 5.10f), false);
-                AddBoxCol(root, "FrontWallLeftCol", new Vector3(-1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
-                AddBoxCol(root, "FrontWallRightCol", new Vector3(1.36f, 2.4f, 2.34f), new Vector3(2.22f, 4.8f, 0.24f), false);
-                AddSlopedRampFromThresholdToGround(root, "EntranceRamp", 0.58f, 0.28f, 2.36f, 3.55f, barnPlinthMat);
-                blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(0f, 0.72f, 2.34f), new Vector3(0.54f, 0.60f, 0.24f), false));
-                AddBoxCol(root, "DoorInteractTrigger", new Vector3(0f, 0.70f, 2.65f), new Vector3(1.10f, 1.00f, 1.25f), true);
+                AddBoxCol(root, "FrontWallLeftCol", new Vector3(-1.69f, 2.4f, 2.34f), new Vector3(1.58f, 4.8f, 0.24f), false);
+                AddBoxCol(root, "FrontWallRightCol", new Vector3(1.69f, 2.4f, 2.34f), new Vector3(1.58f, 4.8f, 0.24f), false);
+                AddSlopedRampFromThresholdToGround(root, "EntranceRamp", 1.84f, 0.29f, 2.34f, 3.85f, barnPlinthMat);
+                blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(0f, 1.35f, 2.34f), new Vector3(1.82f, 2.15f, 0.24f), false));
+                AddBoxCol(root, "DoorInteractTrigger", new Vector3(0f, 1.30f, 2.75f), new Vector3(2.20f, 2.20f, 1.60f), true);
             }
             else if (entry.id == "animal_barn_custom")
             {
@@ -290,22 +306,24 @@ namespace FarmASU.Editor
                 openPrompt = "Kümes Kapısını Aç";
                 closePrompt = "Kümes Kapısını Kapat";
 
-                Material coopPlinthMat = (mats != null && mats.Length > 5) ? mats[5] : rampMat;
-
-                ResizeDoorHinge(root, "Hinge_door_gate", new Vector3(0.17f, 0.17f, 0.98f), 0.29f);
-                AddVisualPanel(root, "DoorFillTop", new Vector3(0f, 1.22f, 0.98f), new Vector3(1.20f, 1.16f, 0.12f), wallMat);
-                AddVisualPanel(root, "DoorFillLeft", new Vector3(-0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
-                AddVisualPanel(root, "DoorFillRight", new Vector3(0.38f, 0.42f, 0.98f), new Vector3(0.42f, 0.46f, 0.12f), wallMat);
-
+                // Original 1.0x coop scale with full-size gate + rear/side nesting box ("folluk kapısı") egg collection
                 AddBoxCol(root, "FloorCol", new Vector3(0f, 0.10f, -0.45f), new Vector3(6.80f, 0.20f, 3.20f), false);
                 AddBoxCol(root, "BackWallCol", new Vector3(0f, 1.5f, -2.05f), new Vector3(6.80f, 3.0f, 0.22f), false);
                 AddBoxCol(root, "LeftWallCol", new Vector3(-3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
                 AddBoxCol(root, "RightWallCol", new Vector3(3.35f, 1.5f, -0.45f), new Vector3(0.22f, 3.0f, 3.20f), false);
-                AddBoxCol(root, "FrontLeftCol", new Vector3(-1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
-                AddBoxCol(root, "FrontRightCol", new Vector3(1.76f, 1.5f, 0.98f), new Vector3(3.18f, 3.0f, 0.22f), false);
-                AddSlopedRampFromThresholdToGround(root, "EntranceRamp", 0.44f, 0.20f, 0.98f, 1.95f, coopPlinthMat);
-                blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(0f, 0.45f, 0.98f), new Vector3(0.38f, 0.55f, 0.20f), false));
-                AddBoxCol(root, "DoorInteractTrigger", new Vector3(0f, 0.50f, 1.30f), new Vector3(0.95f, 0.90f, 1.15f), true);
+                AddBoxCol(root, "FrontLeftCol", new Vector3(-1.35f, 1.5f, 0.82f), new Vector3(4.00f, 3.0f, 0.22f), false);
+                AddBoxCol(root, "FrontRightCol", new Vector3(2.85f, 1.5f, 0.82f), new Vector3(1.00f, 3.0f, 0.22f), false);
+                blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(1.50f, 0.95f, 0.82f), new Vector3(1.64f, 1.85f, 0.22f), false));
+                AddBoxCol(root, "DoorInteractTrigger", new Vector3(1.50f, 1.00f, 1.25f), new Vector3(2.00f, 1.90f, 1.50f), true);
+
+                GameObject nestGo = new GameObject("NestBoxEggTrigger");
+                nestGo.transform.SetParent(root.transform, false);
+                nestGo.transform.localPosition = new Vector3(-3.55f, 1.15f, -0.75f);
+                BoxCollider nestCol = nestGo.AddComponent<BoxCollider>();
+                nestCol.isTrigger = true;
+                nestCol.center = Vector3.zero;
+                nestCol.size = new Vector3(1.90f, 2.30f, 3.20f);
+                nestGo.AddComponent<CoopEggNestInteractable>();
             }
             else if (entry.id == "fence_gate_wood")
             {
@@ -477,13 +495,13 @@ namespace FarmASU.Editor
         private static void AddSlopedRampFromThresholdToGround(GameObject parent, string childName, float width, float yThresh, float zThresh, float zGround, Material mat)
         {
             Vector3 topPt = new Vector3(0f, yThresh, zThresh);
-            Vector3 botPt = new Vector3(0f, -0.05f, zGround);
+            Vector3 botPt = new Vector3(0f, 0.0f, zGround);
             Vector3 dir = botPt - topPt;
             float length = dir.magnitude;
             if (length < 0.01f) return;
 
             Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            float thickness = 0.14f;
+            float thickness = 0.08f;
             Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
 
             GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -498,9 +516,9 @@ namespace FarmASU.Editor
 
         private static float GetEnterableScaleFactor(string itemId)
         {
-            return (itemId == "barn_custom" || itemId == "animal_barn_custom" || itemId == "chicken_coop_custom")
-                ? 5.0f
-                : 1.0f;
+            if (itemId == "barn_custom") return 1.30f;
+            if (itemId == "animal_barn_custom") return 5.0f;
+            return 1.0f;
         }
 
         private static void AddEntranceRampCol(GameObject parent, string childName, Vector3 localPos, Vector3 size, Vector3 localEuler)

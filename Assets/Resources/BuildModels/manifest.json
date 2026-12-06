@@ -1140,9 +1140,9 @@
           "name": "door_gate",
           "resourcePath": "BuildModels/chicken_coop_custom/door_gate",
           "hingeLocalPos": [
-            0.58,
+            0.69,
             0.0,
-            0.98
+            0.82
           ],
           "closedEuler": [
             0.0,
@@ -1151,7 +1151,7 @@
           ],
           "openEuler": [
             0.0,
-            95.0,
+            -100.0,
             0.0
           ]
         }

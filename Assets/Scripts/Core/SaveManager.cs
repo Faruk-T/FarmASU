@@ -60,6 +60,7 @@ namespace FarmASU.Core
             // Wait 1 frame so BuildMenuUI, SoilPlotPlacer, ClockAndGoldHUD, and Hotbar finish their Start()
             yield return null;
 
+            bool loadedFromSave = false;
             if (PendingLoadSlotOnStart >= 0)
             {
                 int slotToLoad = PendingLoadSlotOnStart;
@@ -67,16 +68,25 @@ namespace FarmASU.Core
                 StartFreshNewGame = false;
                 if (HasSaveFile(slotToLoad))
                 {
-                    LoadGame(slotToLoad);
+                    loadedFromSave = LoadGame(slotToLoad);
                 }
             }
             else if (!StartFreshNewGame && HasSaveFile(0))
             {
                 // Auto-restore slot 0 when entering MainScene directly (e.g. pressing Play in Editor after saving!)
-                LoadGame(0);
+                loadedFromSave = LoadGame(0);
             }
 
             StartFreshNewGame = false;
+
+            if (loadedFromSave)
+            {
+                StarterFarmBootstrap.EnsureQuestHUDAndSceneStationsReady();
+            }
+            else
+            {
+                StarterFarmBootstrap.SetupFreshDay1Farm(_inventoryController, _itemDatabase);
+            }
         }
 
         private void OnDestroy()
@@ -203,12 +213,19 @@ namespace FarmASU.Core
                     saveData.Time.Minute = TimeManager.Instance.Minute;
                 }
 
-                // 4. Farm Progression (Level & XP)
+                // 4. Farm Progression (Level, XP & Starter Quests)
                 FarmProgressionManager prog = FarmProgressionManager.Instance;
                 if (prog != null)
                 {
                     saveData.World.FarmLevel = prog.Level;
                     saveData.World.FarmXP = prog.CurrentXP;
+                }
+
+                StarterQuestManager quests = StarterQuestManager.Instance;
+                if (quests != null)
+                {
+                    saveData.World.StarterQuestStep = quests.CurrentStepIndex;
+                    saveData.World.StarterQuestProgress = quests.CurrentProgress;
                 }
 
                 // 5. Silo & Barn Storage
@@ -377,6 +394,12 @@ namespace FarmASU.Core
                     if (prog != null && saveData.World.FarmLevel >= 1)
                     {
                         prog.LoadState(saveData.World.FarmLevel, saveData.World.FarmXP);
+                    }
+
+                    StarterQuestManager quests = StarterQuestManager.EnsureInstance();
+                    if (quests != null)
+                    {
+                        quests.LoadState(saveData.World.StarterQuestStep, saveData.World.StarterQuestProgress);
                     }
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();

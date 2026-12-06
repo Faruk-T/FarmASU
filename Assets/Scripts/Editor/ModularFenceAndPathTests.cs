@@ -26,6 +26,7 @@ namespace FarmASU.Editor
             Run("Magnetic 90-Degree Panel Corner & Fence-to-Gate Snapping", TestMagneticCornerAndGateSnap, ref passed, ref failed);
             Run("Inline Gate Alignment & Automatic Fence Opening Carving", TestInlineGateCarving, ref passed, ref failed);
             Run("Unified 1.5m World Square Grid (Soil Cells + Exact Border Edges + Corners)", TestWorldSquareGridCellAndEdgeAlignment, ref passed, ref failed);
+            Run("Gate Corner Connectors Seamlessly Join Single Fence Posts Without Floating Rails", TestGateCornerConnectorSeamlessRails, ref passed, ref failed);
 
             Debug.Log($"[ModularFenceAndPathTests] Completed: {passed} passed, {failed} failed.");
         }
@@ -274,6 +275,54 @@ namespace FarmASU.Editor
             List<Vector3> borderRow = WorldSquareGrid.BuildEdgeRow(northEdge, startIsHorizontal: true, new Vector3(3.1f, 0f, 0.8f), 16, out bool rowHoriz);
             AssertTrue(rowHoriz && borderRow.Count == 3, $"Expected 3 horizontal edge segments, got {borderRow.Count}.");
             AssertTrue(Mathf.Abs(borderRow[2].x - 3.0f) < 0.001f && Mathf.Abs(borderRow[2].z - 0.75f) < 0.001f, "Dragged border row must stay exactly on z = +0.75.");
+        }
+
+        private static void TestGateCornerConnectorSeamlessRails()
+        {
+            GameObject gateObj = new GameObject("TestGate_150");
+            GameObject postFarEast = new GameObject("TestPost_FarEast");
+            GameObject postNorthOfLeft = new GameObject("TestPost_NorthLeft");
+
+            try
+            {
+                // Place a 1.50m horizontal gate centered on edge (x = 501.0, z = 500.25) -> corners at 500.25 and 501.75
+                float g = WorldSquareGrid.CellSize; // 1.50m
+                Vector3 cornerA = WorldSquareGrid.SnapToCornerVertex(new Vector3(500.0f, 0f, 500.0f));
+                Vector3 cornerB = cornerA + new Vector3(g, 0f, 0f);
+                Vector3 gateMid = 0.5f * (cornerA + cornerB);
+
+                gateObj.transform.position = gateMid;
+                gateObj.transform.rotation = Quaternion.identity;
+                gateObj.transform.localScale = new Vector3(0.757f, 0.90f, 0.85f);
+                FenceSegmentEndpoints gateSeg = gateObj.AddComponent<FenceSegmentEndpoints>();
+                gateSeg.Configure(segmentLength: 1.52f, spansLocalX: true, isGate: true);
+                ModularFenceNode.AttachGateCornerConnectors(gateObj, gateSeg);
+
+                // Place a single fence post 1.50m East of gate's right post (cornerB + g)
+                postFarEast.transform.position = cornerB + new Vector3(g, 0f, 0f);
+                ModularFenceNode nEast = postFarEast.AddComponent<ModularFenceNode>();
+                nEast.Configure(isGate: false);
+
+                // Place a single fence post 1.50m North of gate's left post (cornerA + g in Z)
+                postNorthOfLeft.transform.position = cornerA + new Vector3(0f, 0f, g);
+                ModularFenceNode nNorth = postNorthOfLeft.AddComponent<ModularFenceNode>();
+                nNorth.Configure(isGate: false);
+
+                ModularFenceNode connA = gateObj.transform.Find("GateCornerConnector_A")?.GetComponent<ModularFenceNode>();
+                ModularFenceNode connB = gateObj.transform.Find("GateCornerConnector_B")?.GetComponent<ModularFenceNode>();
+
+                AssertTrue(connA != null && connB != null, "Gate must spawn both A and B corner connectors.");
+                AssertTrue(nEast.ActiveConnectionCount == 1, "Single post East of gate must connect to gate's right post.");
+                AssertTrue(connB.ActiveConnectionCount == 1, "Gate's right post connector must extend matching half-rail East (zero floating half-rail!).");
+                AssertTrue(nNorth.ActiveConnectionCount == 1 && connA.ActiveConnectionCount == 1,
+                    "Gate's left post connector must form a seamless 90° L-corner with the North post while doorway stays 100% open!");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(gateObj);
+                UnityEngine.Object.DestroyImmediate(postFarEast);
+                UnityEngine.Object.DestroyImmediate(postNorthOfLeft);
+            }
         }
     }
 }

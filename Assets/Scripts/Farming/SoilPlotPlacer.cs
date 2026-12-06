@@ -236,7 +236,7 @@ namespace FarmASU.Farming
                 if (hitGround)
                 {
                     Vector3 offsetXZ = new Vector3(hitPoint.x - transform.position.x, 0f, hitPoint.z - transform.position.z);
-                    float maxReach = 6.5f;
+                    float maxReach = PlacementReach.MaxMeters;
                     if (offsetXZ.magnitude > maxReach)
                     {
                         offsetXZ = offsetXZ.normalized * maxReach;

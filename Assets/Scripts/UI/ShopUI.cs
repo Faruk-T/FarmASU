@@ -544,6 +544,7 @@ namespace FarmASU.UI
                 ToastNotificationUI.Show($"+{total}g ({row.BoundItem.DisplayName} x{qty})", ToastType.Gold);
             }
 
+            StarterQuestManager.Instance?.NotifyMerchantTrade();
             row.SelectedQty = 1;
             RefreshShop();
         }

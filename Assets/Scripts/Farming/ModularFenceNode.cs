@@ -251,12 +251,14 @@ namespace FarmASU.Farming
         };
 
         [SerializeField] private bool _isGate;
+        [SerializeField] private bool _isGateCornerConnector;
         [SerializeField] private Vector2Int _gridCoord;
 
         private readonly GameObject[] _armObjects = new GameObject[4];
         private Material _woodRailMaterial;
 
         public bool IsGate => _isGate;
+        public bool IsGateCornerConnector => _isGateCornerConnector;
         public Vector2Int GridCoord => _gridCoord;
 
         public bool HasConnection(int dirIndex)
@@ -281,29 +283,99 @@ namespace FarmASU.Farming
         public void Configure(bool isGate)
         {
             _isGate = isGate;
+            _isGateCornerConnector = false;
             _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
             EnsureOccupantComponent();
             RefreshSelfAndNeighbors();
         }
 
+        public void ConfigureAsGateCorner(Vector2Int cornerCoord)
+        {
+            _isGate = false;
+            _isGateCornerConnector = true;
+            _gridCoord = cornerCoord;
+            RefreshSelfAndNeighbors();
+        }
+
         private void OnEnable()
         {
-            _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
-            EnsureOccupantComponent();
+            if (!_isGateCornerConnector)
+            {
+                _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
+                EnsureOccupantComponent();
+            }
             ActiveNodes.Add(this);
             RefreshSelfAndNeighbors();
         }
 
         private void Start()
         {
-            _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
+            if (!_isGateCornerConnector)
+            {
+                _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
+            }
             RefreshSelfAndNeighbors();
         }
 
         private void OnDisable()
         {
             ActiveNodes.Remove(this);
-            RefreshCardinalNeighborsOnly();
+            RefreshAllActiveNodes();
+        }
+
+        public static void RefreshAllActiveNodes()
+        {
+            foreach (ModularFenceNode node in ActiveNodes)
+            {
+                if (node != null)
+                {
+                    node.RefreshOwnRails();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Attaches two scale-compensated corner connector nodes directly to a 1.50m fence gate's left & right
+        /// wooden posts so adjacent single fence posts ('fence_post_single') connect seamlessly on ALL outer sides
+        /// while the doorway between the gate's two posts ALWAYS remains 100% open (zero floating half-rails!).
+        /// </summary>
+        public static void AttachGateCornerConnectors(GameObject gateRoot, FenceSegmentEndpoints gateSeg)
+        {
+            if (gateRoot == null || gateSeg == null) return;
+
+            Vector3 cornerA = WorldSquareGrid.SnapToCornerVertex(gateSeg.CenterXZ - gateSeg.SpanAxisXZ * WorldSquareGrid.HalfCell);
+            Vector3 cornerB = WorldSquareGrid.SnapToCornerVertex(gateSeg.CenterXZ + gateSeg.SpanAxisXZ * WorldSquareGrid.HalfCell);
+            cornerA.y = gateRoot.transform.position.y;
+            cornerB.y = gateRoot.transform.position.y;
+
+            Vector2Int coordA = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, cornerA);
+            Vector2Int coordB = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, cornerB);
+            gateSeg.SetGateCornerCoords(coordA, coordB);
+
+            SpawnOrUpdateGateCornerChild(gateRoot, "GateCornerConnector_A", cornerA, coordA);
+            SpawnOrUpdateGateCornerChild(gateRoot, "GateCornerConnector_B", cornerB, coordB);
+
+            RefreshAllActiveNodes();
+        }
+
+        private static void SpawnOrUpdateGateCornerChild(GameObject gateRoot, string childName, Vector3 worldCornerPos, Vector2Int cornerCoord)
+        {
+            Transform existing = gateRoot.transform.Find(childName);
+            GameObject child = existing != null ? existing.gameObject : new GameObject(childName);
+            child.transform.SetParent(gateRoot.transform, false);
+            child.transform.position = worldCornerPos;
+            child.transform.localRotation = Quaternion.identity;
+
+            // Compensate parent localScale along parent's own axes so lossyScale is exact (1, 1, 1) at ANY gate yaw (0° or 90°)!
+            Vector3 pScale = gateRoot.transform.localScale;
+            child.transform.localScale = new Vector3(
+                Mathf.Abs(pScale.x) > 0.001f ? 1f / pScale.x : 1f,
+                Mathf.Abs(pScale.y) > 0.001f ? 1f / pScale.y : 1f,
+                Mathf.Abs(pScale.z) > 0.001f ? 1f / pScale.z : 1f);
+
+            ModularFenceNode node = child.GetComponent<ModularFenceNode>();
+            if (node == null) node = child.AddComponent<ModularFenceNode>();
+            node.ConfigureAsGateCorner(cornerCoord);
         }
 
         private void EnsureOccupantComponent()
@@ -348,20 +420,34 @@ namespace FarmASU.Farming
 
         public void RefreshOwnRails()
         {
-            // Gates have their own 2.0m frame & hinged doors; posts extend 1.0m half-rails to meet them!
+            // Legacy center gate nodes never draw arms
             if (_isGate)
             {
-                for (int i = 0; i < 4; i++)
-                {
-                    if (_armObjects[i] != null) _armObjects[i].SetActive(false);
-                }
+                HideAllArms();
+                return;
+            }
+
+            // If a standalone single fence post already occupies this gate's corner vertex, let the post draw the rails
+            // (prevents duplicate overlapping rails while waking up automatically if the post is later removed!).
+            if (_isGateCornerConnector && HasStandalonePostAt(_gridCoord))
+            {
+                HideAllArms();
                 return;
             }
 
             for (int i = 0; i < 4; i++)
             {
                 Vector2Int dir = CardinalDirs[i];
-                ModularFenceNode neighbor = FindNodeAt(_gridCoord + dir);
+                Vector2Int targetCoord = _gridCoord + dir;
+
+                // Never draw a rail across ANY fence gate doorway!
+                if (FenceSegmentEndpoints.IsEdgeBlockedByAnyGate(_gridCoord, targetCoord))
+                {
+                    if (_armObjects[i] != null) _armObjects[i].SetActive(false);
+                    continue;
+                }
+
+                ModularFenceNode neighbor = FindNodeAt(targetCoord);
                 bool shouldConnect = neighbor != null && neighbor.AcceptsConnectionFromDirection(-dir);
 
                 if (shouldConnect)
@@ -374,6 +460,26 @@ namespace FarmASU.Farming
                     _armObjects[i].SetActive(false);
                 }
             }
+        }
+
+        private void HideAllArms()
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                if (_armObjects[i] != null) _armObjects[i].SetActive(false);
+            }
+        }
+
+        private static bool HasStandalonePostAt(Vector2Int coord)
+        {
+            foreach (ModularFenceNode node in ActiveNodes)
+            {
+                if (node != null && !node._isGate && !node._isGateCornerConnector && node._gridCoord == coord)
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private void EnsureArmBuilt(int dirIndex, Vector2Int worldDir)
@@ -431,8 +537,12 @@ namespace FarmASU.Farming
         {
             if (_woodRailMaterial != null) return;
 
-            // Borrow the exact wood texture material from the fence post mesh itself for seamless visual matching!
+            // Borrow the exact wood texture material from the fence post (or parent gate) mesh itself for seamless visual matching!
             Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+            if ((rends == null || rends.Length == 0) && transform.parent != null)
+            {
+                rends = transform.parent.GetComponentsInChildren<Renderer>(true);
+            }
             for (int i = 0; i < rends.Length; i++)
             {
                 if (rends[i] == null || rends[i].sharedMaterial == null) continue;
@@ -519,12 +629,37 @@ namespace FarmASU.Farming
         [SerializeField] private float _sliceLocalMin;
         [SerializeField] private float _sliceLocalMax;
 
+        public bool HasGateCorners { get; private set; }
+        public Vector2Int GateCornerA { get; private set; }
+        public Vector2Int GateCornerB { get; private set; }
+
         public float SegmentLength => Mathf.Max(0.5f, _segmentLength);
         public bool SpansLocalX => _spansLocalX;
         public bool IsGate => _isGate;
         public bool HasSliceBounds => _hasSliceBounds;
         public float SliceLocalMin => _sliceLocalMin;
         public float SliceLocalMax => _sliceLocalMax;
+
+        public void SetGateCornerCoords(Vector2Int cornerA, Vector2Int cornerB)
+        {
+            HasGateCorners = true;
+            GateCornerA = cornerA;
+            GateCornerB = cornerB;
+        }
+
+        public static bool IsEdgeBlockedByAnyGate(Vector2Int c1, Vector2Int c2)
+        {
+            foreach (FenceSegmentEndpoints seg in ActiveSegments)
+            {
+                if (seg == null || !seg._isGate || !seg.HasGateCorners) continue;
+                if ((seg.GateCornerA == c1 && seg.GateCornerB == c2) ||
+                    (seg.GateCornerA == c2 && seg.GateCornerB == c1))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
 
         public void SetSliceMetadata(float localMin, float localMax)
         {
@@ -601,6 +736,10 @@ namespace FarmASU.Farming
         private void OnDisable()
         {
             ActiveSegments.Remove(this);
+            if (_isGate)
+            {
+                ModularFenceNode.RefreshAllActiveNodes();
+            }
         }
 
         /// <summary>
@@ -823,19 +962,21 @@ namespace FarmASU.Farming
                 else DestroyImmediate(seg.gameObject);
             }
 
-            // Also clear any single-post ModularFenceNode pieces standing inside the gate doorway
+            // Only clear standalone single-post ModularFenceNode pieces strictly INSIDE the gate doorway
+            // (NEVER remove corner posts sitting at the gate's left/right jamb corners ±0.75m, nor gate connectors!).
+            float innerClearHalf = Mathf.Max(0.15f, WorldSquareGrid.HalfCell - 0.22f);
             ModularFenceNode[] allPosts = FindObjectsByType<ModularFenceNode>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < allPosts.Length; i++)
             {
                 ModularFenceNode post = allPosts[i];
-                if (post == null || post.gameObject == gateSeg.gameObject) continue;
-                if (post.GetComponent<FenceSegmentEndpoints>() != null && post.GetComponent<FenceSegmentEndpoints>().IsGate) continue;
+                if (post == null || post.gameObject == gateSeg.gameObject || post.IsGate || post.IsGateCornerConnector) continue;
+                if (post.transform.IsChildOf(gateSeg.transform)) continue;
 
                 Vector3 pXZ = new Vector3(post.transform.position.x, 0f, post.transform.position.z);
                 Vector3 d = pXZ - gateC;
                 float along = Vector3.Dot(d, gateU);
                 Vector3 perp = d - gateU * along;
-                if (Mathf.Abs(along) <= cutHalf + 0.05f && perp.magnitude <= 0.70f)
+                if (Mathf.Abs(along) <= innerClearHalf && perp.magnitude <= 0.70f)
                 {
                     carvedCount++;
                     post.gameObject.SetActive(false);
@@ -843,6 +984,10 @@ namespace FarmASU.Farming
                     else DestroyImmediate(post.gameObject);
                 }
             }
+
+            // Refresh all modular fence rails so any rail crossing this gate's doorway retracts immediately
+            // and both gate corner posts connect cleanly to all surrounding single fence posts!
+            ModularFenceNode.RefreshAllActiveNodes();
 
             return carvedCount;
         }

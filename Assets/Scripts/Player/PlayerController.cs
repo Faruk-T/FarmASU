@@ -1,4 +1,5 @@
 using FarmASU.Core;
+using FarmASU.Farming;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -118,6 +119,20 @@ namespace FarmASU.Player
             }
 
             _inputActions = new FarmASUInputActions();
+        }
+
+        private void Start()
+        {
+            // Legacy scenes kept Y from old hills after terrain flatten (hayday flat-world merge).
+            Vector3 ground = SoilPlotPlacer.SampleGroundHeight(transform.position);
+            float lift = transform.position.y - ground.y;
+            if (lift > 0.75f)
+            {
+                bool ccWasEnabled = _characterController.enabled;
+                _characterController.enabled = false;
+                transform.position = new Vector3(transform.position.x, ground.y + 0.05f, transform.position.z);
+                _characterController.enabled = ccWasEnabled;
+            }
         }
 
         private void OnEnable()
