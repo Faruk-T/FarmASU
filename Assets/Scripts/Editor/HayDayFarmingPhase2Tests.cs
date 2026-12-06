@@ -91,6 +91,7 @@ namespace FarmASU.Editor
 
                 storage.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.NailItemId, 1);
                 storage.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.ScrewItemId, 1);
+                storage.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.TapeItemId, 1);
 
                 AssertTrue(!storage.TryUpgradeStorage(FarmStorageKind.Silo, null, goldHud, out _), "Upgrade must fail without 100g.");
                 AssertTrue(storage.SiloCapacity == 50, "Capacity must remain 50 on failed upgrade.");
@@ -101,6 +102,7 @@ namespace FarmASU.Editor
                 AssertTrue(goldHud.CurrentGold == 50, "Expected 100g deducted.");
                 AssertTrue(storage.GetItemCount(FarmStorageKind.Barn, FarmStorageManager.NailItemId) == 0, "Nail must be consumed.");
                 AssertTrue(storage.GetItemCount(FarmStorageKind.Barn, FarmStorageManager.ScrewItemId) == 0, "Screw must be consumed.");
+                AssertTrue(storage.GetItemCount(FarmStorageKind.Barn, FarmStorageManager.TapeItemId) == 0, "Tape must be consumed.");
             }
             finally
             {
