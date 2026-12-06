@@ -248,7 +248,7 @@ namespace FarmASU.Core
                     {
                         FarmAudioAndVfxFeedback.PlayCoinReward();
                         ToastNotificationUI.Show(
-                            $"★ Başarım Açıldı: {def.Title}! (+{def.RewardGold}g, +{def.RewardXP} XP)",
+                            $"+ Başarım Açıldı: {def.Title}! (+{def.RewardGold}g, +{def.RewardXP} XP)",
                             ToastType.Success);
                     }
 

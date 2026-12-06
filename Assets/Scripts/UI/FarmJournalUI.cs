@@ -183,7 +183,7 @@ namespace FarmASU.UI
 
                 if (row.TitleText != null)
                 {
-                    row.TitleText.text = unlocked ? $"✓  {def.Title}" : def.Title;
+                    row.TitleText.text = unlocked ? $"+  {def.Title}" : def.Title;
                     row.TitleText.color = unlocked ? new Color32(34, 96, 36, 255) : new Color32(62, 38, 18, 255);
                 }
 
