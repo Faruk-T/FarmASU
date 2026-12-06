@@ -164,6 +164,13 @@ namespace FarmASU.Player
             SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>();
             if (skins == null || skins.Length == 0) yield break;
 
+            // Compute exact physical bottom of the CharacterController (including skinWidth = 0.08m!)
+            // so the character's boots rest 0.00m flush on grass, stepping stones, and barn floors.
+            float controllerBottomY = transform.position.y
+                + _characterController.center.y
+                - (_characterController.height * 0.5f)
+                - _characterController.skinWidth;
+
             float minY = float.PositiveInfinity;
             for (int i = 0; i < skins.Length; i++)
             {
@@ -173,8 +180,8 @@ namespace FarmASU.Player
 
             if (float.IsPositiveInfinity(minY)) yield break;
 
-            float gap = minY - transform.position.y;
-            if (Mathf.Abs(gap) < 0.03f) yield break;
+            float gap = minY - controllerBottomY;
+            if (Mathf.Abs(gap) < 0.005f) yield break;
 
             Transform visual = skins[0].transform;
             while (visual.parent != null && visual.parent != transform)
@@ -396,39 +403,6 @@ namespace FarmASU.Player
             Vector3 motion = (horizontalVelocity * Time.deltaTime) + (Vector3.up * (_verticalVelocity * Time.deltaTime));
 
             _characterController.Move(motion);
-            SnapDownIfFloating();
-        }
-
-        private void SnapDownIfFloating()
-        {
-            if (_verticalVelocity > 0.15f) return;
-
-            Vector3 origin = transform.position + Vector3.up * 1.2f;
-            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 4.5f, ~0, QueryTriggerInteraction.Ignore);
-            float bestGap = float.PositiveInfinity;
-            float floorY = transform.position.y;
-            for (int i = 0; i < hits.Length; i++)
-            {
-                Collider col = hits[i].collider;
-                if (col == null) continue;
-                if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
-                float gap = transform.position.y - hits[i].point.y;
-                if (gap < 0.08f || gap > 2.5f) continue;
-                if (gap < bestGap)
-                {
-                    bestGap = gap;
-                    floorY = hits[i].point.y;
-                }
-            }
-
-            if (bestGap > 0.12f && bestGap < 2.5f)
-            {
-                bool wasEnabled = _characterController.enabled;
-                _characterController.enabled = false;
-                transform.position = new Vector3(transform.position.x, floorY + 0.02f, transform.position.z);
-                _characterController.enabled = wasEnabled;
-                _verticalVelocity = _groundedStickForce;
-            }
         }
 
         /// <summary>
