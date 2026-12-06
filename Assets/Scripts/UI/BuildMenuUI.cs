@@ -777,7 +777,7 @@ namespace FarmASU.UI
                 ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
-            Vector3 hitPt = RaycastTerrainSurface(ray);
+            Vector3 hitPt = PlacementReach.ClampToPlayer(RaycastTerrainSurface(ray));
             float snap = GetSnapStepForItem(_selectedBuildItem);
             float gx = Mathf.Round(hitPt.x / snap) * snap;
             float gz = Mathf.Round(hitPt.z / snap) * snap;
@@ -793,7 +793,9 @@ namespace FarmASU.UI
             _ghostPreview.transform.position = groundPos + upAxis * _ghostBottomYOffset;
             _ghostPreview.transform.rotation = targetRot;
 
-            bool placementOk = CanAfford(_selectedBuildItem) && !IsSelectedPlacementBlocked(groundPos);
+            bool placementOk = CanAfford(_selectedBuildItem)
+                && PlacementReach.IsWithin(groundPos)
+                && !IsSelectedPlacementBlocked(groundPos);
             if (_ghostRenderer != null && _ghostRenderer.sharedMaterial != null)
             {
                 Color c = placementOk ? new Color(0.35f, 0.85f, 0.4f, 0.55f) : new Color(0.85f, 0.3f, 0.25f, 0.55f);
@@ -842,6 +844,7 @@ namespace FarmASU.UI
             Vector3 currentEnd = SnapPositionForItem(_ghostPreview.transform.position, _selectedBuildItem);
             float step = GetSnapStepForItem(_selectedBuildItem);
             List<Vector3> pts = ModularFenceNode.BuildCardinalGridLine(_dragStartWorldPos, currentEnd, step, maxLength: 16);
+            pts.RemoveAll(p => !PlacementReach.IsWithin(p));
 
             // Auto-align panel fences (wood_fence) along the dragged X or Z axis so panels join seamlessly end-to-end!
             float rowYaw = _placementRotationY;
@@ -1040,6 +1043,12 @@ namespace FarmASU.UI
 
             Vector3 spawnPos = SnapPositionForItem(rawPos, _selectedBuildItem);
             SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out Vector3 groundNormal);
+
+            if (!PlacementReach.IsWithin(spawnPos))
+            {
+                if (!silentToast) ToastNotificationUI.Show("Buraya yetişemezsin. Çitin yanına yaklaşıp yerleştir.", ToastType.Warning);
+                return false;
+            }
 
             if (IsSelectedPlacementBlocked(spawnPos))
             {
