@@ -1338,6 +1338,7 @@ namespace FarmASU.UI
 
             FarmAudioAndVfxFeedback.PlayBuildFeedback(spawnPos);
             StarterQuestManager.Instance?.NotifyStructureBuilt(_selectedBuildItem.Id);
+            FarmJournalAndAchievementsManager.Instance?.RecordStructureBuilt(1);
 
             if (!silentToast)
             {

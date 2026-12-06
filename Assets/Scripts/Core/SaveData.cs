@@ -123,6 +123,8 @@ namespace FarmASU.Core
         public int CompletedOrderCount = 0;
         public FarmOrderEntry[] ActiveOrders = Array.Empty<FarmOrderEntry>();
         public int CurrentWeather = 0;
+        public FarmLifetimeStats LifetimeStats = new FarmLifetimeStats();
+        public string[] UnlockedAchievements = Array.Empty<string>();
     }
 
     [Serializable]

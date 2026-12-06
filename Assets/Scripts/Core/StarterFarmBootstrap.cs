@@ -38,6 +38,10 @@ namespace FarmASU.Core
             LivingWorldNatureSpawner.EnsureInstance();
             OrderBoardManager.EnsureInstance();
             OrderBoardUI.EnsureCreated();
+            FarmJournalAndAchievementsManager.EnsureInstance();
+            FarmJournalUI.EnsureCreated();
+            VillageVisitorManager.EnsureInstance();
+            VillageVisitorOfferUI.EnsureCreated();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
         }
@@ -82,6 +86,7 @@ namespace FarmASU.Core
             StarterQuestManager.EnsureInstance().ResetToStart();
             WeatherManager.EnsureInstance().SetWeather(WeatherKind.Sunny, showToast: false);
             OrderBoardManager.EnsureInstance().ResetForNewGame();
+            FarmJournalAndAchievementsManager.EnsureInstance().ResetForNewGame();
 
             ToastNotificationUI.Show(
                 "Çiftliğine hoş geldin! Sağ üstteki İlk Adımlar rehberiyle ilk buğdayını ek.",

@@ -243,6 +243,13 @@ namespace FarmASU.Core
                     saveData.World.CurrentWeather = (int)weather.CurrentWeather;
                 }
 
+                FarmJournalAndAchievementsManager journal = FarmJournalAndAchievementsManager.Instance;
+                if (journal != null)
+                {
+                    saveData.World.LifetimeStats = journal.Stats;
+                    saveData.World.UnlockedAchievements = journal.ExportUnlockedIds();
+                }
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -427,6 +434,12 @@ namespace FarmASU.Core
                     if (weather != null)
                     {
                         weather.LoadState(saveData.World.CurrentWeather);
+                    }
+
+                    FarmJournalAndAchievementsManager journal = FarmJournalAndAchievementsManager.EnsureInstance();
+                    if (journal != null)
+                    {
+                        journal.LoadState(saveData.World.LifetimeStats, saveData.World.UnlockedAchievements);
                     }
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();

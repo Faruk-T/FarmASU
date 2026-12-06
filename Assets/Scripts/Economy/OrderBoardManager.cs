@@ -333,6 +333,7 @@ namespace FarmASU.Economy
 
             FarmAudioAndVfxFeedback.PlayCoinReward();
             StarterQuestManager.Instance?.NotifyOrderCompleted();
+            FarmJournalAndAchievementsManager.Instance?.RecordOrderCompleted(gold);
             OnOrdersChanged?.Invoke();
             return true;
         }

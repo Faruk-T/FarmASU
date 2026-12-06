@@ -540,6 +540,7 @@ namespace FarmASU.UI
                 {
                     ClockAndGoldHUD.Instance.AddGold(total);
                 }
+                FarmJournalAndAchievementsManager.Instance?.RecordGoldEarned(total);
 
                 ToastNotificationUI.Show($"+{total}g ({row.BoundItem.DisplayName} x{qty})", ToastType.Gold);
             }

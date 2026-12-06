@@ -371,6 +371,7 @@ namespace FarmASU.Farming
                     PlantCrop(seedCrop);
                     TriggerPlayerActionAnim();
                     StarterQuestManager.Instance?.NotifyCropPlanted(seedCrop.CropId);
+                    FarmJournalAndAchievementsManager.Instance?.RecordCropPlanted(1);
                     if (IsWatered)
                     {
                         StarterQuestManager.Instance?.NotifyPlotWatered();
@@ -499,6 +500,7 @@ namespace FarmASU.Farming
             }
             FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
             StarterQuestManager.Instance?.NotifyCropHarvested(harvested.CropId);
+            FarmJournalAndAchievementsManager.Instance?.RecordCropHarvested(Mathf.Max(1, addedCrops));
 
             string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;
             string seedPart = addedSeeds > 0 && harvested.SeedItem != null
