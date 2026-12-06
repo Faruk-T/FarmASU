@@ -1,3 +1,4 @@
+using FarmASU.Economy;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -29,6 +30,11 @@ namespace FarmASU.Core
 
             StarterQuestManager.EnsureInstance();
             StarterQuestHUD.EnsureCreated();
+            LevelUpCelebrationUI.EnsureCreated();
+            FarmAudioAndVfxFeedback.EnsureInstance();
+            OrderBoardManager.EnsureInstance();
+            OrderBoardUI.EnsureCreated();
+            EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
         }
 
@@ -68,8 +74,9 @@ namespace FarmASU.Core
             // 6. Starter Silo, Barn & cozy decorative fence corner (via BuildMenuUI so all are saveable & removable)
             SpawnStarterStructures();
 
-            // 7. Start onboarding quest guide at Step 0
+            // 7. Start onboarding quest guide at Step 0 & generate fresh Day-1 village orders
             StarterQuestManager.EnsureInstance().ResetToStart();
+            OrderBoardManager.EnsureInstance().ResetForNewGame();
 
             ToastNotificationUI.Show(
                 "Çiftliğine hoş geldin! Sağ üstteki İlk Adımlar rehberiyle ilk buğdayını ek.",
@@ -163,6 +170,92 @@ namespace FarmASU.Core
             {
                 buildMenu.SpawnSavedStructure("barn_custom", new Vector3(-13.5f, 0f, 1.5f), 90f);
             }
+        }
+
+        /// <summary>
+        /// Spawns the physical 3D rustic wooden Order Board ("Sipariş Panosu") near the farm entrance
+        /// if one is not already present in the scene.
+        /// </summary>
+        public static GameObject EnsureWorldOrderBoardSpawned()
+        {
+            if (HasWorldStation(WorldStationKind.OrderBoard))
+            {
+                return GameObject.Find("OrderBoard_3D");
+            }
+
+            Vector3 boardPos = new Vector3(3.4f, 0f, 1.8f);
+            SoilPlotPlacer.SampleGroundPointAndNormal(boardPos, out Vector3 grounded, out _);
+
+            GameObject root = new GameObject("OrderBoard_3D");
+            root.transform.position = grounded;
+            root.transform.rotation = Quaternion.Euler(0f, -150f, 0f); // Faces toward player spawn (0, 0, 0)
+
+            Material darkWood = CreateSimpleLitMat(new Color32(92, 58, 30, 255));
+            Material corkMat = CreateSimpleLitMat(new Color32(158, 114, 68, 255));
+            Material roofMat = CreateSimpleLitMat(new Color32(118, 66, 36, 255));
+            Material noteCream = CreateSimpleLitMat(new Color32(248, 236, 198, 255));
+            Material noteGold = CreateSimpleLitMat(new Color32(246, 214, 134, 255));
+
+            // Two vertical posts
+            CreateBoardPart(root.transform, "LeftPost",  new Vector3(-0.78f, 0.95f, 0f), new Vector3(0.14f, 1.90f, 0.14f), darkWood);
+            CreateBoardPart(root.transform, "RightPost", new Vector3( 0.78f, 0.95f, 0f), new Vector3(0.14f, 1.90f, 0.14f), darkWood);
+
+            // Outer frame & cork backing
+            CreateBoardPart(root.transform, "BoardFrame", new Vector3(0f, 1.32f, 0f), new Vector3(1.66f, 1.06f, 0.10f), darkWood);
+            CreateBoardPart(root.transform, "CorkPanel",  new Vector3(0f, 1.32f, 0.045f), new Vector3(1.48f, 0.88f, 0.04f), corkMat);
+
+            // Pitched wooden rain roof
+            GameObject roof = CreateBoardPart(root.transform, "Roof", new Vector3(0f, 1.94f, 0.02f), new Vector3(1.94f, 0.10f, 0.56f), roofMat);
+            roof.transform.localRotation = Quaternion.Euler(10f, 0f, 0f);
+
+            // 4 pinned paper order notes on the front cork face
+            CreateBoardPart(root.transform, "Note_1", new Vector3(-0.44f, 1.48f, 0.075f), new Vector3(0.32f, 0.34f, 0.015f), noteCream);
+            CreateBoardPart(root.transform, "Note_2", new Vector3( 0.00f, 1.50f, 0.075f), new Vector3(0.32f, 0.34f, 0.015f), noteGold);
+            CreateBoardPart(root.transform, "Note_3", new Vector3( 0.44f, 1.45f, 0.075f), new Vector3(0.32f, 0.34f, 0.015f), noteCream);
+            CreateBoardPart(root.transform, "Note_4", new Vector3(-0.22f, 1.08f, 0.075f), new Vector3(0.34f, 0.30f, 0.015f), noteGold);
+
+            // Solid post collider + generous interaction trigger
+            BoxCollider solid = root.AddComponent<BoxCollider>();
+            solid.center = new Vector3(0f, 1.0f, 0f);
+            solid.size = new Vector3(1.70f, 2.0f, 0.35f);
+
+            GameObject triggerGo = new GameObject("OrderBoardInteractTrigger");
+            triggerGo.transform.SetParent(root.transform, false);
+            BoxCollider trigger = triggerGo.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = new Vector3(0f, 1.15f, 0.45f);
+            trigger.size = new Vector3(2.4f, 2.2f, 1.8f);
+
+            WorldStationInteractable station = root.AddComponent<WorldStationInteractable>();
+            station.Configure(WorldStationKind.OrderBoard);
+            return root;
+        }
+
+        private static GameObject CreateBoardPart(Transform parent, string name, Vector3 localPos, Vector3 localScale, Material mat)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            Collider col = go.GetComponent<Collider>();
+            if (col != null)
+            {
+                if (Application.isPlaying) Object.Destroy(col);
+                else Object.DestroyImmediate(col);
+            }
+            Renderer r = go.GetComponent<Renderer>();
+            if (r != null && mat != null) r.sharedMaterial = mat;
+            return go;
+        }
+
+        private static Material CreateSimpleLitMat(Color color)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material mat = new Material(shader);
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            else mat.color = color;
+            return mat;
         }
 
         private static bool HasWorldStation(WorldStationKind kind)

@@ -24,6 +24,8 @@ namespace FarmASU.UI
         [Header("Billboard & Detection")]
         [SerializeField] private Vector3 _worldOffset = new Vector3(0f, 1.35f, 0f);
         [SerializeField] private float _fadeSpeed = 12f;
+        [SerializeField] private float _visibleHoldDuration = 0.50f;
+        [SerializeField] private float _slowFadeOutSpeed = 0.85f;
         [SerializeField] private float _maxDetectDistance = 12.0f;
         [SerializeField] private LayerMask _detectionMask = ~0;
         [SerializeField] private bool _autoDetect = true;
@@ -31,6 +33,8 @@ namespace FarmASU.UI
         private Camera _mainCamera;
         private bool _isVisible;
         private bool _manualPinActive;
+        private Component _lastLookedPlot;
+        private float _lookElapsedSeconds;
 
         private void Awake()
         {
@@ -85,8 +89,10 @@ namespace FarmASU.UI
 
             if (_canvasGroup != null)
             {
-                float targetAlpha = (!modalOpen && (_isVisible || _manualPinActive)) ? 1f : 0f;
-                _canvasGroup.alpha = Mathf.MoveTowards(_canvasGroup.alpha, targetAlpha, Time.unscaledDeltaTime * _fadeSpeed);
+                bool shouldStayOpaque = !modalOpen && (_manualPinActive || (_isVisible && _lookElapsedSeconds < _visibleHoldDuration));
+                float targetAlpha = shouldStayOpaque ? 1f : 0f;
+                float speed = targetAlpha > _canvasGroup.alpha ? _fadeSpeed : _slowFadeOutSpeed;
+                _canvasGroup.alpha = Mathf.MoveTowards(_canvasGroup.alpha, targetAlpha, Time.unscaledDeltaTime * speed);
             }
         }
 
@@ -208,6 +214,7 @@ namespace FarmASU.UI
                 FarmSoilPlot farmPlot = hit.collider.GetComponentInParent<FarmSoilPlot>();
                 if (farmPlot != null && farmPlot.HasPlantedCrop)
                 {
+                    TrackLookedPlot(farmPlot);
                     ShowRealTimeCropInfo(
                         farmPlot.transform.position,
                         farmPlot.CropDisplayName,
@@ -221,6 +228,7 @@ namespace FarmASU.UI
                 DemoInteractablePlot demoPlot = hit.collider.GetComponentInParent<DemoInteractablePlot>();
                 if (demoPlot != null && demoPlot.HasPlantedCrop)
                 {
+                    TrackLookedPlot(demoPlot);
                     ShowCropInfo(
                         demoPlot.transform.position,
                         demoPlot.CropDisplayName,
@@ -239,6 +247,7 @@ namespace FarmASU.UI
 
                 if (plot != null || crop != null)
                 {
+                    TrackLookedPlot(plot != null ? (Component)plot : crop);
                     Vector3 anchorPos = plot != null ? plot.transform.position : crop.transform.position;
                     string cropName = crop != null ? CleanCropName(crop.gameObject.name) : "Sürülmüş Toprak";
                     bool watered = plot != null && plot.IsWatered;
@@ -250,7 +259,22 @@ namespace FarmASU.UI
                 }
             }
 
+            _lastLookedPlot = null;
+            _lookElapsedSeconds = 0f;
             _isVisible = false;
+        }
+
+        private void TrackLookedPlot(Component plotTarget)
+        {
+            if (_lastLookedPlot != plotTarget)
+            {
+                _lastLookedPlot = plotTarget;
+                _lookElapsedSeconds = 0f;
+            }
+            else
+            {
+                _lookElapsedSeconds += Time.unscaledDeltaTime;
+            }
         }
 
         private static string CleanCropName(string rawName)

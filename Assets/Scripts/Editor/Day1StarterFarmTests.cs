@@ -97,9 +97,13 @@ namespace FarmASU.Editor
 
                 // Step 5: Trade at Merchant
                 qm.NotifyMerchantTrade();
-                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildProductionMachine, "Trading at Merchant must advance to BuildProductionMachine.");
+                AssertTrue(qm.CurrentStep == StarterQuestStep.CompleteFirstOrder, "Trading at Merchant must advance to CompleteFirstOrder.");
 
-                // Step 6: Build Bakery or Feed Mill
+                // Step 6: Complete 1 Order on Order Board
+                qm.NotifyOrderCompleted();
+                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildProductionMachine, "Completing 1st order must advance to BuildProductionMachine.");
+
+                // Step 7: Build Bakery or Feed Mill
                 qm.NotifyStructureBuilt("bakery");
                 AssertTrue(qm.IsAllCompleted, "Building a production machine must complete all Day-1 starter quests.");
             }

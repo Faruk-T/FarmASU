@@ -1,4 +1,5 @@
 using System;
+using FarmASU.Economy;
 using UnityEngine;
 
 namespace FarmASU.Core
@@ -119,6 +120,8 @@ namespace FarmASU.Core
         public InventorySlotSaveData[] BarnItems = Array.Empty<InventorySlotSaveData>();
         public PlacedStructureSaveData[] PlacedStructures = Array.Empty<PlacedStructureSaveData>();
         public SoilPlotSaveData[] SoilPlots = Array.Empty<SoilPlotSaveData>();
+        public int CompletedOrderCount = 0;
+        public FarmOrderEntry[] ActiveOrders = Array.Empty<FarmOrderEntry>();
     }
 
     [Serializable]

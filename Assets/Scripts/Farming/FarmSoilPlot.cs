@@ -204,12 +204,10 @@ namespace FarmASU.Farming
             return true;
         }
 
-        /// <summary>Seconds to hold Interact; 0 means instant (info toasts, wrong tool).</summary>
+        /// <summary>Seconds to hold Interact; always 0 (instant single-tap [E] interaction).</summary>
         public float GetInteractHoldDuration(GameObject interactor)
         {
-            return TryGetChargedFarmAction(interactor, out FarmChargedAction action)
-                ? action.HoldSeconds
-                : 0f;
+            return 0f;
         }
 
         private struct FarmChargedAction
@@ -336,6 +334,7 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
                 TriggerPlayerActionAnim();
+                FarmAudioAndVfxFeedback.PlayWaterFeedback(transform.position);
                 StarterQuestManager.Instance?.NotifyPlotWatered();
 
                 string remTxt = _wateringCan != null ? $" (Matara: {_wateringCan.CurrentWater}/{_wateringCan.MaxWater})" : "";
@@ -481,6 +480,7 @@ namespace FarmASU.Farming
             {
                 FarmProgressionManager.EnsureInstance()?.AddXP(xpEarned);
             }
+            FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
             StarterQuestManager.Instance?.NotifyCropHarvested(harvested.CropId);
 
             string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;
