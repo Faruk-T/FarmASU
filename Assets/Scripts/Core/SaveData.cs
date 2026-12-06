@@ -122,6 +122,7 @@ namespace FarmASU.Core
         public SoilPlotSaveData[] SoilPlots = Array.Empty<SoilPlotSaveData>();
         public int CompletedOrderCount = 0;
         public FarmOrderEntry[] ActiveOrders = Array.Empty<FarmOrderEntry>();
+        public int CurrentWeather = 0;
     }
 
     [Serializable]

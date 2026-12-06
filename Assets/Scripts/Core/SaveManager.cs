@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using FarmASU.Economy;
+using FarmASU.Environment;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -236,6 +237,12 @@ namespace FarmASU.Core
                     saveData.World.ActiveOrders = orders.ExportOrdersForSave();
                 }
 
+                WeatherManager weather = WeatherManager.Instance;
+                if (weather != null)
+                {
+                    saveData.World.CurrentWeather = (int)weather.CurrentWeather;
+                }
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -414,6 +421,12 @@ namespace FarmASU.Core
                     if (orders != null)
                     {
                         orders.LoadState(saveData.World.ActiveOrders, saveData.World.CompletedOrderCount);
+                    }
+
+                    WeatherManager weather = WeatherManager.EnsureInstance();
+                    if (weather != null)
+                    {
+                        weather.LoadState(saveData.World.CurrentWeather);
                     }
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();

@@ -1,4 +1,5 @@
 using FarmASU.Economy;
+using FarmASU.Environment;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -32,6 +33,9 @@ namespace FarmASU.Core
             StarterQuestHUD.EnsureCreated();
             LevelUpCelebrationUI.EnsureCreated();
             FarmAudioAndVfxFeedback.EnsureInstance();
+            WeatherManager.EnsureInstance();
+            DayNightAtmosphereController.EnsureInstance();
+            LivingWorldNatureSpawner.EnsureInstance();
             OrderBoardManager.EnsureInstance();
             OrderBoardUI.EnsureCreated();
             EnsureWorldOrderBoardSpawned();
@@ -74,8 +78,9 @@ namespace FarmASU.Core
             // 6. Starter Silo, Barn & cozy decorative fence corner (via BuildMenuUI so all are saveable & removable)
             SpawnStarterStructures();
 
-            // 7. Start onboarding quest guide at Step 0 & generate fresh Day-1 village orders
+            // 7. Start onboarding quest guide at Step 0, fresh Day-1 Sunny weather & village orders
             StarterQuestManager.EnsureInstance().ResetToStart();
+            WeatherManager.EnsureInstance().SetWeather(WeatherKind.Sunny, showToast: false);
             OrderBoardManager.EnsureInstance().ResetForNewGame();
 
             ToastNotificationUI.Show(

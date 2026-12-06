@@ -415,6 +415,23 @@ namespace FarmASU.Farming
             }
         }
 
+        /// <summary>
+        /// Automatically waters a tilled dry soil plot during Rainy weather (Phase 7) without consuming watering can charges.
+        /// Returns true if the plot transitioned from dry to watered.
+        /// </summary>
+        public bool WaterFromRain()
+        {
+            if (_state != SoilPlotState.TilledDry) return false;
+
+            _state = SoilPlotState.TilledWet;
+            ApplySoilVisualState();
+            if (_plantedCrop != null)
+            {
+                StarterQuestManager.Instance?.NotifyPlotWatered();
+            }
+            return true;
+        }
+
         public void PlantCrop(CropDefinition crop)
         {
             if (crop == null) return;
