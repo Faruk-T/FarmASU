@@ -11,12 +11,161 @@ namespace FarmASU.Farming
     }
 
     /// <summary>
-    /// Lightweight spatial registry for 2.0m modular grid items (stone paths & fences)
-    /// to prevent overlapping duplicates on the same grid cell.
+    /// Unified world square-grid math (1.50m x 1.50m cells matching FarmSoilPlot.PlotGridStep):
+    /// - Cells (soil plots & stone paths) sit at integer centers: (ix * 1.5, iz * 1.5)
+    /// - Edges (fences & fence gates) sit on the exact borders between cells:
+    ///     * Horizontal edge (along X): (ix * 1.5, (iz + 0.5) * 1.5)
+    ///     * Vertical edge   (along Z): ((ix + 0.5) * 1.5, iz * 1.5)
+    /// - Corners (single fence posts) sit on exact square vertices: ((ix + 0.5) * 1.5, (iz + 0.5) * 1.5)
+    /// Guarantees 0.00m alignment between soil plots, stone paths, fences, 90-degree corners, and fence gates!
+    /// </summary>
+    public static class WorldSquareGrid
+    {
+        public const float CellSize = FarmSoilPlot.PlotGridStep; // 1.50m
+        public const float HalfCell = CellSize * 0.5f;           // 0.75m
+
+        public static Vector3 SnapToCellCenter(Vector3 worldPos)
+        {
+            float sx = Mathf.Round(worldPos.x / CellSize) * CellSize;
+            float sz = Mathf.Round(worldPos.z / CellSize) * CellSize;
+            return new Vector3(sx, worldPos.y, sz);
+        }
+
+        public static Vector3 SnapToCornerVertex(Vector3 worldPos)
+        {
+            int cx = Mathf.RoundToInt((worldPos.x - HalfCell) / CellSize);
+            int cz = Mathf.RoundToInt((worldPos.z - HalfCell) / CellSize);
+            return new Vector3((cx + 0.5f) * CellSize, worldPos.y, (cz + 0.5f) * CellSize);
+        }
+
+        /// <summary>
+        /// Snaps worldPos to the nearest 1.50m square edge (the exact border of a FarmSoilPlot square).
+        /// orientationOverride: 0 = auto nearest edge, 1 = force horizontal (X) edge, 2 = force vertical (Z) edge.
+        /// </summary>
+        public static void SnapToNearestEdge(
+            Vector3 worldPos,
+            bool spansLocalX,
+            out Vector3 edgeCenter,
+            out float edgeYawDegrees,
+            out bool isHorizontalEdge,
+            int orientationOverride = 0)
+        {
+            int ix = Mathf.RoundToInt(worldPos.x / CellSize);
+            int iz = Mathf.RoundToInt(worldPos.z / CellSize);
+            float cx = ix * CellSize;
+            float cz = iz * CellSize;
+            float lx = worldPos.x - cx;
+            float lz = worldPos.z - cz;
+
+            if (orientationOverride == 1)
+            {
+                isHorizontalEdge = true;
+            }
+            else if (orientationOverride == 2)
+            {
+                isHorizontalEdge = false;
+            }
+            else
+            {
+                isHorizontalEdge = Mathf.Abs(lz) >= Mathf.Abs(lx);
+            }
+
+            if (isHorizontalEdge)
+            {
+                int edgeZIdx = Mathf.RoundToInt((worldPos.z - HalfCell) / CellSize);
+                float edgeZ = (edgeZIdx + 0.5f) * CellSize;
+                edgeCenter = new Vector3(cx, worldPos.y, edgeZ);
+                edgeYawDegrees = spansLocalX ? 0f : 90f;
+            }
+            else
+            {
+                int edgeXIdx = Mathf.RoundToInt((worldPos.x - HalfCell) / CellSize);
+                float edgeX = (edgeXIdx + 0.5f) * CellSize;
+                edgeCenter = new Vector3(edgeX, worldPos.y, cz);
+                edgeYawDegrees = spansLocalX ? 90f : 0f;
+            }
+        }
+
+        /// <summary>
+        /// Builds a straight row of consecutive 1.50m square-edge centers from startEdgeCenter toward cursorWorldPos.
+        /// Supports dragging straight along the starting border OR turning 90 degrees cleanly at the corner vertex!
+        /// </summary>
+        public static List<Vector3> BuildEdgeRow(
+            Vector3 startEdgeCenter,
+            bool startIsHorizontal,
+            Vector3 cursorWorldPos,
+            int maxLength,
+            out bool rowIsHorizontal)
+        {
+            List<Vector3> pts = new List<Vector3>();
+            int limit = Mathf.Clamp(maxLength, 1, 24);
+
+            float dx = cursorWorldPos.x - startEdgeCenter.x;
+            float dz = cursorWorldPos.z - startEdgeCenter.z;
+
+            // Stay along starting edge axis unless cursor clearly pulls perpendicular past half a cell
+            if (startIsHorizontal)
+            {
+                if (Mathf.Abs(dz) > Mathf.Abs(dx) + HalfCell * 0.85f)
+                {
+                    // Pivot 90 deg at the nearest corner vertex of the starting horizontal edge!
+                    rowIsHorizontal = false;
+                    float cornerX = startEdgeCenter.x + (dx >= 0f ? HalfCell : -HalfCell);
+                    float cornerZ = startEdgeCenter.z;
+                    float stepZ = dz >= 0f ? CellSize : -CellSize;
+                    int count = Mathf.Clamp(Mathf.FloorToInt(Mathf.Abs(dz) / CellSize) + 1, 1, limit);
+                    for (int i = 0; i < count; i++)
+                    {
+                        pts.Add(new Vector3(cornerX, startEdgeCenter.y, cornerZ + stepZ * (i + 0.5f)));
+                    }
+                    return pts;
+                }
+
+                rowIsHorizontal = true;
+                int steps = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(dx) / CellSize), 0, limit - 1);
+                float dir = dx >= 0f ? 1f : -1f;
+                for (int i = 0; i <= steps; i++)
+                {
+                    pts.Add(new Vector3(startEdgeCenter.x + dir * i * CellSize, startEdgeCenter.y, startEdgeCenter.z));
+                }
+                return pts;
+            }
+            else
+            {
+                if (Mathf.Abs(dx) > Mathf.Abs(dz) + HalfCell * 0.85f)
+                {
+                    // Pivot 90 deg at the nearest corner vertex of the starting vertical edge!
+                    rowIsHorizontal = true;
+                    float cornerX = startEdgeCenter.x;
+                    float cornerZ = startEdgeCenter.z + (dz >= 0f ? HalfCell : -HalfCell);
+                    float stepX = dx >= 0f ? CellSize : -CellSize;
+                    int count = Mathf.Clamp(Mathf.FloorToInt(Mathf.Abs(dx) / CellSize) + 1, 1, limit);
+                    for (int i = 0; i < count; i++)
+                    {
+                        pts.Add(new Vector3(cornerX + stepX * (i + 0.5f), startEdgeCenter.y, cornerZ));
+                    }
+                    return pts;
+                }
+
+                rowIsHorizontal = false;
+                int steps = Mathf.Clamp(Mathf.RoundToInt(Mathf.Abs(dz) / CellSize), 0, limit - 1);
+                float dir = dz >= 0f ? 1f : -1f;
+                for (int i = 0; i <= steps; i++)
+                {
+                    pts.Add(new Vector3(startEdgeCenter.x, startEdgeCenter.y, startEdgeCenter.z + dir * i * CellSize));
+                }
+                return pts;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Lightweight spatial registry for 1.50m unified world square-grid items (stone paths on cells,
+    /// single fence posts on square corners) to prevent overlapping duplicates.
     /// </summary>
     public class ModularGridOccupant : MonoBehaviour
     {
-        public const float ModularGridStep = 2.0f;
+        public const float ModularGridStep = WorldSquareGrid.CellSize; // 1.50m (exact match with FarmSoilPlot!)
 
         private static readonly HashSet<ModularGridOccupant> ActiveOccupants = new HashSet<ModularGridOccupant>();
 
@@ -33,6 +182,17 @@ namespace FarmASU.Farming
                 Mathf.RoundToInt(worldPos.z / ModularGridStep));
         }
 
+        public static Vector2Int WorldToGridForLayer(ModularGridLayer layer, Vector3 worldPos)
+        {
+            if (layer == ModularGridLayer.Fence)
+            {
+                return new Vector2Int(
+                    Mathf.RoundToInt((worldPos.x - WorldSquareGrid.HalfCell) / ModularGridStep),
+                    Mathf.RoundToInt((worldPos.z - WorldSquareGrid.HalfCell) / ModularGridStep));
+            }
+            return WorldToGrid(worldPos);
+        }
+
         public static Vector3 GridToWorld(Vector2Int coord, float y = 0f)
         {
             return new Vector3(coord.x * ModularGridStep, y, coord.y * ModularGridStep);
@@ -40,7 +200,7 @@ namespace FarmASU.Farming
 
         public static bool IsCellOccupied(ModularGridLayer layer, Vector3 worldPos)
         {
-            Vector2Int target = WorldToGrid(worldPos);
+            Vector2Int target = WorldToGridForLayer(layer, worldPos);
             foreach (ModularGridOccupant occ in ActiveOccupants)
             {
                 if (occ != null && occ._layer == layer && occ._gridCoord == target)
@@ -54,12 +214,12 @@ namespace FarmASU.Farming
         public void Configure(ModularGridLayer layer)
         {
             _layer = layer;
-            _gridCoord = WorldToGrid(transform.position);
+            _gridCoord = WorldToGridForLayer(layer, transform.position);
         }
 
         private void OnEnable()
         {
-            _gridCoord = WorldToGrid(transform.position);
+            _gridCoord = WorldToGridForLayer(_layer, transform.position);
             ActiveOccupants.Add(this);
         }
 
@@ -121,14 +281,14 @@ namespace FarmASU.Farming
         public void Configure(bool isGate)
         {
             _isGate = isGate;
-            _gridCoord = ModularGridOccupant.WorldToGrid(transform.position);
+            _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
             EnsureOccupantComponent();
             RefreshSelfAndNeighbors();
         }
 
         private void OnEnable()
         {
-            _gridCoord = ModularGridOccupant.WorldToGrid(transform.position);
+            _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
             EnsureOccupantComponent();
             ActiveNodes.Add(this);
             RefreshSelfAndNeighbors();
@@ -136,7 +296,7 @@ namespace FarmASU.Farming
 
         private void Start()
         {
-            _gridCoord = ModularGridOccupant.WorldToGrid(transform.position);
+            _gridCoord = ModularGridOccupant.WorldToGridForLayer(ModularGridLayer.Fence, transform.position);
             RefreshSelfAndNeighbors();
         }
 
@@ -310,13 +470,8 @@ namespace FarmASU.Farming
             float step = Mathf.Max(0.25f, gridStep);
             int limit = Mathf.Clamp(maxLength, 1, 32);
 
-            int sx = Mathf.RoundToInt(startWorldPos.x / step);
-            int sz = Mathf.RoundToInt(startWorldPos.z / step);
-            int ex = Mathf.RoundToInt(endWorldPos.x / step);
-            int ez = Mathf.RoundToInt(endWorldPos.z / step);
-
-            int dx = ex - sx;
-            int dz = ez - sz;
+            int dx = Mathf.RoundToInt((endWorldPos.x - startWorldPos.x) / step);
+            int dz = Mathf.RoundToInt((endWorldPos.z - startWorldPos.z) / step);
 
             int stepX = 0;
             int stepZ = 0;
@@ -335,8 +490,8 @@ namespace FarmASU.Farming
 
             for (int i = 0; i < count; i++)
             {
-                float wx = (sx + stepX * i) * step;
-                float wz = (sz + stepZ * i) * step;
+                float wx = startWorldPos.x + (stepX * i) * step;
+                float wz = startWorldPos.z + (stepZ * i) * step;
                 points.Add(new Vector3(wx, startWorldPos.y, wz));
             }
 
@@ -857,6 +1012,54 @@ namespace FarmASU.Farming
 
             RebuildTightBoxCollider(root);
             return anyMeshSliced || anyUnreadable;
+        }
+
+        /// <summary>
+        /// Shifts mesh vertices horizontally so the object's local bounds center sits at (0, y, 0)
+        /// (guarantees exact symmetry around edge centers when placing 1.50m fence templates!).
+        /// </summary>
+        public static void RecenterMeshBoundsXZ(GameObject root)
+        {
+            if (root == null) return;
+            Renderer[] rends = root.GetComponentsInChildren<Renderer>(true);
+            if (rends.Length == 0) return;
+
+            Quaternion savedRot = root.transform.rotation;
+            Vector3 savedPos = root.transform.position;
+            root.transform.position = Vector3.zero;
+            root.transform.rotation = Quaternion.identity;
+
+            Bounds b = rends[0].bounds;
+            for (int i = 1; i < rends.Length; i++)
+            {
+                if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+            }
+
+            Vector3 offsetXZ = new Vector3(b.center.x, 0f, b.center.z);
+            if (offsetXZ.sqrMagnitude > 0.0001f)
+            {
+                MeshFilter[] filters = root.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filters.Length; i++)
+                {
+                    MeshFilter mf = filters[i];
+                    if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) continue;
+
+                    Mesh copy = UnityEngine.Object.Instantiate(mf.sharedMesh);
+                    Vector3 localOff = mf.transform.InverseTransformVector(offsetXZ);
+                    Vector3[] verts = copy.vertices;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        verts[v] -= localOff;
+                    }
+                    copy.SetVertices(verts);
+                    copy.RecalculateBounds();
+                    mf.sharedMesh = copy;
+                }
+            }
+
+            root.transform.position = savedPos;
+            root.transform.rotation = savedRot;
+            RebuildTightBoxCollider(root);
         }
 
         private static void ApplyProportionalScaleFallback(GameObject root, bool spansLocalX, float rootLocalMin, float rootLocalMax)
