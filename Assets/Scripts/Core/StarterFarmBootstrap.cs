@@ -290,7 +290,13 @@ namespace FarmASU.Core
             {
                 WorldStationInteractable st = stations[i];
                 if (st == null) continue;
-                if (st.StationKind == WorldStationKind.SleepHouse || st.StationKind == WorldStationKind.WaterWell)
+                if (st.StationKind == WorldStationKind.SleepHouse)
+                {
+                    st.gameObject.SetActive(false);
+                    continue;
+                }
+
+                if (st.StationKind == WorldStationKind.WaterWell)
                 {
                     Vector3 pos = st.transform.position;
                     SoilPlotPlacer.SampleGroundPointAndNormal(pos, out Vector3 grounded, out _);

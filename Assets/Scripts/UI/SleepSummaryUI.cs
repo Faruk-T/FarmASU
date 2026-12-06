@@ -77,15 +77,6 @@ namespace FarmASU.UI
 
         private void Update()
         {
-            if (!_allowNKeyPreview || _isTransitioning) return;
-            if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) return;
-            if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen) return;
-
-            Keyboard kb = Keyboard.current;
-            if (kb != null && kb.nKey.wasPressedThisFrame)
-            {
-                TriggerSleepSequence();
-            }
         }
 
         private void InitializeIfNeeded()

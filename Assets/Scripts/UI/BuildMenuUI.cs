@@ -2764,9 +2764,7 @@ namespace FarmASU.UI
                     GameObject sleepDoor = GameObject.Find("Cottage_SleepDoor_Trigger");
                     if (sleepDoor != null)
                     {
-                        Vector3 sp = sleepDoor.transform.position;
-                        float sleepGroundY = SoilPlotPlacer.SampleGroundHeight(sp).y;
-                        sleepDoor.transform.position = new Vector3(sp.x, sleepGroundY, sp.z);
+                        sleepDoor.SetActive(false);
                     }
 
                     Vector3 pp = player.transform.position;

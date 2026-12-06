@@ -39,7 +39,7 @@ namespace FarmASU.Farming
                         string suffix = wc != null ? $" ({wc.CurrentWater}/{wc.MaxWater})" : "";
                         return $"Matarayı Doldur{suffix}";
                     case WorldStationKind.SleepHouse:
-                        return "Eve Gir ve Uyu (Yeni Gün)";
+                        return string.Empty;
                     case WorldStationKind.CraftingTable:
                         return "Üretim Tezgahı";
                     case WorldStationKind.FarmSilo:
@@ -65,7 +65,7 @@ namespace FarmASU.Farming
 
         public bool CanInteract(GameObject interactor)
         {
-            return true;
+            return _stationKind != WorldStationKind.SleepHouse;
         }
 
         public void Interact(GameObject interactor)
@@ -106,13 +106,6 @@ namespace FarmASU.Farming
                     break;
 
                 case WorldStationKind.SleepHouse:
-                    SleepSummaryUI sleep = SleepSummaryUI.Instance != null
-                        ? SleepSummaryUI.Instance
-                        : FindAnyObjectByType<SleepSummaryUI>(FindObjectsInactive.Include);
-                    if (sleep != null)
-                    {
-                        sleep.TriggerSleepSequence();
-                    }
                     break;
 
                 case WorldStationKind.CraftingTable:
