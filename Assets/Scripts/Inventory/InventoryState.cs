@@ -228,7 +228,7 @@ namespace FarmASU.Inventory
             InventoryState clone = new InventoryState(_slots.Length);
             for (int i = 0; i < _slots.Length; i++)
             {
-                clone.SetSlot(i, new InventorySlot(_slots[i].ItemId, _slots[i].Quantity));
+                clone.SetSlot(i, new InventorySlot(_slots[i].ItemId, _slots[i].Quantity, _slots[i].Durability));
             }
             return clone;
         }

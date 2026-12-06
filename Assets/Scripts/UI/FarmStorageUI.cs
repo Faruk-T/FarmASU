@@ -328,6 +328,10 @@ namespace FarmASU.UI
                 _selectedSlotIndex = slotChunks.Count > 0 ? slotChunks.Count - 1 : -1;
             }
 
+            int unlocked = _storage.GetUnlockedSlotCount(_activeKind);
+            int openSlots = Mathf.Max(unlocked, slotChunks.Count);
+            string nextCost = BuildNextSlotCostLabel();
+
             for (int i = 0; i < _gridSlots.Count; i++)
             {
                 StorageSlotView slot = _gridSlots[i];
@@ -362,7 +366,7 @@ namespace FarmASU.UI
                     slot.CountText.enabled = true;
                     slot.CountText.text = qty.ToString();
                 }
-                else
+                else if (i < openSlots)
                 {
                     slot.ItemId = null;
                     slot.Quantity = 0;
@@ -370,6 +374,22 @@ namespace FarmASU.UI
                     slot.FrameImage.color = Color.white;
                     slot.IconImage.enabled = false;
                     slot.FallbackLabel.enabled = false;
+                    slot.CountText.enabled = false;
+                }
+                else
+                {
+                    bool isNext = i == openSlots;
+                    slot.ItemId = null;
+                    slot.Quantity = 0;
+                    slot.Button.interactable = isNext;
+                    slot.FrameImage.color = isNext
+                        ? new Color32(186, 142, 78, 255)
+                        : new Color32(92, 74, 56, 255);
+                    slot.IconImage.enabled = false;
+                    slot.FallbackLabel.enabled = true;
+                    slot.FallbackLabel.fontSize = isNext ? 11f : 13f;
+                    slot.FallbackLabel.textWrappingMode = TextWrappingModes.Normal;
+                    slot.FallbackLabel.text = isNext ? nextCost : "Kilitli";
                     slot.CountText.enabled = false;
                 }
             }
@@ -508,11 +528,40 @@ namespace FarmASU.UI
             cnt.rectTransform.offsetMax = new Vector2(-4f, -2f);
         }
 
+        private string BuildNextSlotCostLabel()
+        {
+            if (_storage == null) return "Yukselt";
+            StorageUpgradeRequirement[] reqs = _storage.GetUpgradeRequirements(_activeKind);
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+            for (int i = 0; i < reqs.Length; i++)
+            {
+                if (i > 0) sb.Append('\n');
+                sb.Append(reqs[i].DisplayName);
+                sb.Append(' ');
+                sb.Append(reqs[i].RequiredCount);
+            }
+            int gold = _storage.GetUpgradeGoldCost(_activeKind);
+            if (gold > 0)
+            {
+                if (sb.Length > 0) sb.Append('\n');
+                sb.Append(gold);
+                sb.Append('g');
+            }
+            return sb.ToString();
+        }
+
         private void OnGridSlotClicked(int slotIndex)
         {
             if (slotIndex < 0 || slotIndex >= _gridSlots.Count) return;
             StorageSlotView slot = _gridSlots[slotIndex];
-            if (string.IsNullOrEmpty(slot.ItemId) || slot.Quantity <= 0) return;
+            if (string.IsNullOrEmpty(slot.ItemId) || slot.Quantity <= 0)
+            {
+                if (_storage != null && slot.Button != null && slot.Button.interactable)
+                {
+                    HandleUpgradeClicked();
+                }
+                return;
+            }
 
             _selectedSlotIndex = slotIndex;
             int amount = IsShiftHeld() ? slot.Quantity : 1;
@@ -695,7 +744,7 @@ namespace FarmASU.UI
             {
                 string label = _activeKind == FarmStorageKind.Silo ? "Silo" : "Ambar";
                 ToastNotificationUI.Show(
-                    $"{label} Seviye {_storage.GetLevel(_activeKind)} oldu! Yeni kapasite: {_storage.GetCapacity(_activeKind)}",
+                    $"{label} yuvası açıldı! Seviye {_storage.GetLevel(_activeKind)} · kapasite {_storage.GetCapacity(_activeKind)}",
                     ToastType.Success);
                 RefreshAll();
             }

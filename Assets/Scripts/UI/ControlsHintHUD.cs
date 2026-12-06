@@ -123,6 +123,10 @@ namespace FarmASU.UI
             SettingsUI.OnSettingsApplied += RefreshHints;
 
             RefreshHints();
+            if (_interactPlankButton != null)
+            {
+                _interactPlankButton.gameObject.SetActive(false);
+            }
         }
 
         private void OnDestroy()

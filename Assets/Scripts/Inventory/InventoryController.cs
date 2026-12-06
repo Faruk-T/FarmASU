@@ -205,7 +205,7 @@ namespace FarmASU.Inventory
 
             int splitAmount = src.Quantity / 2;
             src.Quantity -= splitAmount;
-            InventorySlot dst = new InventorySlot(src.ItemId, splitAmount);
+            InventorySlot dst = new InventorySlot(src.ItemId, splitAmount, src.Durability);
 
             _state.SetSlot(sourceIndex, src);
             _state.SetSlot(destIndex, dst);
@@ -261,7 +261,7 @@ namespace FarmASU.Inventory
                 if (dst.IsEmpty)
                 {
                     int move = Mathf.Min(maxStack, src.Quantity);
-                    dst = new InventorySlot(src.ItemId, move);
+                    dst = new InventorySlot(src.ItemId, move, src.Durability);
                     src.Quantity -= move;
                     _state.SetSlot(i, dst);
                     OnSlotChanged?.Invoke(i, dst);
@@ -334,6 +334,37 @@ namespace FarmASU.Inventory
                 slot.Clear();
             }
 
+            SetSlot(slotIndex, slot);
+            return true;
+        }
+
+        /// <summary>
+        /// Spends one use of a breakable tool in the given slot.
+        /// Returns true when the item is a breakable tool. brokenName is set when it is removed.
+        /// </summary>
+        public bool TryWearTool(int slotIndex, out string brokenName)
+        {
+            brokenName = null;
+            EnsureInitialized();
+            if (slotIndex < 0 || slotIndex >= SlotCount) return false;
+
+            InventorySlot slot = _state.GetSlot(slotIndex);
+            if (slot.IsEmpty) return false;
+
+            int max = ToolDurability.MaxUses(slot.ItemId);
+            if (max <= 0) return false;
+
+            int left = slot.Durability <= 0 ? max : slot.Durability;
+            left -= 1;
+            if (left <= 0)
+            {
+                brokenName = slot.ItemId;
+                slot.Clear();
+                SetSlot(slotIndex, slot);
+                return true;
+            }
+
+            slot.Durability = left;
             SetSlot(slotIndex, slot);
             return true;
         }

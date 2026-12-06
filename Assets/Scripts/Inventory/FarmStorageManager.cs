@@ -146,6 +146,17 @@ namespace FarmASU.Inventory
             return kind == FarmStorageKind.Silo ? SiloCapacity : BarnCapacity;
         }
 
+        /// <summary>
+        /// Hay Day style: only this many grid slots are open. The rest stay locked until upgraded.
+        /// Each slot holds 25 items, matching the capacity number.
+        /// </summary>
+        public int GetUnlockedSlotCount(FarmStorageKind kind)
+        {
+            const int stack = 25;
+            int slots = Mathf.CeilToInt(GetCapacity(kind) / (float)stack);
+            return Mathf.Clamp(slots, 1, 35);
+        }
+
         public int GetUsedCapacity(FarmStorageKind kind)
         {
             int total = 0;
@@ -257,7 +268,8 @@ namespace FarmASU.Inventory
                 return new[]
                 {
                     new StorageUpgradeRequirement(NailItemId, "Çivi", lvl),
-                    new StorageUpgradeRequirement(ScrewItemId, "Vida", lvl)
+                    new StorageUpgradeRequirement(ScrewItemId, "Vida", lvl),
+                    new StorageUpgradeRequirement(TapeItemId, "Bant", lvl)
                 };
             }
 

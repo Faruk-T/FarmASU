@@ -2,6 +2,7 @@ using System;
 using FarmASU.Inventory;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace FarmASU.UI
 {
@@ -96,8 +97,24 @@ namespace FarmASU.UI
                     _slotViews[i].Initialize(i, (i + 1).ToString());
                     _slotViews[i].OnSlotClicked -= SelectSlot;
                     _slotViews[i].OnSlotClicked += SelectSlot;
+                    _slotViews[i].OnHoverChanged -= HandleSlotHover;
+                    _slotViews[i].OnHoverChanged += HandleSlotHover;
                 }
             }
+        }
+
+        private void HandleSlotHover(HotbarSlotUI slot, bool entered)
+        {
+            ItemHoverTooltip tip = ItemHoverTooltip.Ensure(transform);
+            if (tip == null) return;
+            if (!entered || slot == null || slot.CurrentItem == null)
+            {
+                tip.Hide();
+                return;
+            }
+
+            Vector2 pos = Mouse.current != null ? Mouse.current.position.ReadValue() : Vector2.zero;
+            tip.Show(slot.CurrentItem, slot.CurrentSlot.Durability, pos);
         }
 
         private void HandleSlotSelectionInput()
@@ -208,6 +225,15 @@ namespace FarmASU.UI
                 : null;
 
             OnSelectedSlotChanged?.Invoke(_selectedSlotIndex, slot, itemDef);
+        }
+
+        public void SetHudVisible(bool visible)
+        {
+            CanvasGroup group = GetComponent<CanvasGroup>();
+            if (group == null) group = gameObject.AddComponent<CanvasGroup>();
+            group.alpha = visible ? 1f : 0f;
+            group.interactable = visible;
+            group.blocksRaycasts = visible;
         }
 
         public (InventorySlot slot, ItemDefinition itemDef) GetSelectedItem()

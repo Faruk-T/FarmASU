@@ -1,0 +1,6 @@
+---
+description: Pull teammate work from origin/main before finishing FarmASU changes
+alwaysApply: true
+---
+
+Before finishing FarmASU work, fetch origin and merge origin/main. Teammate changes (NPCs, villagers, journal, quests) must be present in the tree. Do not leave the local branch behind origin/main, and do not drop those systems when editing scenes or bootstrap code.

@@ -143,16 +143,6 @@ namespace FarmASU.UI
             if (eventData.button != PointerEventData.InputButton.Left) return;
             if (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen) return;
 
-            SleepSummaryUI sleepUI = SleepSummaryUI.Instance != null
-                ? SleepSummaryUI.Instance
-                : FindAnyObjectByType<SleepSummaryUI>(FindObjectsInactive.Include);
-
-            if (sleepUI != null)
-            {
-                sleepUI.TriggerSleepSequence();
-                return;
-            }
-
             if (_timeManager != null)
             {
                 _timeManager.AdvanceRealSeconds(60f);
@@ -234,8 +224,10 @@ namespace FarmASU.UI
 
             if (_dayText != null)
             {
-                string weatherSuffix = _weatherManager != null ? $" · {_weatherManager.CurrentWeatherLabel}" : string.Empty;
-                _dayText.text = $"{season} · {dayInSeason}. Gün{weatherSuffix}";
+                string weatherLabel = _weatherManager != null ? _weatherManager.CurrentWeatherLabel : "Güneşli";
+                _dayText.textWrappingMode = TextWrappingModes.Normal;
+                _dayText.overflowMode = TextOverflowModes.Overflow;
+                _dayText.text = $"{season} · {dayInSeason}. Gün\n{weatherLabel}";
             }
 
             if (_timeText != null)
@@ -246,13 +238,28 @@ namespace FarmASU.UI
             UpdateDayPhaseVisuals(hour);
         }
 
+        private static Sprite s_cloudSprite;
+        private static Sprite s_rainSprite;
+
         private void UpdateDayPhaseVisuals(int hour)
         {
             bool isDaytime = hour >= 6 && hour < 20;
+            WeatherKind weather = _weatherManager != null ? _weatherManager.CurrentWeather : WeatherKind.Sunny;
 
             if (_dayPhaseIcon != null)
             {
-                if (isDaytime && _sunSprite != null)
+                EnsureWeatherIconSprites();
+                if (weather == WeatherKind.Rainy && s_rainSprite != null)
+                {
+                    _dayPhaseIcon.sprite = s_rainSprite;
+                    _dayPhaseIcon.color = Color.white;
+                }
+                else if (weather == WeatherKind.Cloudy && s_cloudSprite != null)
+                {
+                    _dayPhaseIcon.sprite = s_cloudSprite;
+                    _dayPhaseIcon.color = Color.white;
+                }
+                else if (isDaytime && _sunSprite != null)
                 {
                     _dayPhaseIcon.sprite = _sunSprite;
                     _dayPhaseIcon.color = Color.white;
@@ -267,6 +274,46 @@ namespace FarmASU.UI
                     _dayPhaseIcon.color = isDaytime ? UITheme.HarvestGold : UITheme.WaterBlue;
                 }
             }
+        }
+
+        private static void EnsureWeatherIconSprites()
+        {
+            if (s_cloudSprite == null) s_cloudSprite = BuildCloudSprite(raining: false);
+            if (s_rainSprite == null) s_rainSprite = BuildCloudSprite(raining: true);
+        }
+
+        private static Sprite BuildCloudSprite(bool raining)
+        {
+            const int s = 64;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            Color[] pixels = new Color[s * s];
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    float nx = x / (float)(s - 1);
+                    float ny = y / (float)(s - 1);
+                    bool cloud = InBlob(nx, ny, 0.38f, 0.62f, 0.22f, 0.16f)
+                                 || InBlob(nx, ny, 0.55f, 0.70f, 0.18f, 0.14f)
+                                 || InBlob(nx, ny, 0.62f, 0.58f, 0.20f, 0.15f);
+                    bool drop = raining && ny < 0.42f && ((x + y * 3) % 11 == 0) && ny > 0.08f;
+                    if (cloud) pixels[y * s + x] = new Color(0.93f, 0.95f, 0.98f, 1f);
+                    else if (drop) pixels[y * s + x] = new Color(0.45f, 0.68f, 0.95f, 0.95f);
+                    else pixels[y * s + x] = Color.clear;
+                }
+            }
+
+            tex.SetPixels(pixels);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static bool InBlob(float x, float y, float cx, float cy, float rx, float ry)
+        {
+            float dx = (x - cx) / rx;
+            float dy = (y - cy) / ry;
+            return dx * dx + dy * dy <= 1f;
         }
 
         private void RefreshGoldDisplay()
@@ -316,7 +363,7 @@ namespace FarmASU.UI
             barRect.anchorMin = new Vector2(0f, 0f);
             barRect.anchorMax = new Vector2(1f, 0f);
             barRect.pivot = new Vector2(0.5f, 1f);
-            barRect.anchoredPosition = new Vector2(0f, -8f);
+            barRect.anchoredPosition = new Vector2(0f, -16f);
             barRect.sizeDelta = new Vector2(0f, 30f);
 
             Image bgImg = barObj.GetComponent<Image>();

@@ -28,6 +28,11 @@ namespace FarmASU.UI
         [SerializeField] private TextMeshProUGUI _quantityText;
         [SerializeField] private CanvasGroup _contentCanvasGroup;
 
+        private bool _useParchmentColors;
+        private Color _parchmentNormal;
+        private Color _parchmentHover;
+        private Color _parchmentSelected;
+
         private int _inventoryIndex;
         private bool _isQuickAccessSlot;
         private bool _isSelected;
@@ -42,6 +47,7 @@ namespace FarmASU.UI
 
         public event Action<InventorySlotUI, PointerEventData> OnClicked;
         public event Action<InventorySlotUI> OnHovered;
+        public event Action<InventorySlotUI> OnUnhovered;
         public event Action<InventorySlotUI, PointerEventData> OnDragStarted;
         public event Action<PointerEventData> OnDragging;
         public event Action<InventorySlotUI, PointerEventData> OnDragEnded;
@@ -93,6 +99,8 @@ namespace FarmASU.UI
                     _quantityText.gameObject.SetActive(false);
                     _quantityText.text = string.Empty;
                 }
+
+                ToolDurability.ApplyBar(transform, null, 0);
                 return;
             }
 
@@ -108,6 +116,8 @@ namespace FarmASU.UI
                 _quantityText.gameObject.SetActive(true);
                 _quantityText.text = slot.Quantity > 1 ? $"x{slot.Quantity}" : slot.Quantity.ToString();
             }
+
+            ToolDurability.ApplyBar(transform, itemDef.Id, slot.Durability);
         }
 
         public void SetDraggingVisual(bool dragging)
@@ -134,6 +144,7 @@ namespace FarmASU.UI
         {
             _isHovered = false;
             RefreshBackground();
+            OnUnhovered?.Invoke(this);
         }
 
         public void OnBeginDrag(PointerEventData eventData)
@@ -157,22 +168,37 @@ namespace FarmASU.UI
             OnDroppedOn?.Invoke(this, eventData);
         }
 
+        public void ApplyParchmentColors(Color normal, Color hover, Color selected)
+        {
+            _useParchmentColors = true;
+            _parchmentNormal = normal;
+            _parchmentHover = hover;
+            _parchmentSelected = selected;
+            RefreshBackground();
+        }
+
+        public void PrepareBoardHit(Color normal, Color hover, Color selected)
+        {
+            if (_slotBackground != null)
+            {
+                _slotBackground.sprite = null;
+                _slotBackground.type = Image.Type.Simple;
+            }
+
+            ApplyParchmentColors(normal, hover, selected);
+        }
+
         private void RefreshBackground()
         {
             if (_slotBackground == null) return;
 
-            if (_isSelected)
-            {
-                _slotBackground.color = UITheme.SlotSelectedBg;
-            }
-            else if (_isHovered)
-            {
-                _slotBackground.color = UITheme.SlotHoverBg;
-            }
-            else
-            {
-                _slotBackground.color = UITheme.SlotNormalBg;
-            }
+            Color normal = _useParchmentColors ? _parchmentNormal : UITheme.SlotNormalBg;
+            Color hover = _useParchmentColors ? _parchmentHover : UITheme.SlotHoverBg;
+            Color selected = _useParchmentColors ? _parchmentSelected : UITheme.SlotSelectedBg;
+
+            if (_isSelected) _slotBackground.color = selected;
+            else if (_isHovered) _slotBackground.color = hover;
+            else _slotBackground.color = normal;
         }
     }
 }

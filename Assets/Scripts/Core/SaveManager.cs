@@ -203,7 +203,7 @@ namespace FarmASU.Core
                     for (int i = 0; i < slotCount; i++)
                     {
                         InventorySlot slot = _inventoryController.GetSlot(i);
-                        saveData.Inventory.Slots[i] = new InventorySlotSaveData(slot.ItemId, slot.Quantity);
+                        saveData.Inventory.Slots[i] = new InventorySlotSaveData(slot.ItemId, slot.Quantity, slot.Durability);
                     }
                 }
 
@@ -384,7 +384,7 @@ namespace FarmASU.Core
                                     continue;
                                 }
 
-                                restoredState.SetSlot(i, new InventorySlot(savedSlot.ItemId, savedSlot.Quantity));
+                                restoredState.SetSlot(i, new InventorySlot(savedSlot.ItemId, savedSlot.Quantity, savedSlot.Durability));
                             }
                         }
                     }
