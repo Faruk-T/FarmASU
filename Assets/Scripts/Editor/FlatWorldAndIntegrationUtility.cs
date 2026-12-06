@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System;
 using System.IO;
+using FarmASU.Environment;
 using FarmASU.Farming;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -42,8 +43,23 @@ namespace FarmASU.Editor
         private static void AutoFixFloatingMainSceneOnLoad()
         {
             EditorApplication.delayCall += TryAutoFixFloatingMainScene;
+            EditorApplication.delayCall += TryRestoreOuterValleyMountainsOnLoad;
             EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
             EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+        }
+
+        private static void TryRestoreOuterValleyMountainsOnLoad()
+        {
+            if (Application.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
+            TerrainData td = AssetDatabase.LoadAssetAtPath<TerrainData>(TerrainDataAssetPath);
+            if (td == null) return;
+
+            if (LivingWorldNatureSpawner.EnsureSurroundingValleyMountains(Terrain.activeTerrain, td, forceRebuild: false))
+            {
+                EditorUtility.SetDirty(td);
+                AssetDatabase.SaveAssets();
+                Debug.Log("[FlatWorld] Restored 360-degree surrounding valley mountains while keeping central 130m farmyard flat (Y = 0).");
+            }
         }
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
@@ -134,20 +150,12 @@ namespace FarmASU.Editor
                 return;
             }
 
-            int res = td.heightmapResolution;
-            float[,] flatHeights = new float[res, res];
-            td.SetHeights(0, 0, flatHeights);
-            EditorUtility.SetDirty(td);
-
-            if (terrain != null)
+            if (LivingWorldNatureSpawner.EnsureSurroundingValleyMountains(terrain, td, forceRebuild: true))
             {
-                Vector3 pos = terrain.transform.position;
-                terrain.transform.position = new Vector3(pos.x, 0f, pos.z);
-                terrain.Flush();
-                EditorUtility.SetDirty(terrain);
+                EditorUtility.SetDirty(td);
+                if (terrain != null) EditorUtility.SetDirty(terrain);
+                Debug.Log($"[FlatWorld] Terrain '{td.name}' flat inner farmyard (Y = 0, radius 65m) + 360° surrounding valley mountains restored!");
             }
-
-            Debug.Log($"[FlatWorld] Terrain '{td.name}' completely flattened to Y = 0 ({res}x{res} heightmap).");
         }
 
         private static void RemoveExtraSceneClutterKeepStarterCottage(Scene targetScene)

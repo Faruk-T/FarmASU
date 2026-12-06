@@ -228,8 +228,8 @@ namespace FarmASU.Environment
             RenderSettings.ambientLight = ambCol;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;
-            RenderSettings.fogStartDistance = weather == WeatherKind.Rainy ? 28f : 52f;
-            RenderSettings.fogEndDistance = weather == WeatherKind.Rainy ? 95f : 165f;
+            RenderSettings.fogStartDistance = weather == WeatherKind.Rainy ? 75f : 135f;
+            RenderSettings.fogEndDistance = weather == WeatherKind.Rainy ? 310f : 560f;
             RenderSettings.fogColor = fogCol;
         }
 

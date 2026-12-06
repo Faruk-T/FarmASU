@@ -45,12 +45,109 @@ namespace FarmASU.Environment
 
         private void Start()
         {
+            EnsureSurroundingValleyMountains();
+
             if (!_spawnedPerimeter)
             {
                 _spawnedPerimeter = true;
                 SpawnPerimeterNatureRing();
                 CreateAmbientLifeParticles();
             }
+        }
+
+        /// <summary>
+        /// Sculptures 360-degree scenic valley mountains around the outer terrain rim (dist > 65m)
+        /// while keeping the entire central 130m x 130m farmyard 100% flat (Y = 0) for effortless building.
+        /// Runs automatically if the terrain outer rim is currently flat.
+        /// </summary>
+        public static bool EnsureSurroundingValleyMountains(Terrain targetTerrain = null, TerrainData targetData = null, bool forceRebuild = false)
+        {
+            Terrain terrain = targetTerrain != null ? targetTerrain : Terrain.activeTerrain;
+            if (terrain == null)
+            {
+                Terrain[] terrains = Terrain.activeTerrains;
+                if (terrains != null && terrains.Length > 0) terrain = terrains[0];
+            }
+
+            TerrainData td = targetData != null ? targetData : (terrain != null ? terrain.terrainData : null);
+            if (td == null) return false;
+
+            int res = td.heightmapResolution;
+            if (res < 33) return false;
+
+            // Skip if mountains are already sculpted on the outer corners (unless forced)
+            if (!forceRebuild)
+            {
+                int probe = Mathf.Clamp(res / 10, 2, res - 3);
+                float sampleCorner = Mathf.Max(
+                    td.GetHeight(probe, probe),
+                    td.GetHeight(res - 1 - probe, res - 1 - probe));
+                if (sampleCorner > 6f) return false;
+            }
+
+            // Ensure vertical range supports dramatic alpine mountains
+            Vector3 size = td.size;
+            if (size.y < 60f)
+            {
+                size.y = 75f;
+                td.size = size;
+            }
+
+            Vector3 terrainPos = terrain != null ? terrain.transform.position : new Vector3(-size.x * 0.5f, 0f, -size.z * 0.5f + 15f);
+            float[,] heights = new float[res, res];
+
+            const float flatRadius = 65f;
+            const float foothillsEnd = 165f;
+            const float mountainPeakRadius = 420f;
+
+            for (int z = 0; z < res; z++)
+            {
+                float nz = (float)z / (res - 1);
+                float worldZ = terrainPos.z + nz * size.z;
+
+                for (int x = 0; x < res; x++)
+                {
+                    float nx = (float)x / (res - 1);
+                    float worldX = terrainPos.x + nx * size.x;
+
+                    float dist = Mathf.Sqrt(worldX * worldX + worldZ * worldZ);
+                    if (dist <= flatRadius)
+                    {
+                        heights[z, x] = 0f;
+                        continue;
+                    }
+
+                    // Smooth S-curve transition from flat farmyard -> rolling foothills -> tall valley mountains
+                    float footT = Mathf.Clamp01((dist - flatRadius) / (foothillsEnd - flatRadius));
+                    float footSmooth = footT * footT * (3f - 2f * footT);
+
+                    float mtnT = Mathf.Clamp01((dist - foothillsEnd * 0.72f) / (mountainPeakRadius - foothillsEnd * 0.72f));
+                    float mtnSmooth = mtnT * mtnT * (3f - 2f * mtnT);
+
+                    // Layered ridged Perlin noise for crisp alpine mountain silhouettes
+                    float n1 = Mathf.PerlinNoise(nx * 5.2f + 11.3f, nz * 5.2f + 7.1f);
+                    float n2 = Mathf.PerlinNoise(nx * 11.8f + 3.7f, nz * 11.8f + 19.4f);
+                    float n3 = Mathf.PerlinNoise(nx * 23.5f + 5.1f, nz * 23.5f + 2.9f);
+
+                    float ridge1 = 1f - Mathf.Abs(2f * n1 - 1f);
+                    float ridge2 = 1f - Mathf.Abs(2f * n2 - 1f);
+                    float ridgeBlend = ridge1 * 0.65f + ridge2 * 0.25f + n3 * 0.10f;
+
+                    float foothillsHeight = footSmooth * (0.06f + 0.14f * n1);
+                    float mountainHeight = mtnSmooth * (0.28f + 0.68f * (ridgeBlend * ridgeBlend));
+
+                    heights[z, x] = Mathf.Clamp01(foothillsHeight + mountainHeight);
+                }
+            }
+
+            td.SetHeights(0, 0, heights);
+            if (terrain != null)
+            {
+                Vector3 tp = terrain.transform.position;
+                terrain.transform.position = new Vector3(tp.x, 0f, tp.z);
+                terrain.Flush();
+            }
+            return true;
         }
 
         private void OnDestroy()
