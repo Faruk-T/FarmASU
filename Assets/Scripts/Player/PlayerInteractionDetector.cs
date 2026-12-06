@@ -360,7 +360,10 @@ namespace FarmASU.Player
             else
             {
                 Animator anim = GetComponentInChildren<Animator>();
-                if (anim != null) anim.SetTrigger("PickUp");
+                if (anim != null && PlayerController.AnimatorHasParameter(anim, "PickUp", AnimatorControllerParameterType.Trigger))
+                {
+                    anim.SetTrigger("PickUp");
+                }
             }
 
             target.Interact(gameObject);

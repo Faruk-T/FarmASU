@@ -89,10 +89,29 @@ namespace FarmASU.Player
         {
             _pickUpTimer = _pickUpDuration;
 
-            if (_animator != null)
+            if (_animator != null && AnimatorHasParameter(_animator, "PickUp", AnimatorControllerParameterType.Trigger))
             {
                 _animator.SetTrigger("PickUp");
             }
+        }
+
+        public static bool AnimatorHasParameter(Animator animator, string parameterName, AnimatorControllerParameterType type)
+        {
+            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null)
+            {
+                return false;
+            }
+
+            AnimatorControllerParameter[] parameters = animator.parameters;
+            for (int i = 0; i < parameters.Length; i++)
+            {
+                if (parameters[i].type == type && parameters[i].name == parameterName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private void Awake()
@@ -126,13 +145,44 @@ namespace FarmASU.Player
             // Legacy scenes kept Y from old hills after terrain flatten (hayday flat-world merge).
             Vector3 ground = SoilPlotPlacer.SampleGroundHeight(transform.position);
             float lift = transform.position.y - ground.y;
-            if (lift > 0.75f)
+            if (lift > 0.2f)
             {
                 bool ccWasEnabled = _characterController.enabled;
                 _characterController.enabled = false;
-                transform.position = new Vector3(transform.position.x, ground.y + 0.05f, transform.position.z);
+                transform.position = new Vector3(transform.position.x, ground.y + 0.02f, transform.position.z);
                 _characterController.enabled = ccWasEnabled;
             }
+
+            StartCoroutine(AlignVisualFeetOnce());
+        }
+
+        private System.Collections.IEnumerator AlignVisualFeetOnce()
+        {
+            yield return null;
+            yield return null;
+
+            SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (skins == null || skins.Length == 0) yield break;
+
+            float minY = float.PositiveInfinity;
+            for (int i = 0; i < skins.Length; i++)
+            {
+                if (skins[i] == null) continue;
+                minY = Mathf.Min(minY, skins[i].bounds.min.y);
+            }
+
+            if (float.IsPositiveInfinity(minY)) yield break;
+
+            float gap = minY - transform.position.y;
+            if (Mathf.Abs(gap) < 0.03f) yield break;
+
+            Transform visual = skins[0].transform;
+            while (visual.parent != null && visual.parent != transform)
+            {
+                visual = visual.parent;
+            }
+
+            visual.position -= new Vector3(0f, gap, 0f);
         }
 
         private void OnEnable()
@@ -323,7 +373,7 @@ namespace FarmASU.Player
                 if (jumpRequested)
                 {
                     _verticalVelocity = Mathf.Sqrt(2.0f * Mathf.Abs(_gravity) * _jumpHeight);
-                    if (_animator != null)
+                    if (_animator != null && AnimatorHasParameter(_animator, "Jump", AnimatorControllerParameterType.Trigger))
                     {
                         _animator.SetTrigger("Jump");
                     }
@@ -346,6 +396,39 @@ namespace FarmASU.Player
             Vector3 motion = (horizontalVelocity * Time.deltaTime) + (Vector3.up * (_verticalVelocity * Time.deltaTime));
 
             _characterController.Move(motion);
+            SnapDownIfFloating();
+        }
+
+        private void SnapDownIfFloating()
+        {
+            if (_verticalVelocity > 0.15f) return;
+
+            Vector3 origin = transform.position + Vector3.up * 1.2f;
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 4.5f, ~0, QueryTriggerInteraction.Ignore);
+            float bestGap = float.PositiveInfinity;
+            float floorY = transform.position.y;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                Collider col = hits[i].collider;
+                if (col == null) continue;
+                if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
+                float gap = transform.position.y - hits[i].point.y;
+                if (gap < 0.08f || gap > 2.5f) continue;
+                if (gap < bestGap)
+                {
+                    bestGap = gap;
+                    floorY = hits[i].point.y;
+                }
+            }
+
+            if (bestGap > 0.12f && bestGap < 2.5f)
+            {
+                bool wasEnabled = _characterController.enabled;
+                _characterController.enabled = false;
+                transform.position = new Vector3(transform.position.x, floorY + 0.02f, transform.position.z);
+                _characterController.enabled = wasEnabled;
+                _verticalVelocity = _groundedStickForce;
+            }
         }
 
         /// <summary>
