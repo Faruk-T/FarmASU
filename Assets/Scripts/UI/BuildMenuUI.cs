@@ -2181,6 +2181,10 @@ namespace FarmASU.UI
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.DairyId, "Mandıra", 180, new Vector3(3.6f, 2.8f, 3.2f), new Color32(108, 152, 196, 255));
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
 
+            // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
+            // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
+            catalogList.RemoveAll(item => item != null && item.Id == "wood_fence");
+
             _catalog = catalogList.ToArray();
         }
 
@@ -2208,7 +2212,10 @@ namespace FarmASU.UI
                     case "fence_gate_wood":
                     case "fence_gate": def.GoldCost = 20; break;
                     case "fence_post_single":
-                    case "corner_post": def.GoldCost = 5; break;
+                    case "corner_post":
+                        def.DisplayName = "Bahçe Çiti";
+                        def.GoldCost = 8;
+                        break;
                     case "stone_wall": def.GoldCost = 15; break;
                     case "stone_path_tile":
                     case "stone_path": def.GoldCost = 5; break;
@@ -2679,13 +2686,10 @@ namespace FarmASU.UI
             }
             else if (IsModularFenceGateItem(itemId))
             {
-                ModularFenceNode gateNode = instance.GetComponent<ModularFenceNode>();
-                if (gateNode == null) gateNode = instance.AddComponent<ModularFenceNode>();
-                gateNode.Configure(isGate: true);
-
                 FenceSegmentEndpoints seg = instance.GetComponent<FenceSegmentEndpoints>();
                 if (seg == null) seg = instance.AddComponent<FenceSegmentEndpoints>();
                 seg.AutoMeasureFromRenderers(isGate: true);
+                ModularFenceNode.AttachGateCornerConnectors(instance, seg);
             }
             else if (IsModularPathItem(itemId))
             {

@@ -163,20 +163,6 @@ namespace FarmASU.Core
             {
                 buildMenu.SpawnSavedStructure("barn_custom", new Vector3(-13.5f, 0f, 1.5f), 90f);
             }
-
-            // 2. Cozy decorative starter fence corner hugging the West (x = -3.75) and North (z = +5.25)
-            //    borders of our 2x3 starter soil garden — showcasing exact 1.50m square-edge alignment!
-            float g = WorldSquareGrid.CellSize;
-            float h = WorldSquareGrid.HalfCell;
-
-            // West border (2 vertical 1.50m segments at x = -3.75, z = 3.0 & 4.5)
-            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g - h, 0f, 2f * g), 90f);
-            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g - h, 0f, 3f * g), 90f);
-
-            // North border (3 horizontal 1.50m segments at z = +5.25, x = -3.0, -1.5, 0.0)
-            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g, 0f, 3f * g + h), 0f);
-            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-1f * g, 0f, 3f * g + h), 0f);
-            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(0f * g, 0f, 3f * g + h), 0f);
         }
 
         private static bool HasWorldStation(WorldStationKind kind)

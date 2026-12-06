@@ -49,7 +49,7 @@ namespace FarmASU.Core
             new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        "İlk Ekim",         "Çapa [1] ile çapala, Buğday Tohumu [4] ek",     1,  15, 10),
             new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         "Can Suyu",         "Sulama Matarası [2] ile ektiğin buğdayı sula",  1,  15, 10),
             new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       "İlk Hasat",        "Olgunlaşan buğdayı Orak [3] ile hasat et",      1,  30, 15),
-            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      "Tarlanı Çevir",    "[B] menüsünden 2 Ahşap Çit veya Çit Kapısı koy",2,  40, 15),
+            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      "Tarlanı Çevir",    "[B] menüsünden 2 Bahçe Çiti veya Çit Kapısı koy", 2, 40, 15),
             new StarterQuestInfo(StarterQuestStep.VisitMerchant,          "Tüccar Ziyareti",  "Tüccarda [E] tohum satın al veya mahsul sat",   1,  50, 20),
             new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, "Üretime Geç",      "[B] menüsünden Fırın veya Yem Değirmeni kur",   1, 100, 35)
         };
