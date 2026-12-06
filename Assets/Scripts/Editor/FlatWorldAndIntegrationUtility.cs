@@ -122,15 +122,26 @@ namespace FarmASU.Editor
             GameObject player = GameObject.Find("Player") ?? GameObject.FindWithTag("Player");
             if (player != null)
             {
-                Vector3 p = player.transform.position;
-                player.transform.position = new Vector3(p.x, 0.05f, p.z);
+                Vector3 grounded = SoilPlotPlacer.SampleGroundHeight(player.transform.position);
+                player.transform.position = new Vector3(grounded.x, grounded.y + 0.05f, grounded.z);
             }
 
-            GameObject farmstead = GameObject.Find("[Farmstead]");
-            if (farmstead != null)
+            string[] snapRoots =
             {
-                Vector3 f = farmstead.transform.position;
-                farmstead.transform.position = new Vector3(f.x, 0f, f.z);
+                "[Farmstead]",
+                "Merchant_Cart_Shop",
+                "Pickup_Wood",
+                "Pickup_Stone",
+                "Cottage_SleepDoor_Trigger"
+            };
+
+            for (int i = 0; i < snapRoots.Length; i++)
+            {
+                GameObject obj = GameObject.Find(snapRoots[i]);
+                if (obj == null) continue;
+                Vector3 p = obj.transform.position;
+                Vector3 g = SoilPlotPlacer.SampleGroundHeight(p);
+                obj.transform.position = new Vector3(p.x, g.y, p.z);
             }
         }
     }
