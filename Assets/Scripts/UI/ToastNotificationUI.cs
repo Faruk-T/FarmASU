@@ -76,6 +76,18 @@ namespace FarmASU.UI
 
             Instance = this;
             InitializeBannerSlots();
+            PlaceAwayFromClockAndLevel();
+        }
+
+        private void PlaceAwayFromClockAndLevel()
+        {
+            RectTransform rt = transform as RectTransform;
+            if (rt == null) return;
+            rt.anchorMin = new Vector2(1f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-18f, -168f);
+            rt.sizeDelta = new Vector2(380f, 230f);
         }
 
         private void Start()
