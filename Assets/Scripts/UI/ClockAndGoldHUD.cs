@@ -31,7 +31,7 @@ namespace FarmASU.UI
         [SerializeField] private Sprite _moonSprite;
 
         [Header("Gold State")]
-        [SerializeField] private int _currentGold = 500;
+        [SerializeField] private int _currentGold = 150;
 
         private TimeManager _timeManager;
         private FarmProgressionManager _progression;

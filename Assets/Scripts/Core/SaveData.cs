@@ -111,6 +111,8 @@ namespace FarmASU.Core
     {
         public int FarmLevel = 1;
         public int FarmXP = 0;
+        public int StarterQuestStep = 0;
+        public int StarterQuestProgress = 0;
         public int SiloLevel = 1;
         public int BarnLevel = 1;
         public InventorySlotSaveData[] SiloItems = Array.Empty<InventorySlotSaveData>();

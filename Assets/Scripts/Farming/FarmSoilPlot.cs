@@ -336,6 +336,7 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
                 TriggerPlayerActionAnim();
+                StarterQuestManager.Instance?.NotifyPlotWatered();
 
                 string remTxt = _wateringCan != null ? $" (Matara: {_wateringCan.CurrentWater}/{_wateringCan.MaxWater})" : "";
                 if (_plantedCrop != null)
@@ -370,6 +371,11 @@ namespace FarmASU.Farming
 
                     PlantCrop(seedCrop);
                     TriggerPlayerActionAnim();
+                    StarterQuestManager.Instance?.NotifyCropPlanted(seedCrop.CropId);
+                    if (IsWatered)
+                    {
+                        StarterQuestManager.Instance?.NotifyPlotWatered();
+                    }
 
                     if (IsWatered)
                     {
@@ -475,6 +481,7 @@ namespace FarmASU.Farming
             {
                 FarmProgressionManager.EnsureInstance()?.AddXP(xpEarned);
             }
+            StarterQuestManager.Instance?.NotifyCropHarvested(harvested.CropId);
 
             string cropName = harvested.HarvestItem != null ? harvested.HarvestItem.DisplayName : harvested.DisplayName;
             string seedPart = addedSeeds > 0 && harvested.SeedItem != null

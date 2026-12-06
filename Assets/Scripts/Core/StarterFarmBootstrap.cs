@@ -1,0 +1,221 @@
+using FarmASU.Farming;
+using FarmASU.Inventory;
+using FarmASU.Player;
+using FarmASU.UI;
+using UnityEngine;
+
+namespace FarmASU.Core
+{
+    /// <summary>
+    /// Sets up the "Miras Kalan Küçük Çiftlik" (Inherited Starter Farm) on Day 1 whenever
+    /// starting a fresh New Game (no save loaded):
+    /// - 150g starting Gold, Level 1 (0 XP), Pure Hay Day starter Hotbar
+    ///   (Hoe, Watering Can, Scythe, 6x Wheat Seed Bag, 4x Dry Soil)
+    /// - 2x3 = 6 ready FarmSoilPlots aligned on the 1.50m WorldSquareGrid right in front of spawn
+    /// - Cozy decorative starter fence corner hugging the West & North edges of the starter plots
+    /// - Physical 3D Silo & Barn landmarks beside the starter cottage (all saveable & removable!)
+    /// - Grounds legacy scene WorldStationInteractable triggers onto flat Y = 0
+    /// - Initializes StarterQuestManager + right-top StarterQuestHUD
+    /// </summary>
+    public static class StarterFarmBootstrap
+    {
+        public const int StarterGoldAmount = 150;
+        public const int StarterWheatSeeds = 6;
+        public const int StarterExtraSoil = 4;
+
+        public static void EnsureQuestHUDAndSceneStationsReady()
+        {
+            if (FindGameplayPlayer() == null) return;
+
+            StarterQuestManager.EnsureInstance();
+            StarterQuestHUD.EnsureCreated();
+            GroundLegacyWorldStationTriggers();
+        }
+
+        public static void SetupFreshDay1Farm(InventoryController inventory, ItemDatabase itemDatabase)
+        {
+            if (FindGameplayPlayer() == null) return;
+
+            EnsureQuestHUDAndSceneStationsReady();
+
+            // 1. Starter Gold (150g in real economy; 99999g only if UnlimitedResources explicitly enabled)
+            if (ClockAndGoldHUD.Instance != null)
+            {
+                int targetGold = GameTestMode.UnlimitedResources ? 99999 : StarterGoldAmount;
+                ClockAndGoldHUD.Instance.SetGold(targetGold);
+            }
+
+            // 2. Starter Farm Level & XP
+            FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+            if (prog != null)
+            {
+                prog.LoadState(1, 0);
+            }
+
+            // 3. Starter Day-1 Inventory Hotbar (Hoe, Watering Can, Scythe, 6x Wheat Seed, 4x Extra Soil)
+            PopulateDay1Inventory(inventory, itemDatabase);
+
+            // 4. Fill Watering Can so Day-1 player can immediately water their first wheat
+            WateringCanState waterCan = Object.FindAnyObjectByType<WateringCanState>(FindObjectsInactive.Include);
+            if (waterCan != null)
+            {
+                waterCan.RefillToMax();
+            }
+
+            // 5. Starter 2x3 = 6 Soil Plots aligned cleanly to 1.50m WorldSquareGrid right in front of spawn
+            SpawnStarterSoilPlots();
+
+            // 6. Starter Silo, Barn & cozy decorative fence corner (via BuildMenuUI so all are saveable & removable)
+            SpawnStarterStructures();
+
+            // 7. Start onboarding quest guide at Step 0
+            StarterQuestManager.EnsureInstance().ResetToStart();
+
+            ToastNotificationUI.Show(
+                "Çiftliğine hoş geldin! Sağ üstteki İlk Adımlar rehberiyle ilk buğdayını ek.",
+                ToastType.Info);
+        }
+
+        public static void PopulateDay1Inventory(InventoryController inventory, ItemDatabase itemDatabase)
+        {
+            if (inventory == null)
+            {
+                inventory = Object.FindAnyObjectByType<InventoryController>(FindObjectsInactive.Include);
+            }
+            if (inventory == null) return;
+
+            if (itemDatabase == null)
+            {
+                itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
+                if (itemDatabase == null)
+                {
+                    ItemDatabase[] dbs = Resources.FindObjectsOfTypeAll<ItemDatabase>();
+                    if (dbs != null && dbs.Length > 0) itemDatabase = dbs[0];
+                }
+            }
+
+            int slotCount = inventory.SlotCount > 0 ? inventory.SlotCount : InventoryState.DefaultCapacity;
+            InventoryState fresh = new InventoryState(slotCount);
+
+            SetSlotIfKnown(fresh, 0, FarmSoilPlot.HoeItemId, 1, itemDatabase);
+            SetSlotIfKnown(fresh, 1, FarmSoilPlot.WateringCanItemId, 1, itemDatabase);
+            SetSlotIfKnown(fresh, 2, FarmSoilPlot.SickleItemId, 1, itemDatabase);
+            SetSlotIfKnown(fresh, 3, "wheat_seed_bag", StarterWheatSeeds, itemDatabase);
+            SetSlotIfKnown(fresh, 4, SoilPlotPlacer.DrySoilItemId, StarterExtraSoil, itemDatabase);
+
+            inventory.LoadState(fresh);
+        }
+
+        private static void SetSlotIfKnown(InventoryState state, int slotIdx, string itemId, int qty, ItemDatabase db)
+        {
+            if (db != null && db.GetItem(itemId) == null)
+            {
+                Debug.LogWarning($"[StarterFarmBootstrap] Starter item '{itemId}' not found in ItemDatabase.");
+                return;
+            }
+            state.SetSlot(slotIdx, new InventorySlot(itemId, qty));
+        }
+
+        private static void SpawnStarterSoilPlots()
+        {
+            // Do not duplicate if soil plots already exist in the scene
+            FarmSoilPlot[] existing = Object.FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            if (existing != null && existing.Length > 0) return;
+
+            SoilPlotPlacer placer = SoilPlotPlacer.Instance != null
+                ? SoilPlotPlacer.Instance
+                : Object.FindAnyObjectByType<SoilPlotPlacer>(FindObjectsInactive.Include);
+            if (placer == null || placer.SoilPlotPrefab == null) return;
+
+            // 2x3 = 6 soil squares aligned on exact 1.50m WorldSquareGrid cells:
+            // ix in {-2, -1, 0} -> x = -3.0, -1.5, 0.0
+            // iz in {2, 3}      -> z = +3.0, +4.5
+            float g = WorldSquareGrid.CellSize;
+            for (int ix = -2; ix <= 0; ix++)
+            {
+                for (int iz = 2; iz <= 3; iz++)
+                {
+                    Vector3 cellPos = new Vector3(ix * g, 0f, iz * g);
+                    SoilPlotPlacer.SampleGroundPointAndNormal(cellPos, out Vector3 grounded, out _);
+                    placer.SpawnSoilPlotInstance(grounded, Quaternion.identity);
+                }
+            }
+        }
+
+        private static void SpawnStarterStructures()
+        {
+            BuildMenuUI buildMenu = BuildMenuUI.Instance != null
+                ? BuildMenuUI.Instance
+                : Object.FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);
+            if (buildMenu == null) return;
+
+            // Only spawn starter structures if player hasn't placed any yet
+            RemovableStructure[] existingStructs = Object.FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            if (existingStructs != null && existingStructs.Length > 0) return;
+
+            // 1. Starter Silo & Barn landmarks beside the inherited cottage
+            if (!HasWorldStation(WorldStationKind.FarmSilo))
+            {
+                buildMenu.SpawnSavedStructure("silo", new Vector3(-8.25f, 0f, 8.25f), 145f);
+            }
+
+            if (!HasWorldStation(WorldStationKind.FarmBarn))
+            {
+                buildMenu.SpawnSavedStructure("barn_custom", new Vector3(-13.5f, 0f, 1.5f), 90f);
+            }
+
+            // 2. Cozy decorative starter fence corner hugging the West (x = -3.75) and North (z = +5.25)
+            //    borders of our 2x3 starter soil garden — showcasing exact 1.50m square-edge alignment!
+            float g = WorldSquareGrid.CellSize;
+            float h = WorldSquareGrid.HalfCell;
+
+            // West border (2 vertical 1.50m segments at x = -3.75, z = 3.0 & 4.5)
+            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g - h, 0f, 2f * g), 90f);
+            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g - h, 0f, 3f * g), 90f);
+
+            // North border (3 horizontal 1.50m segments at z = +5.25, x = -3.0, -1.5, 0.0)
+            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-2f * g, 0f, 3f * g + h), 0f);
+            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(-1f * g, 0f, 3f * g + h), 0f);
+            buildMenu.SpawnSavedStructure("wood_fence", new Vector3(0f * g, 0f, 3f * g + h), 0f);
+        }
+
+        private static bool HasWorldStation(WorldStationKind kind)
+        {
+            WorldStationInteractable[] stations = Object.FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                if (stations[i] != null && stations[i].StationKind == kind)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static void GroundLegacyWorldStationTriggers()
+        {
+            // Ensure legacy scene triggers (like Cottage_SleepDoor_Trigger left at elevated hillside Y)
+            // sit cleanly at ground height so players can always interact with them on flat terrain!
+            WorldStationInteractable[] stations = Object.FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                WorldStationInteractable st = stations[i];
+                if (st == null) continue;
+                if (st.StationKind == WorldStationKind.SleepHouse || st.StationKind == WorldStationKind.WaterWell)
+                {
+                    Vector3 pos = st.transform.position;
+                    SoilPlotPlacer.SampleGroundPointAndNormal(pos, out Vector3 grounded, out _);
+                    if (Mathf.Abs(pos.y - grounded.y) > 0.75f)
+                    {
+                        st.transform.position = new Vector3(pos.x, grounded.y, pos.z);
+                    }
+                }
+            }
+        }
+
+        private static PlayerController FindGameplayPlayer()
+        {
+            return Object.FindAnyObjectByType<PlayerController>(FindObjectsInactive.Exclude);
+        }
+    }
+}

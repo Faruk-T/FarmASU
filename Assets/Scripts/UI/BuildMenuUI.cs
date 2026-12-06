@@ -365,6 +365,7 @@ namespace FarmASU.UI
 
             LoadExternalBuildModelsFromResources();
             NormalizeModularGridTemplates();
+            ApplyPureHayDayGoldEconomy();
             RegisterAllPackedStructureItems();
             EnsureCatalogBadgeOnBottomBar();
             EnsureRemoveModeButtonOnBottomBar();
@@ -1302,6 +1303,8 @@ namespace FarmASU.UI
                 }
             }
 
+            StarterQuestManager.Instance?.NotifyStructureBuilt(_selectedBuildItem.Id);
+
             if (!silentToast)
             {
                 string msg = carvedFenceCount > 0
@@ -2124,6 +2127,50 @@ namespace FarmASU.UI
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
 
             _catalog = catalogList.ToArray();
+        }
+
+        /// <summary>
+        /// Enforces Pure Hay Day Gold Economy across the entire Build Catalog:
+        /// removes legacy Wood/Stone/Wheat build costs and sets balanced Gold prices so players
+        /// progress purely through farming, animals, production machines, and orders.
+        /// </summary>
+        private void ApplyPureHayDayGoldEconomy()
+        {
+            if (_catalog == null) return;
+
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                BuildItemDef def = _catalog[i];
+                if (def == null) continue;
+
+                def.WoodCost = 0;
+                def.StoneCost = 0;
+                def.WheatCost = 0;
+
+                switch (def.Id)
+                {
+                    case "wood_fence": def.GoldCost = 8; break;
+                    case "fence_gate_wood":
+                    case "fence_gate": def.GoldCost = 20; break;
+                    case "fence_post_single":
+                    case "corner_post": def.GoldCost = 5; break;
+                    case "stone_wall": def.GoldCost = 15; break;
+                    case "stone_path_tile":
+                    case "stone_path": def.GoldCost = 5; break;
+                    case "lantern_post_iron":
+                    case "lantern_post": def.GoldCost = 25; break;
+                    case "chicken_coop_custom": def.GoldCost = 160; break;
+                    case "animal_barn_custom": def.GoldCost = 320; break;
+                    case "barn_custom": def.GoldCost = 260; break;
+                    case "silo": def.GoldCost = 240; break;
+                    default:
+                        if (def.Id != "soil_plot" && def.GoldCost <= 0 && string.IsNullOrEmpty(def.InventoryItemId))
+                        {
+                            def.GoldCost = 35;
+                        }
+                        break;
+                }
+            }
         }
 
         /// <summary>

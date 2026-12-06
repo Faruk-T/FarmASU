@@ -1,12 +1,12 @@
 namespace FarmASU.Core
 {
     /// <summary>
-    /// Playtest convenience: free wood/stone/wheat, crafting ingredients, watering charges, and high gold.
-    /// Inventory items consumed by placement (e.g. soil_untilled) are always required — never bypassed here.
+    /// Playtest convenience flags. Defaults to real Day-1 Hay Day gameplay economy (UnlimitedResources = false).
+    /// Flip UnlimitedResources = true only for sandbox/creative testing.
     /// </summary>
     public static class GameTestMode
     {
-        public static bool UnlimitedResources = true;
+        public static bool UnlimitedResources = false;
 
         /// <summary>
         /// Real-time growth speed multiplier for Hay Day-style timers (1.0 = normal speed).

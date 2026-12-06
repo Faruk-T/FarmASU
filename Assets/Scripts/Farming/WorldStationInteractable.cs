@@ -23,6 +23,8 @@ namespace FarmASU.Farming
     {
         [SerializeField] private WorldStationKind _stationKind = WorldStationKind.MerchantShop;
 
+        public WorldStationKind StationKind => _stationKind;
+
         public string InteractionPrompt
         {
             get
