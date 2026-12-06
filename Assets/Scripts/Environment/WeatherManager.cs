@@ -104,8 +104,13 @@ namespace FarmASU.Environment
                 Camera cam = Camera.main;
                 if (cam != null)
                 {
-                    Vector3 p = cam.transform.position;
-                    _rainParticles.transform.position = new Vector3(p.x, p.y + 13.5f, p.z);
+                    Vector3 flatForward = cam.transform.forward;
+                    flatForward.y = 0f;
+                    if (flatForward.sqrMagnitude < 0.01f) flatForward = Vector3.forward;
+                    flatForward.Normalize();
+                    // Volume sits over the visible ground, not in a thin band above the camera.
+                    Vector3 center = cam.transform.position + flatForward * 18f + Vector3.up * 9f;
+                    _rainParticles.transform.SetPositionAndRotation(center, Quaternion.identity);
                 }
 
                 _rainWaterTickTimer += Time.deltaTime;
@@ -210,37 +215,45 @@ namespace FarmASU.Environment
 
             GameObject rainGo = new GameObject("CozyRainParticles");
             rainGo.transform.SetParent(transform, false);
-            rainGo.transform.rotation = Quaternion.Euler(7f, 0f, 0f); // Slight gentle breeze angle
 
             _rainParticles = rainGo.AddComponent<ParticleSystem>();
+            _rainParticles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
             ParticleSystem.MainModule main = _rainParticles.main;
-            main.loop = true;
             main.playOnAwake = false;
-            main.startLifetime = 1.15f;
-            main.startSpeed = 16.0f;
-            main.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.055f);
-            main.startColor = new Color(0.76f, 0.88f, 0.98f, 0.55f);
-            main.maxParticles = 600;
+            main.loop = true;
+            main.duration = 12f;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.2f, 1.7f);
+            main.startSpeed = 0.15f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.07f);
+            main.startColor = new Color(0.74f, 0.86f, 0.98f, 0.7f);
+            main.maxParticles = 2800;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.gravityModifier = 0f;
 
             ParticleSystem.EmissionModule em = _rainParticles.emission;
-            em.rateOverTime = 260f;
+            em.rateOverTime = 1100f;
 
             ParticleSystem.ShapeModule shape = _rainParticles.shape;
+            shape.enabled = true;
             shape.shapeType = ParticleSystemShapeType.Box;
-            shape.scale = new Vector3(26f, 1f, 26f);
+            shape.scale = new Vector3(56f, 24f, 56f);
+            shape.randomDirectionAmount = 0f;
 
             ParticleSystem.VelocityOverLifetimeModule vel = _rainParticles.velocityOverLifetime;
             vel.enabled = true;
-            vel.y = -15f;
-            vel.x = 1.4f;
+            vel.space = ParticleSystemSimulationSpace.World;
+            vel.x = new ParticleSystem.MinMaxCurve(0.3f, 1.5f);
+            vel.y = new ParticleSystem.MinMaxCurve(-24f, -17f);
+            vel.z = new ParticleSystem.MinMaxCurve(-0.4f, 0.5f);
 
             ParticleSystemRenderer rend = rainGo.GetComponent<ParticleSystemRenderer>();
             if (rend != null)
             {
                 rend.renderMode = ParticleSystemRenderMode.Stretch;
-                rend.velocityScale = 0.045f;
-                rend.lengthScale = 2.4f;
+                rend.velocityScale = 0.06f;
+                rend.lengthScale = 2.8f;
+                rend.cameraVelocityScale = 0f;
 
                 if (_rainMaterial == null)
                 {
