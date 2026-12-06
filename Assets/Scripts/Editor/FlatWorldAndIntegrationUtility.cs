@@ -198,20 +198,16 @@ namespace FarmASU.Editor
 
                 if (r.name == "Player" || r.CompareTag("Player"))
                 {
+                    Vector3 grounded = SoilPlotPlacer.SampleGroundHeight(r.transform.position);
+                    r.transform.position = new Vector3(grounded.x, grounded.y + 0.05f, grounded.z);
+                    EditorUtility.SetDirty(r.transform);
+                }
+                else if (r.name == "[Farmstead]" || r.name == "Cottage_SleepDoor_Trigger" ||
+                         r.name == "Merchant_Cart_Shop" || r.name == "Pickup_Wood" || r.name == "Pickup_Stone")
+                {
                     Vector3 p = r.transform.position;
-                    r.transform.position = new Vector3(p.x, 0.05f, p.z);
-                    EditorUtility.SetDirty(r.transform);
-                }
-                else if (r.name == "[Farmstead]")
-                {
-                    Vector3 f = r.transform.position;
-                    r.transform.position = new Vector3(f.x, 0f, f.z);
-                    EditorUtility.SetDirty(r.transform);
-                }
-                else if (r.name == "Cottage_SleepDoor_Trigger")
-                {
-                    Vector3 s = r.transform.position;
-                    r.transform.position = new Vector3(s.x, 0f, s.z);
+                    Vector3 g = SoilPlotPlacer.SampleGroundHeight(p);
+                    r.transform.position = new Vector3(p.x, g.y, p.z);
                     EditorUtility.SetDirty(r.transform);
                 }
                 else if (r.name == "Main Camera" || r.name == "CinemachineCamera_ThirdPerson")
