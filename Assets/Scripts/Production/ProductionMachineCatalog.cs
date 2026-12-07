@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using UnityEngine;
 
@@ -39,6 +40,7 @@ namespace FarmASU.Production
         {
             if (db == null) db = Resources.Load<ItemDatabase>("ItemDatabase");
             FruitTreeCatalog.EnsureFruitItemsRegistered(db);
+            LivestockCatalog.EnsureLivestockItemsRegistered(db);
 
             ProductionRecipeDefinition[] allResources = Resources.LoadAll<ProductionRecipeDefinition>("Production/Recipes");
             List<ProductionRecipeDefinition> matched = new List<ProductionRecipeDefinition>();
@@ -87,6 +89,41 @@ namespace FarmASU.Production
                         new RecipeIngredient("white_sugar", "Beyaz Şeker", 1)
                     },
                     FruitTreeCatalog.GetOrCreateFruitItem(FruitTreeCatalog.CherryJamItemId, db), 1, 420f, 3, 18));
+            }
+            else if (machineId == FeedMillId)
+            {
+                if (!HasRecipeId(list, "feed_chicken"))
+                {
+                    list.Add(MakeRuntimeRecipe("feed_chicken", "Tavuk Yemi",
+                        new[]
+                        {
+                            new RecipeIngredient("wheat", "Buğday", 2),
+                            new RecipeIngredient("corn", "Mısır", 1)
+                        },
+                        LivestockCatalog.GetOrCreateItem(LivestockCatalog.ChickenFeedId, db), 3, 90f, 1, 3));
+                }
+
+                if (!HasRecipeId(list, "feed_cow"))
+                {
+                    list.Add(MakeRuntimeRecipe("feed_cow", "İnek Yemi",
+                        new[]
+                        {
+                            new RecipeIngredient("corn", "Mısır", 2),
+                            new RecipeIngredient("barley", "Arpa", 1)
+                        },
+                        LivestockCatalog.GetOrCreateItem(LivestockCatalog.CowFeedId, db), 3, 120f, 2, 4));
+                }
+
+                if (!HasRecipeId(list, "feed_sheep"))
+                {
+                    list.Add(MakeRuntimeRecipe("feed_sheep", "Koyun Yemi",
+                        new[]
+                        {
+                            new RecipeIngredient("wheat", "Buğday", 3),
+                            new RecipeIngredient("barley", "Arpa", 1)
+                        },
+                        LivestockCatalog.GetOrCreateItem(LivestockCatalog.SheepFeedId, db), 3, 150f, 3, 5));
+                }
             }
         }
 
@@ -170,6 +207,10 @@ namespace FarmASU.Production
                     GetOrFallbackItem(db, "syrup", "Şurup", 115), 1, 480f, 4, 14));
 
                 AppendPhase8FruitRecipesIfMissing(list, SugarMillId, db);
+            }
+            else if (machineId == FeedMillId)
+            {
+                AppendPhase8FruitRecipesIfMissing(list, FeedMillId, db);
             }
 
             return list.ToArray();

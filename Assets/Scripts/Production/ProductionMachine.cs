@@ -399,6 +399,99 @@ namespace FarmASU.Production
             }
         }
 
+        public void ExportStateForSave(
+            out int unlockedSlots,
+            out string[] queuedRecipeIds,
+            out float activeElapsedSeconds,
+            out string[] readyItemIds,
+            out int[] readyQuantities,
+            out int[] readyXps)
+        {
+            unlockedSlots = UnlockedSlots;
+            queuedRecipeIds = new string[_queue.Count];
+            for (int i = 0; i < _queue.Count; i++)
+            {
+                queuedRecipeIds[i] = _queue[i]?.Recipe != null ? _queue[i].Recipe.RecipeId : string.Empty;
+            }
+            activeElapsedSeconds = _queue.Count > 0 ? _queue[0].ElapsedSeconds : 0f;
+
+            readyItemIds = new string[_readyOutputs.Count];
+            readyQuantities = new int[_readyOutputs.Count];
+            readyXps = new int[_readyOutputs.Count];
+            for (int i = 0; i < _readyOutputs.Count; i++)
+            {
+                readyItemIds[i] = _readyOutputs[i].Item != null ? _readyOutputs[i].Item.Id : string.Empty;
+                readyQuantities[i] = _readyOutputs[i].Quantity;
+                readyXps[i] = _readyOutputs[i].XP;
+            }
+        }
+
+        public void RestoreSavedState(
+            int unlockedSlots,
+            string[] queuedRecipeIds,
+            float activeElapsedSeconds,
+            string[] readyItemIds,
+            int[] readyQuantities,
+            int[] readyXps,
+            ItemDatabase itemDb,
+            float offlineElapsedSeconds)
+        {
+            _unlockedSlots = Mathf.Clamp(unlockedSlots, 1, Mathf.Max(1, _maxSlots));
+            _queue.Clear();
+            _readyOutputs.Clear();
+
+            if (queuedRecipeIds != null)
+            {
+                for (int i = 0; i < queuedRecipeIds.Length; i++)
+                {
+                    ProductionRecipeDefinition rec = FindRecipeById(queuedRecipeIds[i]);
+                    if (rec == null) continue;
+                    ProductionJob job = new ProductionJob(rec);
+                    if (_queue.Count == 0 && activeElapsedSeconds > 0f)
+                    {
+                        job.ElapsedSeconds = Mathf.Clamp(activeElapsedSeconds, 0f, rec.DurationSeconds);
+                    }
+                    _queue.Add(job);
+                }
+            }
+
+            if (readyItemIds != null)
+            {
+                for (int i = 0; i < readyItemIds.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(readyItemIds[i])) continue;
+                    ItemDefinition item = itemDb != null ? itemDb.GetItem(readyItemIds[i]) : null;
+                    if (item == null) continue;
+                    int qty = readyQuantities != null && i < readyQuantities.Length ? readyQuantities[i] : 1;
+                    int xp = readyXps != null && i < readyXps.Length ? readyXps[i] : 0;
+                    _readyOutputs.Add(new ReadyProductionOutput(item, qty, xp));
+                }
+            }
+
+            if (offlineElapsedSeconds > 0f && _queue.Count > 0)
+            {
+                AdvanceProduction(offlineElapsedSeconds);
+            }
+            else
+            {
+                UpdateReadyVisual();
+                OnMachineStateChanged?.Invoke(this);
+            }
+        }
+
+        private ProductionRecipeDefinition FindRecipeById(string recipeId)
+        {
+            if (string.IsNullOrEmpty(recipeId) || _recipes == null) return null;
+            for (int i = 0; i < _recipes.Length; i++)
+            {
+                if (_recipes[i] != null && string.Equals(_recipes[i].RecipeId, recipeId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return _recipes[i];
+                }
+            }
+            return null;
+        }
+
         private void UpdateReadyVisual()
         {
             if (_readyBadgeObject != null)

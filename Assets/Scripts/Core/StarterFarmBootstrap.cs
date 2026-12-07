@@ -1,6 +1,7 @@
 using FarmASU.Economy;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
@@ -44,6 +45,8 @@ namespace FarmASU.Core
             VillageVisitorManager.EnsureInstance();
             VillageVisitorOfferUI.EnsureCreated();
             FruitTreeCatalog.EnsureFruitItemsRegistered();
+            LivestockCatalog.EnsureLivestockItemsRegistered();
+            LivestockShelterUI.EnsureCreated();
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();
             EnsureWorldOrderBoardSpawned();

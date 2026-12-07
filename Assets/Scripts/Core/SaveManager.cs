@@ -5,8 +5,10 @@ using System.IO;
 using FarmASU.Economy;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using FarmASU.Player;
+using FarmASU.Production;
 using FarmASU.UI;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -280,6 +282,8 @@ namespace FarmASU.Core
                     RemovableStructure s = structures[i];
                     if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
                     if (FruitTreeCatalog.IsFruitTreeId(s.StructureId) || s.GetComponent<FruitTreePlot>() != null) continue;
+                    if (s.GetComponent<ProductionMachine>() != null) continue;
+                    if (s.GetComponent<LivestockShelterInteractable>() != null) continue;
                     PlacedStructureSaveData entry = new PlacedStructureSaveData(
                         s.StructureId,
                         s.transform.position,
@@ -330,6 +334,50 @@ namespace FarmASU.Core
                         t.RemainingHarvests));
                 }
                 saveData.World.FruitTrees = savedTrees.ToArray();
+
+                // 7c. All Production Machines (Feed Mill, Bakery, Dairy, Sugar Mill) with queues & ready outputs
+                ProductionMachine[] machines = FindObjectsByType<ProductionMachine>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<ProductionMachineSaveData> savedMachines = new List<ProductionMachineSaveData>(machines.Length);
+                for (int i = 0; i < machines.Length; i++)
+                {
+                    ProductionMachine m = machines[i];
+                    if (m == null || string.IsNullOrEmpty(m.MachineId)) continue;
+                    m.ExportStateForSave(
+                        out int unlockedSlots,
+                        out string[] queuedRecipeIds,
+                        out float activeElapsed,
+                        out string[] readyItemIds,
+                        out int[] readyQuantities,
+                        out int[] readyXps);
+                    savedMachines.Add(new ProductionMachineSaveData
+                    {
+                        MachineId = m.MachineId,
+                        Position = m.transform.position,
+                        RotationY = m.transform.eulerAngles.y,
+                        UnlockedSlots = unlockedSlots,
+                        QueuedRecipeIds = queuedRecipeIds,
+                        ActiveElapsedSeconds = activeElapsed,
+                        ReadyItemIds = readyItemIds,
+                        ReadyQuantities = readyQuantities,
+                        ReadyXps = readyXps
+                    });
+                }
+                saveData.World.ProductionMachines = savedMachines.ToArray();
+
+                // 7d. All Livestock Shelters (Chicken Coop, Animal Barn) with animals & feeding states
+                LivestockShelterInteractable[] shelters = FindObjectsByType<LivestockShelterInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<LivestockShelterSaveData> savedShelters = new List<LivestockShelterSaveData>(shelters.Length);
+                for (int i = 0; i < shelters.Length; i++)
+                {
+                    LivestockShelterInteractable sh = shelters[i];
+                    if (sh == null || string.IsNullOrEmpty(sh.StructureId)) continue;
+                    savedShelters.Add(new LivestockShelterSaveData(
+                        sh.StructureId,
+                        sh.transform.position,
+                        sh.transform.eulerAngles.y,
+                        sh.ExportSlotsForSave()));
+                }
+                saveData.World.LivestockShelters = savedShelters.ToArray();
 
                 // 8. Atomic write to disk
                 string json = JsonUtility.ToJson(saveData, true);
@@ -383,6 +431,7 @@ namespace FarmASU.Core
                     buildMenu.FindBuildDefById("soil_plot"); // Triggers InitializeIfNeeded + RegisterAllPackedStructureItems
                 }
                 FruitTreeCatalog.EnsureFruitItemsRegistered(_itemDatabase);
+                LivestockCatalog.EnsureLivestockItemsRegistered(_itemDatabase);
 
                 // 1. Time Restoration
                 if (TimeManager.Instance != null && saveData.Time != null)
@@ -435,7 +484,7 @@ namespace FarmASU.Core
                     if (cc != null) cc.enabled = true;
                 }
 
-                if (ClockAndGoldHUD.Instance != null && saveData.Player != null && saveData.Player.Gold > 0)
+                if (ClockAndGoldHUD.Instance != null && saveData.Player != null && saveData.Player.Gold >= 0)
                 {
                     ClockAndGoldHUD.Instance.SetGold(saveData.Player.Gold);
                 }
@@ -505,6 +554,8 @@ namespace FarmASU.Core
                     }
                     RestoreSoilPlots(saveData.World.SoilPlots, offlineSeconds);
                     RestoreFruitTrees(buildMenu, saveData.World.FruitTrees, offlineSeconds);
+                    RestoreProductionMachines(buildMenu, saveData.World.ProductionMachines, _itemDatabase, offlineSeconds);
+                    RestoreLivestockShelters(buildMenu, saveData.World.LivestockShelters, offlineSeconds);
                 }
 
                 Debug.Log($"[SaveManager] Full world loaded successfully from: {path}");
@@ -573,6 +624,73 @@ namespace FarmASU.Core
                 if (plot != null)
                 {
                     plot.RestoreSavedState((FruitTreeStage)s.Stage, s.ElapsedSeconds, s.RemainingHarvests, offlineElapsedSeconds);
+                }
+            }
+        }
+
+        private static void RestoreProductionMachines(
+            BuildMenuUI buildMenu,
+            ProductionMachineSaveData[] savedMachines,
+            ItemDatabase itemDb,
+            float offlineElapsedSeconds)
+        {
+            ProductionMachine[] existing = FindObjectsByType<ProductionMachine>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (buildMenu == null || savedMachines == null || savedMachines.Length == 0) return;
+
+            for (int i = 0; i < savedMachines.Length; i++)
+            {
+                ProductionMachineSaveData s = savedMachines[i];
+                if (s == null || string.IsNullOrEmpty(s.MachineId)) continue;
+
+                GameObject go = buildMenu.SpawnSavedStructure(s.MachineId, s.Position, s.RotationY);
+                if (go == null) continue;
+
+                ProductionMachine machine = go.GetComponent<ProductionMachine>();
+                if (machine != null)
+                {
+                    machine.RestoreSavedState(
+                        s.UnlockedSlots,
+                        s.QueuedRecipeIds,
+                        s.ActiveElapsedSeconds,
+                        s.ReadyItemIds,
+                        s.ReadyQuantities,
+                        s.ReadyXps,
+                        itemDb,
+                        offlineElapsedSeconds);
+                }
+            }
+        }
+
+        private static void RestoreLivestockShelters(
+            BuildMenuUI buildMenu,
+            LivestockShelterSaveData[] savedShelters,
+            float offlineElapsedSeconds)
+        {
+            LivestockShelterInteractable[] existing = FindObjectsByType<LivestockShelterInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (buildMenu == null || savedShelters == null || savedShelters.Length == 0) return;
+
+            for (int i = 0; i < savedShelters.Length; i++)
+            {
+                LivestockShelterSaveData s = savedShelters[i];
+                if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
+
+                GameObject go = buildMenu.SpawnSavedStructure(s.StructureId, s.Position, s.RotationY);
+                if (go == null) continue;
+
+                LivestockShelterInteractable shelter = go.GetComponent<LivestockShelterInteractable>();
+                if (shelter != null)
+                {
+                    shelter.RestoreSavedSlots(s.Animals, offlineElapsedSeconds);
                 }
             }
         }
