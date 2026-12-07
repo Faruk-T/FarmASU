@@ -2698,7 +2698,13 @@ namespace FarmASU.UI
             if (existing == null)
             {
                 existing = new BuildItemDef();
-                catalogList.Add(existing);
+                if (hasCustomPrefab) catalogList.Insert(0, existing);
+                else catalogList.Add(existing);
+            }
+            else if (hasCustomPrefab)
+            {
+                catalogList.Remove(existing);
+                catalogList.Insert(0, existing);
             }
 
             existing.Id = machineId;

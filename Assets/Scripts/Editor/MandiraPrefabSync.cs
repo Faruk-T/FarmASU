@@ -28,7 +28,7 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/MandiraAssetConfig.asset";
 
-        private const int PrefabVersion = 2;
+        private const int PrefabVersion = 3;
         private const string VersionPrefKey = "FarmASU_NewMandiraPrefabVersion";
 
         private static readonly string[] SolidPropMeshNames =
@@ -45,18 +45,32 @@ namespace FarmASU.Editor
         [InitializeOnLoadMethod]
         private static void AutoSyncOnEditorLoad()
         {
-            EditorApplication.delayCall += () =>
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+
+            EditorApplication.delayCall += EnsureSyncedIfNeeded;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.ExitingEditMode || state == PlayModeStateChange.EnteredEditMode)
             {
-                if (Application.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                bool needsRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
-                if (needsRebuild ||
-                    AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
-                    AssetDatabase.LoadAssetAtPath<ProductionBuildingAssetConfig>(ConfigAssetPath) == null)
-                {
-                    BuildAll(logAlways: true);
-                    EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
-                }
-            };
+                EnsureSyncedIfNeeded();
+            }
+        }
+
+        private static void EnsureSyncedIfNeeded()
+        {
+            if (Application.isPlaying) return;
+            bool needsRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
+            if (needsRebuild ||
+                AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
+                AssetDatabase.LoadAssetAtPath<ProductionBuildingAssetConfig>(ConfigAssetPath) == null)
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(FbxAssetPath) == null) return;
+                BuildAll(logAlways: true);
+                EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
+            }
         }
 
         [MenuItem("FarmASU/Setup New Mandira Prefab")]
