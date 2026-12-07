@@ -121,6 +121,17 @@ namespace FarmASU.UI
             OnHoverChanged?.Invoke(this, false);
         }
 
+        private void OnDisable()
+        {
+            if (_isHovered)
+            {
+                _isHovered = false;
+                RefreshBackgroundTint();
+                OnHoverChanged?.Invoke(this, false);
+            }
+            if (ItemHoverTooltip.Instance != null) ItemHoverTooltip.Instance.Hide();
+        }
+
         private void RefreshBackgroundTint()
         {
             if (_slotBackground == null) return;

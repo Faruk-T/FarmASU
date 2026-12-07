@@ -147,6 +147,17 @@ namespace FarmASU.UI
             OnUnhovered?.Invoke(this);
         }
 
+        private void OnDisable()
+        {
+            if (_isHovered)
+            {
+                _isHovered = false;
+                RefreshBackground();
+                OnUnhovered?.Invoke(this);
+            }
+            if (ItemHoverTooltip.Instance != null) ItemHoverTooltip.Instance.Hide();
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
             if (_currentSlot.IsEmpty || _currentItem == null) return;

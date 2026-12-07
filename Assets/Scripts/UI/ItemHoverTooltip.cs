@@ -1,6 +1,7 @@
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FarmASU.UI
@@ -52,13 +53,36 @@ namespace FarmASU.UI
             Camera cam = _canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvas.worldCamera;
             if (RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, screenPosition, cam, out Vector2 local))
             {
-                _panel.anchoredPosition = local + new Vector2(18f, -18f);
+                Vector2 pos = local + new Vector2(18f, -18f);
+                Rect cr = canvasRt.rect;
+                Vector2 sz = _panel.sizeDelta;
+                pos.x = Mathf.Clamp(pos.x, cr.xMin + 8f, cr.xMax - sz.x - 8f);
+                pos.y = Mathf.Clamp(pos.y, cr.yMin + sz.y + 8f, cr.yMax - 8f);
+                _panel.anchoredPosition = pos;
             }
         }
 
         public void Hide()
         {
             if (_panel != null) _panel.gameObject.SetActive(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (_panel == null || !_panel.gameObject.activeSelf) return;
+
+            // Never leave a hover tooltip stuck on screen when cursor locks back into gameplay or clicks away.
+            if (Cursor.lockState == CursorLockMode.Locked || !Cursor.visible)
+            {
+                Hide();
+                return;
+            }
+
+            Mouse mouse = Mouse.current;
+            if (mouse != null && (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame))
+            {
+                Hide();
+            }
         }
 
         private void Awake()
