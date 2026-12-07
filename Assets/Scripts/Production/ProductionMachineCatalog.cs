@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FarmASU.Environment;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using UnityEngine;
@@ -203,12 +204,30 @@ namespace FarmASU.Production
             return runtime;
         }
 
+        public static ProductionBuildingAssetConfig GetCustomBuildingConfig(string machineId)
+        {
+            if (machineId == BakeryId)
+                return Resources.Load<ProductionBuildingAssetConfig>("Environment/FirinAssetConfig");
+            if (machineId == DairyId)
+                return Resources.Load<ProductionBuildingAssetConfig>("Environment/MandiraAssetConfig");
+            return null;
+        }
+
         /// <summary>
-        /// Builds a charming stylized 3D rustic model for Bakery, Dairy, or Sugar Mill
-        /// (used both for BuildMenuUI placement and Phase 4 scene setup).
+        /// Builds the 3D model for Bakery, Dairy, Feed Mill, or Sugar Mill
+        /// (uses the custom baked Blender prefab for Fırın & Mandıra when available,
+        /// with stylized procedural fallback for other machines).
         /// </summary>
         public static GameObject BuildStylizedMachineModel(string machineId, string objectName)
         {
+            ProductionBuildingAssetConfig customCfg = GetCustomBuildingConfig(machineId);
+            if (customCfg != null && customCfg.BuildingPrefab != null)
+            {
+                GameObject customInst = Object.Instantiate(customCfg.BuildingPrefab);
+                customInst.name = objectName;
+                return customInst;
+            }
+
             GameObject root = new GameObject(objectName);
 
             if (machineId == BakeryId)
