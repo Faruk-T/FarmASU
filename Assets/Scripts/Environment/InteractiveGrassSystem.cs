@@ -579,7 +579,9 @@ namespace FarmASU.Environment
 
                 if (n.Kind == NatureNodeKind.Tree)
                 {
-                    _exclCircles.Add(new ExclusionCircle(p.x, p.z, 0.48f * n.transform.localScale.x));
+                    CapsuleCollider cap = n.GetComponent<CapsuleCollider>();
+                    float trunkR = cap != null ? (cap.radius + 0.25f) : (0.72f * n.transform.localScale.x);
+                    _exclCircles.Add(new ExclusionCircle(p.x, p.z, trunkR));
                 }
                 else
                 {
