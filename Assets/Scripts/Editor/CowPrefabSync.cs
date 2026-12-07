@@ -28,7 +28,8 @@ namespace FarmASU.Editor
         public const string ConfigAssetPath = ConfigFolder + "/CowAssetConfig.asset";
         public const string CowDefinitionPath = "Assets/Data/Farming/Animals/Animal_Cow.asset";
 
-        private const int PrefabVersion = 2;
+        private const int PrefabVersion = 3;
+        private const float CowModelScale = 0.76f;
         private const string VersionPrefKey = "FarmASU_NewCowPrefabVersion";
 
         [InitializeOnLoadMethod]
@@ -84,7 +85,7 @@ namespace FarmASU.Editor
                 visual.transform.SetParent(root.transform, false);
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
-                visual.transform.localScale = Vector3.one;
+                visual.transform.localScale = Vector3.one * CowModelScale;
 
                 // Strictly align to cardinal axes (0 deg tilt):
                 // UP (+Y): Ear minus Front Hoof; FORWARD (+Z): Nostril minus Udder (cow walks head-first!)
@@ -150,20 +151,20 @@ namespace FarmASU.Editor
                     combined.center += shift;
                 }
 
-                // Body collider so player collides naturally with the cow and it fits comfortably inside barn stalls
+                // Body collider covers full nose-to-tail length & width so ComputePenetration keeps the entire cow inside walls/stalls
                 BoxCollider bodyCol = root.AddComponent<BoxCollider>();
                 if (hasBounds)
                 {
                     bodyCol.center = new Vector3(0f, combined.size.y * 0.5f, 0f);
                     bodyCol.size = new Vector3(
-                        Mathf.Clamp(combined.size.x * 0.88f, 0.55f, 0.78f),
-                        Mathf.Max(0.90f, combined.size.y * 0.94f),
-                        Mathf.Clamp(combined.size.z * 0.84f, 1.50f, 2.25f));
+                        Mathf.Max(0.56f, combined.size.x * 1.04f),
+                        Mathf.Max(0.90f, combined.size.y * 0.96f),
+                        Mathf.Max(1.65f, combined.size.z * 1.04f));
                 }
                 else
                 {
-                    bodyCol.center = new Vector3(0f, 0.75f, 0f);
-                    bodyCol.size = new Vector3(0.72f, 1.44f, 2.15f);
+                    bodyCol.center = new Vector3(0f, 0.58f, 0f);
+                    bodyCol.size = new Vector3(0.64f, 1.15f, 2.05f);
                 }
 
                 // Attach realistic skeletal walking & idle animator

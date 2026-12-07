@@ -278,16 +278,35 @@ namespace FarmASU.Editor
                 FarmAnimalPen pen = feedStation.AddComponent<FarmAnimalPen>();
                 pen.Configure(def, count);
 
-                // Spawn roaming 3D animals inside the building / yard
+                // Spawn roaming 3D animals cleanly on the interior wooden floor (inside stalls for Cow Barn!)
+                Vector3[] cowStallSlots =
+                {
+                    new Vector3(-2.15f, 0.58f, -2.60f),
+                    new Vector3( 2.15f, 0.58f, -2.60f),
+                    new Vector3(-2.15f, 0.58f,  0.00f),
+                    new Vector3( 2.15f, 0.58f,  0.00f),
+                    new Vector3(-2.15f, 0.58f,  2.60f),
+                    new Vector3( 2.15f, 0.58f,  2.60f)
+                };
+
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = (i / (float)count) * Mathf.PI * 2f;
-                    Vector3 localPos = new Vector3(Mathf.Cos(angle) * 1.3f, 0.16f, Mathf.Sin(angle) * 1.3f);
+                    Vector3 localPos;
+                    if (kind == AnimalVisualKind.Cow)
+                    {
+                        localPos = cowStallSlots[i % cowStallSlots.Length];
+                    }
+                    else
+                    {
+                        float angle = (i / (float)count) * Mathf.PI * 2f;
+                        localPos = new Vector3(Mathf.Cos(angle) * 1.1f, 0.16f, Mathf.Sin(angle) * 1.1f);
+                    }
+
                     GameObject animal = BuildStylizedAnimal(kind, $"{def.DisplayName}_{i + 1}");
                     animal.transform.SetParent(root.transform, false);
                     animal.transform.localPosition = localPos;
                     FarmAnimalWanderer wander = animal.AddComponent<FarmAnimalWanderer>();
-                    wander.Configure(1.2f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
+                    wander.Configure(kind == AnimalVisualKind.Cow ? 0.65f : 1.1f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
                 }
 
                 return;

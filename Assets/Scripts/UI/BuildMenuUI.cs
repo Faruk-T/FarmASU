@@ -1533,7 +1533,8 @@ namespace FarmASU.UI
                 GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
                 placedPrefab.name = $"Built_{_selectedBuildItem.DisplayName}";
                 placedPrefab.SetActive(true);
-                GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, alignToSlope);
+                bool skipTerrainSkirt = alignToSlope || _selectedBuildItem.Id == "farm_cow";
+                GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, skipTerrainSkirt);
                 AttachStructureInteractionIfApplicable(placedPrefab, _selectedBuildItem.Id);
                 AttachRemovableMetadata(placedPrefab, _selectedBuildItem);
 
