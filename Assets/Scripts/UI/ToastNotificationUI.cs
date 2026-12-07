@@ -76,22 +76,55 @@ namespace FarmASU.UI
 
             Instance = this;
             InitializeBannerSlots();
-            PlaceAwayFromClockAndLevel();
+            PlaceBelowXPBar();
         }
 
-        private void PlaceAwayFromClockAndLevel()
+        private void PlaceBelowXPBar()
         {
             RectTransform rt = transform as RectTransform;
             if (rt == null) return;
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-18f, -168f);
-            rt.sizeDelta = new Vector2(380f, 230f);
+
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.sizeDelta = new Vector2(440f, 260f);
+
+            float targetX = 20f;
+            float targetY = -210f;
+
+            ClockAndGoldHUD hud = ClockAndGoldHUD.Instance != null
+                ? ClockAndGoldHUD.Instance
+                : FindAnyObjectByType<ClockAndGoldHUD>(FindObjectsInactive.Include);
+
+            if (hud != null)
+            {
+                RectTransform hudRt = hud.transform as RectTransform;
+                if (hudRt != null && hudRt.parent == rt.parent &&
+                    hudRt.rect.height > 20f && hudRt.anchorMax.y >= 0.99f && hudRt.anchorMin.x <= 0.01f)
+                {
+                    float hudLeftX = hudRt.anchoredPosition.x - hudRt.rect.width * hudRt.pivot.x;
+                    float hudBottomY = hudRt.anchoredPosition.y - hudRt.rect.height * hudRt.pivot.y;
+                    // FarmLevelXPBar sits 16px below ClockAndGoldHUD with height 30px -> leave 12px cozy gap below XP bar
+                    targetX = Mathf.Max(14f, hudLeftX);
+                    targetY = hudBottomY - 58f;
+                }
+            }
+
+            rt.anchoredPosition = new Vector2(targetX, targetY);
+
+            VerticalLayoutGroup vlg = GetComponent<VerticalLayoutGroup>();
+            if (vlg != null)
+            {
+                vlg.childAlignment = TextAnchor.UpperLeft;
+                vlg.spacing = 8f;
+                vlg.reverseArrangement = false;
+            }
         }
 
         private void Start()
         {
+            PlaceBelowXPBar();
+
             if (_listenToInventoryEvents)
             {
                 if (_inventory == null)
