@@ -107,6 +107,15 @@ namespace FarmASU.UI
         private RectTransform _catalogGridParent;
         private Button _tabCatalogBadgeButton;
         private GameObject _runtimeTemplatesRoot;
+        private int _cardScrollOffset;
+        private Button _scrollLeftButton;
+        private Button _scrollRightButton;
+        private Image _scrollLeftBg;
+        private Image _scrollRightBg;
+        private bool _isBarDragging;
+        private bool _barDragDidScroll;
+        private float _barDragStartX;
+        private int _barDragStartOffset;
 
         private class CatalogSlotRefs
         {
@@ -258,15 +267,11 @@ namespace FarmASU.UI
                 return;
             }
 
-            if (kb != null && kb.tabKey.wasPressedThisFrame)
+            if (_selectedBuildItem == null)
             {
-                ToggleCategoryCatalog();
+                UpdateBottomBarHorizontalScroll();
                 return;
             }
-
-            if (IsCatalogOpen) return;
-
-            if (_selectedBuildItem == null) return;
 
             UpdateGhostPlacementPosition();
 
@@ -369,8 +374,7 @@ namespace FarmASU.UI
             NormalizeModularGridTemplates();
             ApplyPureHayDayGoldEconomy();
             RegisterAllPackedStructureItems();
-            EnsureCatalogBadgeOnBottomBar();
-            EnsureRemoveModeButtonOnBottomBar();
+            EnsureBottomBarScrollArrows();
         }
 
         public void Open()
@@ -458,6 +462,7 @@ namespace FarmASU.UI
         public void SelectCategory(BuildCategory category)
         {
             _activeCategory = category;
+            _cardScrollOffset = 0;
 
             if (_tabImages != null)
             {
@@ -506,18 +511,23 @@ namespace FarmASU.UI
 
             if (_cardSlots == null) return;
 
-            for (int i = 0; i < _cardSlots.Length; i++)
+            int visibleCount = _cardSlots.Length;
+            int maxOffset = Mathf.Max(0, _filteredItems.Count - visibleCount);
+            _cardScrollOffset = Mathf.Clamp(_cardScrollOffset, 0, maxOffset);
+
+            for (int i = 0; i < visibleCount; i++)
             {
                 BuildCardRefs card = _cardSlots[i];
                 if (card == null || card.CardButton == null) continue;
 
-                if (i >= _filteredItems.Count)
+                int itemIndex = _cardScrollOffset + i;
+                if (itemIndex >= _filteredItems.Count)
                 {
                     card.CardButton.gameObject.SetActive(false);
                     continue;
                 }
 
-                BuildItemDef def = _filteredItems[i];
+                BuildItemDef def = _filteredItems[itemIndex];
                 card.CardButton.gameObject.SetActive(true);
 
                 if (card.TitleText != null) card.TitleText.text = def.DisplayName;
@@ -554,10 +564,145 @@ namespace FarmASU.UI
                 }
             }
 
-            if (IsCatalogOpen)
+            UpdateScrollArrowVisuals();
+        }
+
+        public void ScrollBottomBar(int delta)
+        {
+            if (_cardSlots == null || _cardSlots.Length == 0) return;
+            int maxOffset = Mathf.Max(0, _filteredItems.Count - _cardSlots.Length);
+            int next = Mathf.Clamp(_cardScrollOffset + delta, 0, maxOffset);
+            if (next != _cardScrollOffset)
             {
-                RefreshCatalogGrid();
+                _cardScrollOffset = next;
+                RefreshCards();
             }
+        }
+
+        private void UpdateBottomBarHorizontalScroll()
+        {
+            if (_menuRoot == null || !_menuRoot.activeInHierarchy) return;
+            if (_cardSlots == null || _filteredItems.Count <= _cardSlots.Length) return;
+
+            // 1. Mouse scroll wheel slides smoothly left / right
+            Mouse mouse = Mouse.current;
+            if (mouse != null)
+            {
+                float scrollY = mouse.scroll.ReadValue().y;
+                if (Mathf.Abs(scrollY) > 0.05f)
+                {
+                    ScrollBottomBar(scrollY > 0f ? -1 : 1);
+                }
+
+                // 2. Horizontal drag directly over the bottom build bar
+                RectTransform menuRt = _menuRoot.GetComponent<RectTransform>();
+                Vector2 mousePos = mouse.position.ReadValue();
+                if (mouse.leftButton.wasPressedThisFrame && menuRt != null &&
+                    RectTransformUtility.RectangleContainsScreenPoint(menuRt, mousePos))
+                {
+                    _isBarDragging = true;
+                    _barDragDidScroll = false;
+                    _barDragStartX = mousePos.x;
+                    _barDragStartOffset = _cardScrollOffset;
+                }
+                else if (_isBarDragging && mouse.leftButton.isPressed)
+                {
+                    float dx = mousePos.x - _barDragStartX;
+                    int stepDelta = Mathf.RoundToInt(-dx / 120f);
+                    int maxOffset = Mathf.Max(0, _filteredItems.Count - _cardSlots.Length);
+                    int targetOffset = Mathf.Clamp(_barDragStartOffset + stepDelta, 0, maxOffset);
+                    if (targetOffset != _cardScrollOffset)
+                    {
+                        _barDragDidScroll = true;
+                        _cardScrollOffset = targetOffset;
+                        RefreshCards();
+                    }
+                }
+                else if (_isBarDragging && !mouse.leftButton.isPressed)
+                {
+                    _isBarDragging = false;
+                }
+            }
+
+            // 3. Arrow keys (Left / Right) slide smoothly
+            Keyboard kb = Keyboard.current;
+            if (kb != null)
+            {
+                if (kb.leftArrowKey.wasPressedThisFrame) ScrollBottomBar(-1);
+                else if (kb.rightArrowKey.wasPressedThisFrame) ScrollBottomBar(1);
+            }
+        }
+
+        private void EnsureBottomBarScrollArrows()
+        {
+            if (_menuRoot == null || _scrollLeftButton != null) return;
+
+            CreateBarScrollArrow(isRight: false, out _scrollLeftButton, out _scrollLeftBg);
+            CreateBarScrollArrow(isRight: true, out _scrollRightButton, out _scrollRightBg);
+            UpdateScrollArrowVisuals();
+        }
+
+        private void CreateBarScrollArrow(bool isRight, out Button button, out Image bg)
+        {
+            GameObject arrowGo = new GameObject(isRight ? "ScrollRightArrow" : "ScrollLeftArrow",
+                typeof(RectTransform), typeof(Image), typeof(Button));
+            arrowGo.transform.SetParent(_menuRoot.transform, false);
+
+            RectTransform rt = arrowGo.GetComponent<RectTransform>();
+            rt.anchorMin = isRight ? new Vector2(1f, 0.42f) : new Vector2(0f, 0.42f);
+            rt.anchorMax = isRight ? new Vector2(1f, 0.42f) : new Vector2(0f, 0.42f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = isRight ? new Vector2(22f, -6f) : new Vector2(-22f, -6f);
+            rt.sizeDelta = new Vector2(36f, 76f);
+
+            bg = arrowGo.GetComponent<Image>();
+            bg.color = new Color32(94, 58, 30, 245);
+            Outline ol = arrowGo.AddComponent<Outline>();
+            ol.effectColor = new Color32(226, 182, 82, 235);
+            ol.effectDistance = new Vector2(1.5f, -1.5f);
+
+            GameObject lblGo = new GameObject("Glyph", typeof(RectTransform), typeof(TextMeshProUGUI));
+            lblGo.transform.SetParent(arrowGo.transform, false);
+            RectTransform lrt = lblGo.GetComponent<RectTransform>();
+            lrt.anchorMin = Vector2.zero;
+            lrt.anchorMax = Vector2.one;
+            lrt.offsetMin = Vector2.zero;
+            lrt.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI tmp = lblGo.GetComponent<TextMeshProUGUI>();
+            TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            if (refTmp != null && refTmp.font != null) tmp.font = refTmp.font;
+            tmp.text = isRight ? ">" : "<";
+            tmp.fontSize = 24f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color32(255, 240, 200, 255);
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+
+            button = arrowGo.GetComponent<Button>();
+            button.targetGraphic = bg;
+            int step = isRight ? 1 : -1;
+            button.onClick.AddListener(() => ScrollBottomBar(step));
+        }
+
+        private void UpdateScrollArrowVisuals()
+        {
+            if (_scrollLeftButton == null || _scrollRightButton == null) return;
+            int visibleCount = _cardSlots != null ? _cardSlots.Length : 4;
+            bool needsScroll = _filteredItems.Count > visibleCount;
+
+            _scrollLeftButton.gameObject.SetActive(needsScroll);
+            _scrollRightButton.gameObject.SetActive(needsScroll);
+            if (!needsScroll) return;
+
+            int maxOffset = Mathf.Max(0, _filteredItems.Count - visibleCount);
+            bool canLeft = _cardScrollOffset > 0;
+            bool canRight = _cardScrollOffset < maxOffset;
+
+            _scrollLeftButton.interactable = canLeft;
+            _scrollRightButton.interactable = canRight;
+            if (_scrollLeftBg != null) _scrollLeftBg.color = canLeft ? new Color32(94, 58, 30, 245) : new Color32(72, 54, 40, 140);
+            if (_scrollRightBg != null) _scrollRightBg.color = canRight ? new Color32(94, 58, 30, 245) : new Color32(72, 54, 40, 140);
         }
 
         private static void SetCostBadge(GameObject group, TextMeshProUGUI txt, int cost, string format, bool enough)
@@ -572,9 +717,16 @@ namespace FarmASU.UI
 
         private void SelectBuildCard(int slotIndex)
         {
-            if (slotIndex < 0 || slotIndex >= _filteredItems.Count) return;
+            if (_barDragDidScroll)
+            {
+                _barDragDidScroll = false;
+                return;
+            }
 
-            BuildItemDef clicked = _filteredItems[slotIndex];
+            int itemIndex = _cardScrollOffset + slotIndex;
+            if (itemIndex < 0 || itemIndex >= _filteredItems.Count) return;
+
+            BuildItemDef clicked = _filteredItems[itemIndex];
             if (_selectedBuildItem == clicked)
             {
                 CancelPlacement();

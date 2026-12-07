@@ -2,6 +2,7 @@ using System;
 using FarmASU.Core;
 using FarmASU.UI;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 
 namespace FarmASU.Player
@@ -228,7 +229,8 @@ namespace FarmASU.Player
                 return;
             }
 
-            if (!pressed)
+            bool holdPressed = pressed || IsHoldMousePressed();
+            if (!holdPressed)
             {
                 CancelHold();
                 return;
@@ -245,10 +247,23 @@ namespace FarmASU.Player
             _holdProgress01 += Time.deltaTime / holdDuration;
             SetHoldProgress(_holdProgress01);
 
+            if (target is IHoldInteractable holdTickTarget)
+            {
+                holdTickTarget.OnHoldTick(gameObject, _holdProgress01);
+            }
+
             if (_holdProgress01 >= 1f)
             {
                 CompleteHold();
             }
+        }
+
+        private static bool IsHoldMousePressed()
+        {
+            Mouse mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.isPressed) return false;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return false;
+            return true;
         }
 
         private void CompleteHold()
@@ -266,6 +281,11 @@ namespace FarmASU.Player
             if (!_holdActive && _holdProgress01 <= 0f)
             {
                 return;
+            }
+
+            if (_holdTarget is IHoldInteractable holdCancelTarget)
+            {
+                holdCancelTarget.OnHoldCancelled();
             }
 
             _holdActive = false;

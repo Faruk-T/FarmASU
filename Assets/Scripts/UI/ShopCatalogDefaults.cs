@@ -13,6 +13,8 @@ namespace FarmASU.UI
             ("hoe", 40),
             ("watering_can", 60),
             ("scythe", 50),
+            ("axe", 60),
+            ("pickaxe", 75),
             ("wheat_seed_bag", 10),
             ("barley_seed", 12),
             ("corn_seed", 18),
@@ -28,6 +30,8 @@ namespace FarmASU.UI
 
             bool hasSoil = false;
             bool hasHoe = false;
+            bool hasAxe = false;
+            bool hasPickaxe = false;
             bool hasSeed = false;
 
             for (int i = 0; i < catalog.Length; i++)
@@ -37,10 +41,12 @@ namespace FarmASU.UI
                 string id = entry.Item.Id;
                 if (id == "soil_untilled") hasSoil = true;
                 if (id == "hoe") hasHoe = true;
+                if (id == "axe") hasAxe = true;
+                if (id == "pickaxe") hasPickaxe = true;
                 if (id == "wheat_seed_bag" || id == "barley_seed") hasSeed = true;
             }
 
-            return hasSoil && hasHoe && hasSeed;
+            return hasSoil && hasHoe && hasAxe && hasPickaxe && hasSeed;
         }
 
         public static ShopUI.ShopCatalogItem[] BuildFromDatabase(ItemDatabase database)

@@ -256,6 +256,12 @@ namespace FarmASU.Core
                     saveData.World.UnlockedExpansionZones = expansion.ExportUnlockedZones();
                 }
 
+                LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.Instance;
+                if (nature != null)
+                {
+                    saveData.World.ClearedNatureIds = nature.ExportClearedNatureIds();
+                }
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -471,6 +477,12 @@ namespace FarmASU.Core
                     if (expansion != null)
                     {
                         expansion.LoadUnlockedZones(saveData.World.UnlockedExpansionZones);
+                    }
+
+                    LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();
+                    if (nature != null)
+                    {
+                        nature.LoadClearedNatureIds(saveData.World.ClearedNatureIds);
                     }
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();

@@ -26,7 +26,8 @@ namespace FarmASU.Editor
             RunTest("FruitItems_RegisteredAndStorageClassified", TestFruitItemsAndStorage, ref passed, ref failed);
             RunTest("FruitTree_GrowthHarvestWitherPruneCycle", TestFruitTreeLifecycle, ref passed, ref failed);
             RunTest("FruitRecipes_BakeryApplePieAndSugarCherryJam", TestFruitRecipes, ref passed, ref failed);
-            RunTest("LandExpansion_LockCheckPurchaseAndSaveRoundTrip", TestLandExpansionZones, ref passed, ref failed);
+            RunTest("LandExpansion_DoubleRing32TilesAndAdjacency", TestLandExpansionZones, ref passed, ref failed);
+            RunTest("ClearableNature_LockedGateAxePlankAndShopTools", TestClearableNatureAndShopTools, ref passed, ref failed);
 
             Debug.Log($"[Phase8Tests] Completed: {passed} passed, {failed} failed.");
         }
@@ -172,13 +173,18 @@ namespace FarmASU.Editor
                 LandExpansionManager mgr = mgrGo.AddComponent<LandExpansionManager>();
                 mgr.ResetForNewGame();
 
+                Assert(mgr.TotalZoneCount == 32, $"Expected 32 double-ring expansion squares, got {mgr.TotalZoneCount}.");
+
                 int baseLimit = prog.MaxSoilPlots;
                 Assert(LandExpansionManager.TryGetDefinition("east_orchard", out LandExpansionZoneDef east), "east_orchard zone must exist.");
+                Assert(LandExpansionManager.TryGetDefinition("tile_3_0", out LandExpansionZoneDef outerEast), "Ring 2 tile_3_0 must exist.");
                 Assert(mgr.IsPositionInLockedZone(east.Center, out _), "Locked zone center must be reported as locked.");
                 Assert(!mgr.IsPositionInLockedZone(Vector3.zero, out _), "Starter spawn center must NOT be locked.");
+                Assert(!mgr.IsAdjacentToUnlockedLand(outerEast), "Ring 2 tile must NOT be adjacent before Ring 1 east_orchard is unlocked.");
 
                 Assert(mgr.TryPurchaseZone("east_orchard", spawnBonusTree: false), "Purchasing east_orchard should succeed.");
                 Assert(mgr.IsZoneUnlocked("east_orchard"), "east_orchard must now be unlocked.");
+                Assert(mgr.IsAdjacentToUnlockedLand(outerEast), "Ring 2 tile_3_0 MUST become adjacent once east_orchard is unlocked.");
                 Assert(!mgr.IsPositionInLockedZone(east.Center, out _), "Unlocked zone center must no longer be locked.");
                 Assert(prog.MaxSoilPlots == baseLimit + east.BonusSoilPlots, "MaxSoilPlots must increase by zone bonus.");
 
@@ -193,6 +199,53 @@ namespace FarmASU.Editor
                 GameTestMode.UnlimitedResources = prevUnlimited;
                 UnityEngine.Object.DestroyImmediate(mgrGo);
                 UnityEngine.Object.DestroyImmediate(progGo);
+            }
+        }
+
+        private static void TestClearableNatureAndShopTools()
+        {
+            GameObject mgrGo = new GameObject("TestLand_NatureP8");
+            GameObject storageGo = new GameObject("TestStorage_NatureP8");
+            GameObject treeGo = new GameObject("TestWildTree_P8");
+            bool prevUnlimited = GameTestMode.UnlimitedResources;
+            GameTestMode.UnlimitedResources = true;
+
+            try
+            {
+                // Verify Axe & Pickaxe are in Merchant Shop defaults
+                bool hasAxe = false;
+                bool hasPickaxe = false;
+                for (int i = 0; i < FarmASU.UI.ShopCatalogDefaults.BuyEntries.Length; i++)
+                {
+                    string id = FarmASU.UI.ShopCatalogDefaults.BuyEntries[i].ItemId;
+                    if (id == "axe") hasAxe = true;
+                    if (id == "pickaxe") hasPickaxe = true;
+                }
+                Assert(hasAxe && hasPickaxe, "Merchant Shop defaults must include both axe and pickaxe.");
+
+                LandExpansionManager mgr = mgrGo.AddComponent<LandExpansionManager>();
+                mgr.ResetForNewGame();
+                FarmStorageManager storage = storageGo.AddComponent<FarmStorageManager>();
+
+                Assert(LandExpansionManager.TryGetDefinition("east_orchard", out LandExpansionZoneDef east), "east_orchard must exist.");
+                treeGo.transform.position = east.Center;
+                ClearableNatureNode node = treeGo.AddComponent<ClearableNatureNode>();
+                node.Configure("wild_tree_test", NatureNodeKind.Tree);
+
+                Assert(node.IsInsideLockedExpansion(out _), "Wild tree inside locked square must be blocked.");
+                mgr.TryPurchaseZone("east_orchard", spawnBonusTree: false);
+                Assert(!node.IsInsideLockedExpansion(out _), "Wild tree must become clearable after unlocking its square.");
+
+                Assert(node.ClearAndGrantReward(null, -1), "Clearing tree must succeed.");
+                Assert(storage.GetItemCount(FarmStorageKind.Barn, FarmStorageManager.PlankItemId) == 1,
+                    "Clearing a tree must deposit 1x Kalas (upgrade_plank) into Barn.");
+            }
+            finally
+            {
+                GameTestMode.UnlimitedResources = prevUnlimited;
+                if (treeGo != null) UnityEngine.Object.DestroyImmediate(treeGo);
+                UnityEngine.Object.DestroyImmediate(storageGo);
+                UnityEngine.Object.DestroyImmediate(mgrGo);
             }
         }
     }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using FarmASU.Farming;
 using UnityEngine;
 
@@ -16,6 +17,8 @@ namespace FarmASU.Environment
         private ParticleSystem _dayMotes;
         private ParticleSystem _nightFireflies;
         private bool _spawnedPerimeter;
+        private readonly HashSet<string> _clearedNodeIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, GameObject> _spawnedClearableNodes = new Dictionary<string, GameObject>(System.StringComparer.OrdinalIgnoreCase);
 
         public static LivingWorldNatureSpawner EnsureInstance()
         {
@@ -184,6 +187,62 @@ namespace FarmASU.Environment
             }
         }
 
+        public void MarkNodeCleared(string nodeId)
+        {
+            if (string.IsNullOrEmpty(nodeId)) return;
+            _clearedNodeIds.Add(nodeId);
+            _spawnedClearableNodes.Remove(nodeId);
+        }
+
+        public bool IsNodeCleared(string nodeId)
+        {
+            return !string.IsNullOrEmpty(nodeId) && _clearedNodeIds.Contains(nodeId);
+        }
+
+        public string[] ExportClearedNatureIds()
+        {
+            string[] arr = new string[_clearedNodeIds.Count];
+            _clearedNodeIds.CopyTo(arr);
+            return arr;
+        }
+
+        public void ResetClearedNodesForNewGame()
+        {
+            _clearedNodeIds.Clear();
+            RebuildPerimeterNatureRing();
+        }
+
+        public void LoadClearedNatureIds(string[] clearedIds)
+        {
+            _clearedNodeIds.Clear();
+            if (clearedIds != null)
+            {
+                for (int i = 0; i < clearedIds.Length; i++)
+                {
+                    if (!string.IsNullOrEmpty(clearedIds[i]))
+                    {
+                        _clearedNodeIds.Add(clearedIds[i]);
+                    }
+                }
+            }
+            RebuildPerimeterNatureRing();
+        }
+
+        private void RebuildPerimeterNatureRing()
+        {
+            foreach (KeyValuePair<string, GameObject> kvp in _spawnedClearableNodes)
+            {
+                if (kvp.Value != null)
+                {
+                    if (Application.isPlaying) Destroy(kvp.Value);
+                    else DestroyImmediate(kvp.Value);
+                }
+            }
+            _spawnedClearableNodes.Clear();
+            _spawnedPerimeter = true;
+            SpawnPerimeterNatureRing();
+        }
+
         private void SpawnPerimeterNatureRing()
         {
             System.Random rng = new System.Random(202607);
@@ -198,63 +257,87 @@ namespace FarmASU.Environment
             Material flowerCream = MakeMat(new Color32(250, 244, 224, 255));
             Material flowerLav = MakeMat(new Color32(186, 146, 232, 255));
 
-            // 1. Stylized Perimeter Forest Ring (radius 27m .. 54m -> keeps central 54m farmyard completely open!)
-            const int treeCount = 48;
+            // 1. Choppable Wild Forest Trees across the outer expansion squares (never inside central 30m x 30m village)
+            const int treeCount = 68;
             for (int i = 0; i < treeCount; i++)
             {
-                float angle = ((float)i / treeCount) * Mathf.PI * 2f + NextRange(rng, -0.07f, 0.07f);
-                float radius = NextRange(rng, 27.5f, 54.0f);
-                Vector3 rawPos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
-
+                float angle = ((float)i / treeCount) * Mathf.PI * 2f + NextRange(rng, -0.08f, 0.08f);
+                float radius = NextRange(rng, 21.0f, 52.0f);
                 float scale = NextRange(rng, 0.85f, 1.42f);
                 bool isPine = (i % 2 == 0);
                 Material foliage = isPine ? ((i % 4 == 0) ? pineDark : pineMid) : ((i % 3 == 0) ? oakWarm : oakGreen);
-                SpawnStylizedTree(groundPos, scale, isPine, trunkMat, foliage);
+
+                Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
+                if (LandExpansionManager.IsInsideStarterVillageBounds(rawPos)) continue;
+
+                string nodeId = $"wild_tree_{i}";
+                if (_clearedNodeIds.Contains(nodeId)) continue;
+
+                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
+                GameObject treeObj = SpawnStylizedTree(groundPos, scale, isPine, trunkMat, foliage);
+                ClearableNatureNode clearable = treeObj.AddComponent<ClearableNatureNode>();
+                clearable.Configure(nodeId, NatureNodeKind.Tree);
+                _spawnedClearableNodes[nodeId] = treeObj;
             }
 
-            // 2. Mossy Perimeter Boulders (radius 24m .. 48m)
-            for (int i = 0; i < 24; i++)
+            // 2. Breakable Mossy Valley Boulders across expansion squares
+            for (int i = 0; i < 32; i++)
             {
                 float angle = NextRange(rng, 0f, Mathf.PI * 2f);
-                float radius = NextRange(rng, 24.5f, 48.0f);
-                Vector3 rawPos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
+                float radius = NextRange(rng, 20.0f, 48.0f);
+                float sx = NextRange(rng, 0.9f, 2.1f);
+                float sy = NextRange(rng, 0.55f, 1.15f);
+                float sz = NextRange(rng, 0.9f, 1.9f);
+                float rx = NextRange(rng, -8f, 8f);
+                float ry = NextRange(rng, 0f, 360f);
+                float rz = NextRange(rng, -8f, 8f);
+
+                Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
+                if (LandExpansionManager.IsInsideStarterVillageBounds(rawPos)) continue;
+
+                string nodeId = $"wild_boulder_{i}";
+                if (_clearedNodeIds.Contains(nodeId)) continue;
+
                 SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
 
                 GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
                 rock.name = $"ValleyBoulder_{i}";
                 rock.transform.SetParent(transform, false);
-                float sx = NextRange(rng, 0.9f, 2.2f);
-                float sy = NextRange(rng, 0.55f, 1.2f);
-                float sz = NextRange(rng, 0.9f, 2.0f);
                 rock.transform.position = groundPos + Vector3.up * (sy * 0.32f);
-                rock.transform.rotation = Quaternion.Euler(NextRange(rng, -8f, 8f), NextRange(rng, 0f, 360f), NextRange(rng, -8f, 8f));
+                rock.transform.rotation = Quaternion.Euler(rx, ry, rz);
                 rock.transform.localScale = new Vector3(sx, sy, sz);
                 Renderer rr = rock.GetComponent<Renderer>();
                 if (rr != null) rr.sharedMaterial = rockMat;
+
+                ClearableNatureNode clearable = rock.AddComponent<ClearableNatureNode>();
+                clearable.Configure(nodeId, NatureNodeKind.Boulder);
+                _spawnedClearableNodes[nodeId] = rock;
             }
 
-            // 3. Collider-Free Meadow Wildflower Clusters (radius 18m .. 36m)
-            for (int i = 0; i < 56; i++)
+            // 3. Collider-Free Meadow Wildflower Clusters
+            if (transform.Find("WildflowerCluster") == null)
             {
-                float angle = NextRange(rng, 0f, Mathf.PI * 2f);
-                float radius = NextRange(rng, 18.5f, 36.0f);
-                Vector3 rawPos = new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
+                for (int i = 0; i < 56; i++)
+                {
+                    float angle = NextRange(rng, 0f, Mathf.PI * 2f);
+                    float radius = NextRange(rng, 18.5f, 38.0f);
+                    Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
+                    SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
 
-                Material blossom = (i % 3 == 0) ? flowerGold : (i % 3 == 1 ? flowerCream : flowerLav);
-                SpawnFlowerCluster(groundPos, blossom, oakGreen, rng);
+                    Material blossom = (i % 3 == 0) ? flowerGold : (i % 3 == 1 ? flowerCream : flowerLav);
+                    SpawnFlowerCluster(groundPos, blossom, oakGreen, rng);
+                }
             }
         }
 
-        private void SpawnStylizedTree(Vector3 pos, float scale, bool isPine, Material trunkMat, Material leafMat)
+        private GameObject SpawnStylizedTree(Vector3 pos, float scale, bool isPine, Material trunkMat, Material leafMat)
         {
             GameObject root = new GameObject(isPine ? "ValleyPineTree" : "ValleyOakTree");
             root.transform.SetParent(transform, false);
             root.transform.position = pos;
             root.transform.localScale = Vector3.one * scale;
 
-            // Trunk (keeps collider so player doesn't walk straight through tree trunks)
+            // Trunk (keeps collider so player can look directly at trunk with crosshair & doesn't walk through)
             GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             trunk.name = "Trunk";
             trunk.transform.SetParent(root.transform, false);
@@ -274,6 +357,8 @@ namespace FarmASU.Environment
                 CreateNoColPrimitive(root.transform, PrimitiveType.Sphere, "CrownSideA", new Vector3(0.95f, 2.95f, 0.45f), new Vector3(1.75f, 1.55f, 1.75f), leafMat);
                 CreateNoColPrimitive(root.transform, PrimitiveType.Sphere, "CrownSideB", new Vector3(-0.85f, 3.10f, -0.55f), new Vector3(1.65f, 1.50f, 1.65f), leafMat);
             }
+
+            return root;
         }
 
         private void SpawnFlowerCluster(Vector3 pos, Material petalMat, Material stemMat, System.Random rng)

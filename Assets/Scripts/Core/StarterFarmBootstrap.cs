@@ -91,6 +91,7 @@ namespace FarmASU.Core
             OrderBoardManager.EnsureInstance().ResetForNewGame();
             FarmJournalAndAchievementsManager.EnsureInstance().ResetForNewGame();
             LandExpansionManager.EnsureInstance().ResetForNewGame();
+            LivingWorldNatureSpawner.EnsureInstance().ResetClearedNodesForNewGame();
 
             ToastNotificationUI.Show(
                 "Çiftliğine hoş geldin! Sağ üstteki İlk Adımlar rehberiyle ilk buğdayını ek.",

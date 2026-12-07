@@ -14,6 +14,9 @@ namespace FarmASU.Environment
         public readonly string ZoneId;
         public readonly string DisplayName;
         public readonly string Description;
+        public readonly int GridX;
+        public readonly int GridZ;
+        public readonly int Ring; // 1 = Inner Ring (12 squares), 2 = Outer Ring (20 squares)
         public readonly Vector3 Center;
         public readonly Vector2 SizeXZ;
         public readonly Vector3 SignLocalOffset;
@@ -27,6 +30,9 @@ namespace FarmASU.Environment
             string zoneId,
             string displayName,
             string description,
+            int gridX,
+            int gridZ,
+            int ring,
             Vector3 center,
             Vector2 sizeXZ,
             Vector3 signLocalOffset,
@@ -39,6 +45,9 @@ namespace FarmASU.Environment
             ZoneId = zoneId;
             DisplayName = displayName;
             Description = description;
+            GridX = gridX;
+            GridZ = gridZ;
+            Ring = ring;
             Center = center;
             SizeXZ = sizeXZ;
             SignLocalOffset = signLocalOffset;
@@ -59,8 +68,8 @@ namespace FarmASU.Environment
     }
 
     /// <summary>
-    /// Physical 3D "SATILIK ARAZİ" wooden signpost standing at the inner edge of a locked expansion zone.
-    /// Pressing [E] opens LandExpansionUI for that zone.
+    /// Physical 3D "SATILIK ARAZİ" wooden signpost standing at the inner edge of a locked expansion square.
+    /// Pressing [E] opens LandExpansionUI for that square.
     /// </summary>
     public class LandExpansionSignInteractable : MonoBehaviour, IInteractable
     {
@@ -74,6 +83,11 @@ namespace FarmASU.Environment
             {
                 if (LandExpansionManager.TryGetDefinition(ZoneId, out LandExpansionZoneDef def))
                 {
+                    LandExpansionManager mgr = LandExpansionManager.Instance;
+                    if (mgr != null && !mgr.IsAdjacentToUnlockedLand(def))
+                    {
+                        return $"{def.DisplayName} — Önce Bitişik Parseli Aç";
+                    }
                     return $"Satılık Arazi: {def.DisplayName} ({def.GoldCost}g · +{def.BonusSoilPlots} Parsel)";
                 }
                 return "Satılık Arazi İncele";
@@ -88,11 +102,11 @@ namespace FarmASU.Environment
 
         private void Update()
         {
-            if (_floatingMarker != null)
+            if (_floatingMarker != null && _floatingMarker.gameObject.activeSelf)
             {
                 _bobTime += Time.deltaTime;
                 Vector3 lp = _floatingMarker.localPosition;
-                _floatingMarker.localPosition = new Vector3(lp.x, 2.38f + Mathf.Sin(_bobTime * 3.0f) * 0.09f, lp.z);
+                _floatingMarker.localPosition = new Vector3(lp.x, 2.34f + Mathf.Sin(_bobTime * 3.0f) * 0.09f, lp.z);
                 _floatingMarker.Rotate(0f, 70f * Time.deltaTime, 0f);
             }
         }
@@ -114,72 +128,32 @@ namespace FarmASU.Environment
     }
 
     /// <summary>
-    /// Phase 8 Farm Land Expansion Manager:
-    /// - Manages 4 named expandable meadow/orchard zones around the central farmyard.
-    /// - Locked zones display rustic corner stakes, rope rails, and an interactive "SATILIK ARAZİ" signpost.
-    /// - Purchasing a zone removes its ropes/signpost, expands FarmProgressionManager.MaxSoilPlots,
-    ///   unlocks building/farming inside the zone, and grants bonus orchard saplings on orchard zones.
-    /// - Fully persisted via SaveManager / FarmWorldSaveData.
+    /// Phase 8+ Farm Land Expansion Manager (32-Square Seamless Double Ring):
+    /// - Central 2x2 starter village (30m x 30m, x in [-18..+12], z in [-9..+21]) is unlocked from Day 1.
+    /// - Ring 1 (12 contiguous 15m x 15m squares) wraps the entire village with zero corner gaps.
+    /// - Ring 2 (20 contiguous 15m x 15m squares) wraps Ring 1 all the way out to the valley foothills (90m x 90m).
+    /// - Every 15m square aligns cleanly to 10x10 cells of the 1.50m WorldSquareGrid.
+    /// - Ring 1 squares can be bought immediately; Ring 2 squares unlock once any orthogonally adjacent Ring 1 square is owned.
+    /// - Wild trees & boulders inside a locked square become choppable/mineable as soon as that square is purchased!
     /// </summary>
     public class LandExpansionManager : MonoBehaviour
     {
+        public const float TileSize = 15.0f; // 10 x 1.50m WorldSquareGrid cells
+        public const float OriginTileCenterX = -10.5f; // gx=0 -> [-18..-3], gx=1 -> [-3..+12]
+        public const float OriginTileCenterZ = -1.5f;  // gz=0 -> [-9..+6],  gz=1 -> [+6..+21]
+
         public static LandExpansionManager Instance { get; private set; }
 
-        private static readonly LandExpansionZoneDef[] Zones =
-        {
-            new LandExpansionZoneDef(
-                zoneId: "east_orchard",
-                displayName: "Doğu Meyve Bahçesi",
-                description: "Güneş alan bereketli doğu yamacı. Satın alındığında +6 tarla kapasitesi ve 1 ücretsiz Elma Ağacı fidanı kazandırır!",
-                center: new Vector3(21.0f, 0f, 4.5f),
-                sizeXZ: new Vector2(12.0f, 15.0f),
-                signLocalOffset: new Vector3(-6.0f, 0f, 0f),
-                signYaw: -90f,
-                requiredLevel: 1,
-                goldCost: 120,
-                bonusSoilPlots: 6,
-                bonusFruitTreeId: FruitTreeCatalog.AppleTreeId),
-
-            new LandExpansionZoneDef(
-                zoneId: "south_meadow",
-                displayName: "Güney Çayırı",
-                description: "Geniş düz güney ovası. Büyük ekin tarlaları ve üretim makineleri için +6 ekstra tarla parseli kapasitesi açar.",
-                center: new Vector3(0.0f, 0f, -15.0f),
-                sizeXZ: new Vector2(15.0f, 12.0f),
-                signLocalOffset: new Vector3(0f, 0f, 6.0f),
-                signYaw: 0f,
-                requiredLevel: 1,
-                goldCost: 150,
-                bonusSoilPlots: 6),
-
-            new LandExpansionZoneDef(
-                zoneId: "west_pasture",
-                displayName: "Batı Otlak Alanı",
-                description: "Ahırın hemen yanında hayvan barınakları ve ek tarlalar için ideal geniş mera (+6 tarla parseli).",
-                center: new Vector3(-24.0f, 0f, 4.5f),
-                sizeXZ: new Vector2(12.0f, 15.0f),
-                signLocalOffset: new Vector3(6.0f, 0f, 0f),
-                signYaw: 90f,
-                requiredLevel: 2,
-                goldCost: 250,
-                bonusSoilPlots: 6),
-
-            new LandExpansionZoneDef(
-                zoneId: "north_valley",
-                displayName: "Kuzey Vadi Tarlası",
-                description: "Dağ manzaralı en verimli vadi parseli! +8 tarla parseli kapasitesi ve 1 ücretsiz Kiraz Ağacı fidanı kazandırır.",
-                center: new Vector3(0.0f, 0f, 30.0f),
-                sizeXZ: new Vector2(18.0f, 12.0f),
-                signLocalOffset: new Vector3(0f, 0f, -6.0f),
-                signYaw: 180f,
-                requiredLevel: 3,
-                goldCost: 380,
-                bonusSoilPlots: 8,
-                bonusFruitTreeId: FruitTreeCatalog.CherryTreeId)
-        };
+        private static readonly LandExpansionZoneDef[] Zones = BuildDoubleRingZones();
 
         private readonly HashSet<string> _unlockedZones = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GameObject> _zoneBarrierVisuals = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, GameObject> _zoneBeaconVisuals = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
+
+        private Material _sharedStakeMat;
+        private Material _sharedRopeMat;
+        private Material _sharedSignBoardMat;
+        private Material _sharedGoldMarkerMat;
 
         public int UnlockedZoneCount => _unlockedZones.Count;
         public int TotalZoneCount => Zones.Length;
@@ -201,6 +175,144 @@ namespace FarmASU.Environment
         }
 
         public event Action<string> OnZoneUnlocked;
+
+        private static LandExpansionZoneDef[] BuildDoubleRingZones()
+        {
+            List<LandExpansionZoneDef> list = new List<LandExpansionZoneDef>(32);
+
+            // 6x6 grid: gx in [-2..3], gz in [-2..3]
+            // Center starter farm (unlocked): gx in [0..1], gz in [0..1] (2x2 = 30m x 30m)
+            // Ring 1 (12 squares): gx in [-1..2], gz in [-1..2] minus center
+            // Ring 2 (20 squares): outer perimeter of [-2..3] x [-2..3]
+            for (int gz = -2; gz <= 3; gz++)
+            {
+                for (int gx = -2; gx <= 3; gx++)
+                {
+                    if (IsStarterCenterTile(gx, gz)) continue;
+
+                    bool isRing1 = gx >= -1 && gx <= 2 && gz >= -1 && gz <= 2;
+                    int ring = isRing1 ? 1 : 2;
+                    bool isCorner = isRing1
+                        ? ((gx == -1 || gx == 2) && (gz == -1 || gz == 2))
+                        : ((gx == -2 || gx == 3) && (gz == -2 || gz == 3));
+
+                    Vector3 center = new Vector3(
+                        OriginTileCenterX + gx * TileSize,
+                        0f,
+                        OriginTileCenterZ + gz * TileSize);
+
+                    // Place signpost on the edge facing toward the village center (-3, 0, +6)
+                    Vector3 toCenter = new Vector3(-3.0f - center.x, 0f, 6.0f - center.z);
+                    Vector3 signOffset;
+                    float signYaw;
+                    float edgeDist = TileSize * 0.5f - 0.65f;
+                    if (Mathf.Abs(toCenter.x) >= Mathf.Abs(toCenter.z))
+                    {
+                        float sx = Mathf.Sign(toCenter.x);
+                        signOffset = new Vector3(sx * edgeDist, 0f, 0f);
+                        signYaw = sx < 0f ? -90f : 90f;
+                    }
+                    else
+                    {
+                        float sz = Mathf.Sign(toCenter.z);
+                        signOffset = new Vector3(0f, 0f, sz * edgeDist);
+                        signYaw = sz < 0f ? 180f : 0f;
+                    }
+
+                    string dirName = GetCompassRegionName(gx, gz);
+                    string zoneId = GetStableZoneId(gx, gz);
+                    string displayName;
+                    string description;
+                    int reqLevel;
+                    int goldCost;
+                    int bonusPlots;
+                    string bonusTree = null;
+
+                    if (zoneId == "east_orchard")
+                    {
+                        displayName = "Doğu Meyve Bahçesi";
+                        description = "Güneş alan bereketli doğu parseli. Açıldığında +5 tarla kapasitesi ve 1 ücretsiz Elma Ağacı fidanı kazandırır!";
+                        reqLevel = 1;
+                        goldCost = 120;
+                        bonusPlots = 5;
+                        bonusTree = FruitTreeCatalog.AppleTreeId;
+                    }
+                    else if (gx == 1 && gz == 2)
+                    {
+                        displayName = "Kuzey Kiraz Bahçesi";
+                        description = "Dağ manzaralı verimli kuzey yamacı. +6 tarla kapasitesi ve 1 ücretsiz Kiraz Ağacı fidanı kazandırır!";
+                        reqLevel = 2;
+                        goldCost = 180;
+                        bonusPlots = 6;
+                        bonusTree = FruitTreeCatalog.CherryTreeId;
+                    }
+                    else if (isRing1)
+                    {
+                        displayName = $"{dirName} Parseli";
+                        description = "Köyün hemen bitişiğinde düz genişleme alanı. Açıldıktan sonra içindeki ağaç ve kayaları Balta/Kazma ile temizleyip inşa edebilirsin.";
+                        reqLevel = isCorner ? 2 : 1;
+                        goldCost = isCorner ? 180 : 140;
+                        bonusPlots = 5;
+                    }
+                    else
+                    {
+                        displayName = $"Dış {dirName} Ovası";
+                        description = "Dağ eteklerine uzanan geniş dış vadi parseli. Bitişik iç parseli açtıktan sonra satın alabilir, ağaçları baltayla temizleyip çiftliğini büyütebilirsin.";
+                        reqLevel = isCorner ? 3 : 2;
+                        goldCost = isCorner ? 340 : 260;
+                        bonusPlots = 6;
+                    }
+
+                    list.Add(new LandExpansionZoneDef(
+                        zoneId,
+                        displayName,
+                        description,
+                        gx,
+                        gz,
+                        ring,
+                        center,
+                        new Vector2(TileSize, TileSize),
+                        signOffset,
+                        signYaw,
+                        reqLevel,
+                        goldCost,
+                        bonusPlots,
+                        bonusTree));
+                }
+            }
+
+            return list.ToArray();
+        }
+
+        public static bool IsStarterCenterTile(int gx, int gz)
+        {
+            return gx >= 0 && gx <= 1 && gz >= 0 && gz <= 1;
+        }
+
+        public static bool IsInsideStarterVillageBounds(Vector3 worldPos)
+        {
+            return worldPos.x >= -18.0f && worldPos.x <= 12.0f &&
+                   worldPos.z >= -9.0f && worldPos.z <= 21.0f;
+        }
+
+        private static string GetStableZoneId(int gx, int gz)
+        {
+            if (gx == 2 && gz == 0) return "east_orchard";
+            if (gx == 0 && gz == -1) return "south_meadow";
+            if (gx == -1 && gz == 0) return "west_pasture";
+            if (gx == 0 && gz == 2) return "north_valley";
+            return $"tile_{gx}_{gz}";
+        }
+
+        private static string GetCompassRegionName(int gx, int gz)
+        {
+            string ns = gz >= 2 ? "Kuzey" : (gz <= -1 ? "Güney" : string.Empty);
+            string ew = gx >= 2 ? "Doğu" : (gx <= -1 ? "Batı" : string.Empty);
+            if (!string.IsNullOrEmpty(ns) && !string.IsNullOrEmpty(ew)) return $"{ns}{ew.ToLowerInvariant()}";
+            if (!string.IsNullOrEmpty(ns)) return ns;
+            if (!string.IsNullOrEmpty(ew)) return ew;
+            return "Merkez";
+        }
 
         public static LandExpansionZoneDef[] GetAllDefinitions() => Zones;
 
@@ -262,8 +374,27 @@ namespace FarmASU.Environment
             return !string.IsNullOrEmpty(zoneId) && _unlockedZones.Contains(zoneId);
         }
 
+        public bool IsTileUnlocked(int gx, int gz)
+        {
+            if (IsStarterCenterTile(gx, gz)) return true;
+            return _unlockedZones.Contains(GetStableZoneId(gx, gz));
+        }
+
         /// <summary>
-        /// Returns true if the world XZ coordinate falls inside an expansion zone that has NOT been purchased yet.
+        /// Ring 1 tiles touch the starter village directly and can always be purchased.
+        /// Ring 2 tiles require at least one orthogonally adjacent unlocked tile (Hay Day frontier expansion!).
+        /// </summary>
+        public bool IsAdjacentToUnlockedLand(LandExpansionZoneDef def)
+        {
+            if (def.Ring <= 1) return true;
+            return IsTileUnlocked(def.GridX + 1, def.GridZ) ||
+                   IsTileUnlocked(def.GridX - 1, def.GridZ) ||
+                   IsTileUnlocked(def.GridX, def.GridZ + 1) ||
+                   IsTileUnlocked(def.GridX, def.GridZ - 1);
+        }
+
+        /// <summary>
+        /// Returns true if the world XZ coordinate falls inside an expansion square that has NOT been purchased yet.
         /// </summary>
         public bool IsPositionInLockedZone(Vector3 worldPos, out LandExpansionZoneDef lockedZone)
         {
@@ -302,6 +433,12 @@ namespace FarmASU.Environment
             if (_unlockedZones.Contains(def.ZoneId))
             {
                 blockReason = "Bu arazi zaten açılmış.";
+                return false;
+            }
+
+            if (!GameTestMode.UnlimitedResources && !IsAdjacentToUnlockedLand(def))
+            {
+                blockReason = "Önce bu alana bitişik bir iç parseli satın almalısın.";
                 return false;
             }
 
@@ -345,6 +482,7 @@ namespace FarmASU.Environment
 
             _unlockedZones.Add(def.ZoneId);
             RemoveZoneBarrierVisual(def.ZoneId);
+            RefreshFrontierBeacons();
 
             if (spawnBonusTree && !string.IsNullOrEmpty(def.BonusFruitTreeId))
             {
@@ -406,6 +544,9 @@ namespace FarmASU.Environment
                 }
             }
             _zoneBarrierVisuals.Clear();
+            _zoneBeaconVisuals.Clear();
+
+            EnsureSharedMaterials();
 
             for (int i = 0; i < Zones.Length; i++)
             {
@@ -414,6 +555,20 @@ namespace FarmASU.Environment
                 {
                     GameObject barrier = BuildLockedZoneBarrier(def);
                     _zoneBarrierVisuals[def.ZoneId] = barrier;
+                }
+            }
+
+            RefreshFrontierBeacons();
+        }
+
+        private void RefreshFrontierBeacons()
+        {
+            for (int i = 0; i < Zones.Length; i++)
+            {
+                LandExpansionZoneDef def = Zones[i];
+                if (_zoneBeaconVisuals.TryGetValue(def.ZoneId, out GameObject beacon) && beacon != null)
+                {
+                    beacon.SetActive(IsAdjacentToUnlockedLand(def));
                 }
             }
         }
@@ -426,6 +581,7 @@ namespace FarmASU.Environment
                 else DestroyImmediate(go);
             }
             _zoneBarrierVisuals.Remove(zoneId);
+            _zoneBeaconVisuals.Remove(zoneId);
         }
 
         private void SpawnBonusOrchardTree(LandExpansionZoneDef def)
@@ -440,6 +596,14 @@ namespace FarmASU.Environment
             buildMenu.SpawnSavedStructure(def.BonusFruitTreeId, grounded, 0f);
         }
 
+        private void EnsureSharedMaterials()
+        {
+            if (_sharedStakeMat == null) _sharedStakeMat = CreateMat(new Color32(108, 70, 38, 255));
+            if (_sharedRopeMat == null) _sharedRopeMat = CreateMat(new Color32(214, 186, 126, 255));
+            if (_sharedSignBoardMat == null) _sharedSignBoardMat = CreateMat(new Color32(186, 142, 82, 255));
+            if (_sharedGoldMarkerMat == null) _sharedGoldMarkerMat = CreateMat(new Color32(246, 204, 64, 255));
+        }
+
         private GameObject BuildLockedZoneBarrier(LandExpansionZoneDef def)
         {
             GameObject root = new GameObject($"ExpansionZone_{def.ZoneId}");
@@ -448,55 +612,46 @@ namespace FarmASU.Environment
             SoilPlotPlacer.SampleGroundPointAndNormal(def.Center, out Vector3 groundedCenter, out _);
             root.transform.position = groundedCenter;
 
-            Material stakeMat = CreateMat(new Color32(108, 70, 38, 255));
-            Material ropeMat = CreateMat(new Color32(214, 186, 126, 255));
-            Material signBoardMat = CreateMat(new Color32(186, 142, 82, 255));
-            Material goldMarkerMat = CreateMat(new Color32(246, 204, 64, 255));
-
             float hx = def.SizeXZ.x * 0.5f;
             float hz = def.SizeXZ.y * 0.5f;
 
-            // 4 corner stakes + midpoint stakes
+            // 4 corner stakes
             Vector3[] stakes =
             {
                 new Vector3(-hx, 0f, -hz),
                 new Vector3( hx, 0f, -hz),
                 new Vector3( hx, 0f,  hz),
-                new Vector3(-hx, 0f,  hz),
-                new Vector3( 0f, 0f, -hz),
-                new Vector3( 0f, 0f,  hz),
-                new Vector3(-hx, 0f,  0f),
-                new Vector3( hx, 0f,  0f)
+                new Vector3(-hx, 0f,  hz)
             };
 
             for (int i = 0; i < stakes.Length; i++)
             {
                 AddPart(root.transform, $"Stake_{i}", PrimitiveType.Cylinder,
-                    stakes[i] + new Vector3(0f, 0.52f, 0f), new Vector3(0.14f, 0.52f, 0.14f), stakeMat);
+                    stakes[i] + new Vector3(0f, 0.50f, 0f), new Vector3(0.14f, 0.50f, 0.14f), _sharedStakeMat);
             }
 
-            // 4 low boundary ropes framing the purchasable plot
-            AddPart(root.transform, "Rope_North", PrimitiveType.Cube, new Vector3(0f, 0.72f,  hz), new Vector3(def.SizeXZ.x, 0.06f, 0.06f), ropeMat);
-            AddPart(root.transform, "Rope_South", PrimitiveType.Cube, new Vector3(0f, 0.72f, -hz), new Vector3(def.SizeXZ.x, 0.06f, 0.06f), ropeMat);
-            AddPart(root.transform, "Rope_East",  PrimitiveType.Cube, new Vector3( hx, 0.72f, 0f), new Vector3(0.06f, 0.06f, def.SizeXZ.y), ropeMat);
-            AddPart(root.transform, "Rope_West",  PrimitiveType.Cube, new Vector3(-hx, 0.72f, 0f), new Vector3(0.06f, 0.06f, def.SizeXZ.y), ropeMat);
+            // 4 low boundary ropes framing the contiguous 15m x 15m square
+            AddPart(root.transform, "Rope_North", PrimitiveType.Cube, new Vector3(0f, 0.68f,  hz), new Vector3(def.SizeXZ.x, 0.055f, 0.055f), _sharedRopeMat);
+            AddPart(root.transform, "Rope_South", PrimitiveType.Cube, new Vector3(0f, 0.68f, -hz), new Vector3(def.SizeXZ.x, 0.055f, 0.055f), _sharedRopeMat);
+            AddPart(root.transform, "Rope_East",  PrimitiveType.Cube, new Vector3( hx, 0.68f, 0f), new Vector3(0.055f, 0.055f, def.SizeXZ.y), _sharedRopeMat);
+            AddPart(root.transform, "Rope_West",  PrimitiveType.Cube, new Vector3(-hx, 0.68f, 0f), new Vector3(0.055f, 0.055f, def.SizeXZ.y), _sharedRopeMat);
 
-            // Interactive "SATILIK ARAZİ" wooden signpost at the inner edge facing the farm
+            // Interactive "SATILIK ARAZİ" wooden signpost at the inner edge facing the village
             GameObject signRoot = new GameObject($"Signpost_{def.ZoneId}");
             signRoot.transform.SetParent(root.transform, false);
             signRoot.transform.localPosition = def.SignLocalOffset;
             signRoot.transform.localRotation = Quaternion.Euler(0f, def.SignYaw, 0f);
 
-            AddPart(signRoot.transform, "SignPost", PrimitiveType.Cylinder, new Vector3(0f, 0.85f, 0f), new Vector3(0.14f, 0.85f, 0.14f), stakeMat);
-            AddPart(signRoot.transform, "SignFrame", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0f), new Vector3(1.36f, 0.74f, 0.10f), stakeMat);
-            AddPart(signRoot.transform, "SignFace", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0.045f), new Vector3(1.20f, 0.58f, 0.04f), signBoardMat);
+            AddPart(signRoot.transform, "SignPost", PrimitiveType.Cylinder, new Vector3(0f, 0.85f, 0f), new Vector3(0.14f, 0.85f, 0.14f), _sharedStakeMat);
+            AddPart(signRoot.transform, "SignFrame", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0f), new Vector3(1.36f, 0.74f, 0.10f), _sharedStakeMat);
+            AddPart(signRoot.transform, "SignFace", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0.045f), new Vector3(1.20f, 0.58f, 0.04f), _sharedSignBoardMat);
 
-            // Floating gold diamond beacon above signpost so players spot expandable plots easily
+            // Floating gold diamond beacon above frontier signposts
             GameObject marker = AddPart(signRoot.transform, "BeaconMarker", PrimitiveType.Cube,
-                new Vector3(0f, 2.38f, 0f), new Vector3(0.28f, 0.28f, 0.28f), goldMarkerMat);
+                new Vector3(0f, 2.34f, 0f), new Vector3(0.26f, 0.26f, 0.26f), _sharedGoldMarkerMat);
             marker.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+            _zoneBeaconVisuals[def.ZoneId] = marker;
 
-            // Trigger collider for [E] interaction
             BoxCollider trigger = signRoot.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
             trigger.center = new Vector3(0f, 1.15f, 0.35f);
@@ -629,10 +784,12 @@ namespace FarmASU.Environment
 
             LandExpansionManager mgr = LandExpansionManager.EnsureInstance();
             bool canBuy = mgr.CanPurchaseZone(def.ZoneId, out string blockReason);
+            bool adjacentOk = mgr.IsAdjacentToUnlockedLand(def) || GameTestMode.UnlimitedResources;
 
             int curLevel = FarmProgressionManager.Instance != null ? FarmProgressionManager.Instance.Level : 1;
             int curGold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
 
+            string adjColor = adjacentOk ? "#2C6B2F" : "#9E2A22";
             string lvlColor = (curLevel >= def.RequiredLevel || GameTestMode.UnlimitedResources) ? "#2C6B2F" : "#9E2A22";
             string goldColor = (curGold >= def.GoldCost || GameTestMode.UnlimitedResources) ? "#2C6B2F" : "#9E2A22";
 
@@ -643,14 +800,18 @@ namespace FarmASU.Environment
                 string bonusLine = !string.IsNullOrEmpty(def.BonusFruitTreeId)
                     ? $"\n• Bonus Fidan: <b>1× {FruitTreeCatalog.GetSpec(def.BonusFruitTreeId).DisplayName}</b>"
                     : string.Empty;
+                string adjLine = def.Ring > 1
+                    ? $"<color={adjColor}>• Bitişik Parsel: {(adjacentOk ? "Açık ✓" : "Önce bitişik iç parseli aç")}</color>\n"
+                    : string.Empty;
 
                 _detailsText.text =
                     $"<b>Gereksinimler:</b>\n" +
+                    adjLine +
                     $"<color={lvlColor}>• Çiftlik Seviyesi: {curLevel}/{def.RequiredLevel}</color>\n" +
                     $"<color={goldColor}>• Fiyat: {def.GoldCost}g (Kasa: {curGold}g)</color>\n\n" +
                     $"<b>Kazanımlar:</b>\n" +
                     $"• Tarla Kapasitesi: <b>+{def.BonusSoilPlots} Parsel</b>\n" +
-                    $"• Yeni Geniş İnşa & Tarım Alanı ({def.SizeXZ.x:0}m × {def.SizeXZ.y:0}m){bonusLine}";
+                    $"• {def.SizeXZ.x:0}m × {def.SizeXZ.y:0}m İnşa & Tarım Alanı (+ ağaç/kaya temizleme izni){bonusLine}";
             }
 
             if (_buyButton != null) _buyButton.interactable = canBuy;
@@ -685,13 +846,12 @@ namespace FarmASU.Environment
             RectTransform cardRt = card.GetComponent<RectTransform>();
             cardRt.anchorMin = new Vector2(0.5f, 0.5f);
             cardRt.anchorMax = new Vector2(0.5f, 0.5f);
-            cardRt.sizeDelta = new Vector2(540f, 380f);
+            cardRt.sizeDelta = new Vector2(560f, 400f);
             card.GetComponent<Image>().color = new Color32(246, 234, 204, 255);
             Outline ol = card.GetComponent<Outline>();
             ol.effectColor = new Color32(94, 58, 28, 255);
             ol.effectDistance = new Vector2(4f, -4f);
 
-            // Header bar
             GameObject header = new GameObject("Header", typeof(RectTransform), typeof(Image));
             header.transform.SetParent(card.transform, false);
             RectTransform hRt = header.GetComponent<RectTransform>();
@@ -701,23 +861,22 @@ namespace FarmASU.Environment
             hRt.sizeDelta = new Vector2(0f, 58f);
             header.GetComponent<Image>().color = new Color32(96, 58, 28, 255);
 
-            _titleText = CreateText(header.transform, "Title", 21, FontStyles.Bold, new Color32(255, 240, 200, 255), TextAlignmentOptions.Center);
+            _titleText = CreateText(header.transform, "Title", 20, FontStyles.Bold, new Color32(255, 240, 200, 255), TextAlignmentOptions.Center);
             Stretch(_titleText.rectTransform, 14f, 6f, 14f, 6f);
 
-            _descText = CreateText(card.transform, "Description", 15, FontStyles.Italic, new Color32(94, 62, 34, 255), TextAlignmentOptions.TopLeft);
+            _descText = CreateText(card.transform, "Description", 14.5f, FontStyles.Italic, new Color32(94, 62, 34, 255), TextAlignmentOptions.TopLeft);
             _descText.rectTransform.anchorMin = new Vector2(0f, 1f);
             _descText.rectTransform.anchorMax = new Vector2(1f, 1f);
             _descText.rectTransform.pivot = new Vector2(0.5f, 1f);
-            _descText.rectTransform.anchoredPosition = new Vector2(0f, -72f);
-            _descText.rectTransform.sizeDelta = new Vector2(-44f, 54f);
+            _descText.rectTransform.anchoredPosition = new Vector2(0f, -70f);
+            _descText.rectTransform.sizeDelta = new Vector2(-44f, 58f);
 
-            _detailsText = CreateText(card.transform, "Details", 16, FontStyles.Normal, new Color32(58, 38, 20, 255), TextAlignmentOptions.TopLeft);
+            _detailsText = CreateText(card.transform, "Details", 15.5f, FontStyles.Normal, new Color32(58, 38, 20, 255), TextAlignmentOptions.TopLeft);
             _detailsText.rectTransform.anchorMin = new Vector2(0f, 0f);
             _detailsText.rectTransform.anchorMax = new Vector2(1f, 1f);
             _detailsText.rectTransform.offsetMin = new Vector2(24f, 84f);
-            _detailsText.rectTransform.offsetMax = new Vector2(-24f, -132f);
+            _detailsText.rectTransform.offsetMax = new Vector2(-24f, -134f);
 
-            // Action Buttons Row
             GameObject buyGo = new GameObject("BuyBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             buyGo.transform.SetParent(card.transform, false);
             RectTransform bRt = buyGo.GetComponent<RectTransform>();

@@ -130,6 +130,7 @@ namespace FarmASU.Core
         public string[] UnlockedAchievements = Array.Empty<string>();
         public FruitTreeSaveData[] FruitTrees = Array.Empty<FruitTreeSaveData>();
         public string[] UnlockedExpansionZones = Array.Empty<string>();
+        public string[] ClearedNatureIds = Array.Empty<string>();
     }
 
     [Serializable]
