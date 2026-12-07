@@ -65,6 +65,7 @@ namespace FarmASU.Environment
                 _spawnedPerimeter = true;
                 SpawnPerimeterNatureRing();
                 CreateAmbientLifeParticles();
+                InteractiveGrassSystem.EnsureInstance();
             }
         }
 

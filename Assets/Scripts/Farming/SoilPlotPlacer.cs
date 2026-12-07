@@ -173,6 +173,7 @@ namespace FarmASU.Farming
             Vector3 seatedPos = groundedPos - normal * 0.02f;
             GameObject plot = Instantiate(_soilPlotPrefab, seatedPos, slopeAlignedRot, _plotsRoot);
             plot.name = $"FarmSoilPlot_{Mathf.RoundToInt(groundedPos.x)}_{Mathf.RoundToInt(groundedPos.z)}";
+            InteractiveGrassSystem.NotifyObstaclesChanged();
             return plot;
         }
 

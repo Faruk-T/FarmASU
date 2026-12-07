@@ -2911,6 +2911,8 @@ namespace FarmASU.UI
                 if (tree == null) tree = instance.AddComponent<FruitTreePlot>();
                 tree.Configure(itemId, resetState: true);
             }
+
+            InteractiveGrassSystem.NotifyObstaclesChanged();
         }
 
         private static void AddBarnStorageTriggerZone(GameObject parent, string zoneName, Vector3 localPos, Vector3 size)

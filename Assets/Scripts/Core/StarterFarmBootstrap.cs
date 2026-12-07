@@ -36,6 +36,7 @@ namespace FarmASU.Core
             WeatherManager.EnsureInstance();
             DayNightAtmosphereController.EnsureInstance();
             LivingWorldNatureSpawner.EnsureInstance();
+            InteractiveGrassSystem.EnsureInstance();
             OrderBoardManager.EnsureInstance();
             OrderBoardUI.EnsureCreated();
             FarmJournalAndAchievementsManager.EnsureInstance();
