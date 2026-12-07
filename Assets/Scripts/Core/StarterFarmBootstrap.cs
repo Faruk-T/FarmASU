@@ -341,6 +341,14 @@ namespace FarmASU.Core
                     continue;
                 }
 
+                if (st.StationKind == WorldStationKind.CraftingTable)
+                {
+                    // Legacy crafting bench retired in favor of dedicated Production Machines (Bakery, Dairy, Sugar Mill, Feed Mill).
+                    // Disable only the station component so the wooden garden table & pottery remain as cozy yard decor.
+                    st.enabled = false;
+                    continue;
+                }
+
                 if (st.StationKind == WorldStationKind.WaterWell)
                 {
                     Vector3 pos = st.transform.position;
