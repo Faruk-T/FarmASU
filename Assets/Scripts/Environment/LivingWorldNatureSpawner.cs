@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FarmASU.Farming;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FarmASU.Environment
 {
@@ -27,6 +28,15 @@ namespace FarmASU.Environment
         private Material _flowerGold;
         private Material _flowerCream;
         private Material _flowerLav;
+        private const string TreeConfigResourcePath = "Environment/ValleyTreeAssetConfig";
+
+        private GameObject[] _valleyTreePrefabs;
+        private GameObject[] _heroTreePrefabs;
+        private GameObject[] _slopeTreePrefabs;
+        private bool _treePrefabsLoaded;
+        private readonly Dictionary<GameObject, (float height, float minY)> _prefabBoundsCache =
+            new Dictionary<GameObject, (float height, float minY)>();
+
         private readonly HashSet<string> _clearedNodeIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GameObject> _spawnedClearableNodes = new Dictionary<string, GameObject>(System.StringComparer.OrdinalIgnoreCase);
 
@@ -288,14 +298,97 @@ namespace FarmASU.Environment
             if (_flowerLav == null) _flowerLav = MakeMat(new Color32(186, 146, 232, 255));
         }
 
+        private void EnsureTreePrefabsLoaded()
+        {
+            if (_treePrefabsLoaded) return;
+            _treePrefabsLoaded = true;
+
+            ValleyTreeAssetConfig cfg = Resources.Load<ValleyTreeAssetConfig>(TreeConfigResourcePath);
+            if (cfg != null)
+            {
+                _valleyTreePrefabs = FilterValidPrefabs(cfg.ThickValleyTreePrefabs);
+                _heroTreePrefabs = FilterValidPrefabs(cfg.HeroTreePrefabs);
+                _slopeTreePrefabs = FilterValidPrefabs(cfg.SlopeTreePrefabs);
+            }
+
+#if UNITY_EDITOR
+            if (_valleyTreePrefabs == null || _valleyTreePrefabs.Length == 0)
+            {
+                _valleyTreePrefabs = LoadEditorPrefabs(new[]
+                {
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 5.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 6.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 8.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 5.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 6.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 8.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 5.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 8.prefab"
+                });
+            }
+            if (_heroTreePrefabs == null || _heroTreePrefabs.Length == 0)
+            {
+                _heroTreePrefabs = LoadEditorPrefabs(new[]
+                {
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/The Great Ash Tree.prefab"
+                });
+            }
+            if (_slopeTreePrefabs == null || _slopeTreePrefabs.Length == 0)
+            {
+                _slopeTreePrefabs = LoadEditorPrefabs(new[]
+                {
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 6.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 8.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 6.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 8.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Ash/The Great Ash Tree.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 8.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 9.prefab"
+                });
+            }
+#endif
+        }
+
+        private static GameObject[] FilterValidPrefabs(GameObject[] input)
+        {
+            if (input == null || input.Length == 0) return System.Array.Empty<GameObject>();
+            List<GameObject> valid = new List<GameObject>(input.Length);
+            for (int i = 0; i < input.Length; i++)
+            {
+                if (input[i] != null) valid.Add(input[i]);
+            }
+            return valid.ToArray();
+        }
+
+#if UNITY_EDITOR
+        private static GameObject[] LoadEditorPrefabs(string[] paths)
+        {
+            List<GameObject> list = new List<GameObject>(paths.Length);
+            for (int i = 0; i < paths.Length; i++)
+            {
+                GameObject p = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(paths[i]);
+                if (p != null) list.Add(p);
+            }
+            return list.ToArray();
+        }
+#endif
+
         private void SpawnPerimeterNatureRing()
         {
             EnsureSharedMaterials();
+            EnsureTreePrefabsLoaded();
+            bool useRealisticTrees = _valleyTreePrefabs != null && _valleyTreePrefabs.Length > 0;
             System.Random rng = new System.Random(202608);
 
-            // 1. Lush Choppable Wild Trees (3-4 per square) + Breakable Mossy Boulders inside EVERY expansion square!
+            // 1. Thick-trunk Choppable Wild Trees + Breakable Mossy Boulders inside EVERY expansion square!
             LandExpansionZoneDef[] zones = LandExpansionManager.GetAllDefinitions();
             List<Vector3> tilePlaced = new List<Vector3>(8);
+            int fallingLeafBudget = 10; // Keep cozy falling-leaf ParticleSystems on 10 closest Ring 1 hero trees for great FPS!
 
             for (int zIdx = 0; zIdx < zones.Length; zIdx++)
             {
@@ -303,15 +396,21 @@ namespace FarmASU.Environment
                 tilePlaced.Clear();
 
                 Vector3 signPos = zone.SignWorldPosition;
-                float halfInner = zone.SizeXZ.x * 0.5f - 1.55f;
+                float halfInner = useRealisticTrees ? (zone.SizeXZ.x * 0.5f - 2.35f) : (zone.SizeXZ.x * 0.5f - 1.55f);
+                float minTreeSpacing = useRealisticTrees ? 5.2f : 3.25f;
+                float minSignClearance = useRealisticTrees ? 3.5f : 2.75f;
 
-                // Ring 1 has 3 trees per square (welcoming), outer rings get 3-4 lush trees per square
-                int treesInTile = zone.Ring == 1 ? 3 : ((zIdx % 3 == 0) ? 4 : 3);
+                // Realistic broad-canopy Chestnut/Ash trees are much wider & lusher -> 2 per square fills the valley richly at high FPS!
+                int treesInTile = useRealisticTrees
+                    ? ((zone.Ring >= 3 && zIdx % 3 == 0) ? 3 : 2)
+                    : (zone.Ring == 1 ? 3 : ((zIdx % 3 == 0) ? 4 : 3));
+
                 for (int t = 0; t < treesInTile; t++)
                 {
                     float ox = NextRange(rng, -halfInner, halfInner);
                     float oz = NextRange(rng, -halfInner, halfInner);
                     float scale = NextRange(rng, 0.84f, 1.38f);
+                    float yaw = NextRange(rng, 0f, 360f);
                     bool isPine = ((zIdx + t) % 2 == 0);
                     Material foliage = isPine
                         ? (((zIdx + t) % 4 == 0) ? _pineDark : _pineMid)
@@ -320,9 +419,9 @@ namespace FarmASU.Environment
                     Vector3 candidate = new Vector3(zone.Center.x + ox, 0f, zone.Center.z + oz);
 
                     // Nudge away from signpost and existing trees inside the same tile
-                    for (int attempt = 0; attempt < 5; attempt++)
+                    for (int attempt = 0; attempt < 6; attempt++)
                     {
-                        if (!IsTooCloseXZ(candidate, signPos, 2.75f) && !IsTooCloseToAnyXZ(candidate, tilePlaced, 3.25f))
+                        if (!IsTooCloseXZ(candidate, signPos, minSignClearance) && !IsTooCloseToAnyXZ(candidate, tilePlaced, minTreeSpacing))
                         {
                             break;
                         }
@@ -337,7 +436,39 @@ namespace FarmASU.Environment
                     if (_clearedNodeIds.Contains(nodeId)) continue;
 
                     SoilPlotPlacer.SampleGroundPointAndNormal(candidate, out Vector3 groundPos, out _);
-                    GameObject treeObj = SpawnStylizedTree(groundPos, scale, isPine, _trunkMat, foliage);
+                    GameObject treeObj;
+
+                    if (useRealisticTrees)
+                    {
+                        bool useHeroGreatAsh = zone.Ring >= 3 && t == 0 && (zIdx % 9 == 0) &&
+                                               _heroTreePrefabs != null && _heroTreePrefabs.Length > 0;
+                        GameObject prefab = useHeroGreatAsh
+                            ? _heroTreePrefabs[zIdx % _heroTreePrefabs.Length]
+                            : _valleyTreePrefabs[(zIdx * 3 + t * 7) % _valleyTreePrefabs.Length];
+
+                        float targetHeight = useHeroGreatAsh
+                            ? NextRange(rng, 10.2f, 12.6f)
+                            : NextRange(rng, 6.8f, 9.6f);
+                        bool keepFallingLeaves = zone.Ring == 1 && t == 0 && fallingLeafBudget > 0;
+                        if (keepFallingLeaves) fallingLeafBudget--;
+                        bool castShadows = zone.Ring <= 2;
+
+                        treeObj = SpawnRealisticTree(
+                            transform,
+                            prefab,
+                            groundPos,
+                            yaw,
+                            targetHeight,
+                            addTrunkCollider: true,
+                            keepFallingLeaves: keepFallingLeaves,
+                            castShadows: castShadows,
+                            rootSink: 0.16f);
+                    }
+                    else
+                    {
+                        treeObj = SpawnStylizedTree(groundPos, scale, isPine, _trunkMat, foliage);
+                    }
+
                     ClearableNatureNode clearable = treeObj.AddComponent<ClearableNatureNode>();
                     clearable.Configure(nodeId, NatureNodeKind.Tree);
                     _spawnedClearableNodes[nodeId] = treeObj;
@@ -406,13 +537,15 @@ namespace FarmASU.Environment
 
             const float cx = LandExpansionManager.VillageCenterX;
             const float cz = LandExpansionManager.VillageCenterZ;
-            const float minHalf = LandExpansionManager.OuterHalfExtent + 5.5f; // Starts right behind Ring 4!
-            const int slopeTreeCount = 240;
+            const float minHalf = LandExpansionManager.OuterHalfExtent + 7.5f; // Starts right behind Ring 4!
+
+            bool useRealistic = _slopeTreePrefabs != null && _slopeTreePrefabs.Length > 0;
+            int slopeTreeCount = useRealistic ? 115 : 240;
 
             for (int i = 0; i < slopeTreeCount; i++)
             {
                 float angle = ((float)i / slopeTreeCount) * Mathf.PI * 2f + NextRange(rng, -0.06f, 0.06f);
-                float dist = NextRange(rng, minHalf + 2f, 235f);
+                float dist = NextRange(rng, minHalf + 4f, 225f);
                 float wx = cx + Mathf.Cos(angle) * dist;
                 float wz = cz + Mathf.Sin(angle) * dist;
 
@@ -420,24 +553,152 @@ namespace FarmASU.Environment
                 if (Mathf.Abs(wx - cx) < minHalf && Mathf.Abs(wz - cz) < minHalf)
                 {
                     if (Mathf.Abs(wx - cx) >= Mathf.Abs(wz - cz))
-                        wx = cx + Mathf.Sign(wx - cx) * (minHalf + NextRange(rng, 2f, 24f));
+                        wx = cx + Mathf.Sign(wx - cx) * (minHalf + NextRange(rng, 3f, 26f));
                     else
-                        wz = cz + Mathf.Sign(wz - cz) * (minHalf + NextRange(rng, 2f, 24f));
+                        wz = cz + Mathf.Sign(wz - cz) * (minHalf + NextRange(rng, 3f, 26f));
                 }
 
                 Vector3 probe = new Vector3(wx, 0f, wz);
                 SoilPlotPlacer.SampleGroundPointAndNormal(probe, out Vector3 groundPos, out _);
 
-                // Embed base slightly (-0.30m) so trunks sit firmly grounded on steeper mountain slopes
-                Vector3 treePos = groundPos - Vector3.up * 0.30f;
-                float scale = NextRange(rng, 1.15f, 2.25f);
-                bool isPine = (i % 3 != 0); // Mostly alpine pines climbing the hills
-                Material foliage = isPine
-                    ? ((i % 2 == 0) ? _pineDark : _pineMid)
-                    : ((i % 4 == 0) ? _oakWarm : _oakGreen);
+                if (useRealistic)
+                {
+                    GameObject prefab = _slopeTreePrefabs[i % _slopeTreePrefabs.Length];
+                    float yaw = NextRange(rng, 0f, 360f);
+                    float targetHeight = NextRange(rng, 9.5f, 15.5f);
+                    SpawnRealisticTree(
+                        slopeRoot.transform,
+                        prefab,
+                        groundPos,
+                        yaw,
+                        targetHeight,
+                        addTrunkCollider: false,
+                        keepFallingLeaves: false,
+                        castShadows: false,
+                        rootSink: 0.45f);
+                }
+                else
+                {
+                    Vector3 treePos = groundPos - Vector3.up * 0.30f;
+                    float scale = NextRange(rng, 1.15f, 2.25f);
+                    bool isPine = (i % 3 != 0);
+                    Material foliage = isPine
+                        ? ((i % 2 == 0) ? _pineDark : _pineMid)
+                        : ((i % 4 == 0) ? _oakWarm : _oakGreen);
 
-                SpawnLightweightSlopeTree(slopeRoot.transform, treePos, scale, isPine, _trunkMat, foliage);
+                    SpawnLightweightSlopeTree(slopeRoot.transform, treePos, scale, isPine, _trunkMat, foliage);
+                }
             }
+        }
+
+        private GameObject SpawnRealisticTree(
+            Transform parent,
+            GameObject prefab,
+            Vector3 groundPos,
+            float yaw,
+            float targetHeight,
+            bool addTrunkCollider,
+            bool keepFallingLeaves,
+            bool castShadows,
+            float rootSink)
+        {
+            GameObject root = new GameObject($"Wild_{prefab.name}");
+            root.transform.SetParent(parent, false);
+            root.transform.position = groundPos;
+            root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            GameObject instance = Instantiate(prefab, root.transform, false);
+            instance.name = "Model";
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+            instance.transform.localScale = Vector3.one;
+
+            // Strip heavy falling-leaf ParticleSystems on distant/non-hero trees so FPS stays buttery smooth
+            if (!keepFallingLeaves)
+            {
+                ParticleSystem[] systems = instance.GetComponentsInChildren<ParticleSystem>(true);
+                for (int i = 0; i < systems.Length; i++)
+                {
+                    if (systems[i] == null) continue;
+                    ParticleSystemRenderer psr = systems[i].GetComponent<ParticleSystemRenderer>();
+                    if (Application.isPlaying)
+                    {
+                        Destroy(systems[i]);
+                        if (psr != null) Destroy(psr);
+                    }
+                    else
+                    {
+                        DestroyImmediate(systems[i]);
+                        if (psr != null) DestroyImmediate(psr);
+                    }
+                }
+            }
+
+            // Compute & cache natural unscaled height/minY once per prefab so every tree scales proportionally
+            if (!_prefabBoundsCache.TryGetValue(prefab, out (float height, float minY) metrics))
+            {
+                metrics = MeasureLocalMeshBounds(instance);
+                _prefabBoundsCache[prefab] = metrics;
+            }
+
+            float uniformScale = targetHeight / Mathf.Max(0.5f, metrics.height);
+            uniformScale = Mathf.Clamp(uniformScale, 0.15f, 3.5f);
+            instance.transform.localScale = Vector3.one * uniformScale;
+            instance.transform.localPosition = new Vector3(0f, -(metrics.minY * uniformScale) - rootSink, 0f);
+
+            if (!castShadows)
+            {
+                MeshRenderer[] mrs = instance.GetComponentsInChildren<MeshRenderer>(true);
+                for (int i = 0; i < mrs.Length; i++)
+                {
+                    if (mrs[i] != null) mrs[i].shadowCastingMode = ShadowCastingMode.Off;
+                }
+            }
+
+            if (addTrunkCollider)
+            {
+                // Solid trunk capsule collider: blocks walking through thick trunks & gives crisp crosshair Axe targeting!
+                CapsuleCollider trunkCol = root.AddComponent<CapsuleCollider>();
+                trunkCol.direction = 1; // Y-axis
+                trunkCol.radius = targetHeight >= 10f ? 0.88f : 0.60f;
+                trunkCol.height = 3.4f;
+                trunkCol.center = new Vector3(0f, 1.7f, 0f);
+            }
+
+            return root;
+        }
+
+        private static (float height, float minY) MeasureLocalMeshBounds(GameObject instance)
+        {
+            MeshFilter[] filters = instance.GetComponentsInChildren<MeshFilter>(true);
+            bool hasAny = false;
+            float minY = 0f;
+            float maxY = 8f;
+
+            for (int i = 0; i < filters.Length; i++)
+            {
+                MeshFilter mf = filters[i];
+                if (mf == null || mf.sharedMesh == null) continue;
+                Bounds mb = mf.sharedMesh.bounds;
+                Vector3 localMin = instance.transform.InverseTransformPoint(mf.transform.TransformPoint(mb.min));
+                Vector3 localMax = instance.transform.InverseTransformPoint(mf.transform.TransformPoint(mb.max));
+                float lo = Mathf.Min(localMin.y, localMax.y);
+                float hi = Mathf.Max(localMin.y, localMax.y);
+                if (!hasAny)
+                {
+                    minY = lo;
+                    maxY = hi;
+                    hasAny = true;
+                }
+                else
+                {
+                    if (lo < minY) minY = lo;
+                    if (hi > maxY) maxY = hi;
+                }
+            }
+
+            float h = hasAny ? Mathf.Max(0.5f, maxY - minY) : 8.0f;
+            return (h, hasAny ? minY : 0f);
         }
 
         private void SpawnLightweightSlopeTree(Transform parent, Vector3 pos, float scale, bool isPine, Material trunkMat, Material leafMat)
