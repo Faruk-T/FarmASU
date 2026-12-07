@@ -25,6 +25,10 @@ namespace FarmASU.Environment
     {
         public string VillagerName { get; private set; }
         public string GreetingLine { get; private set; }
+        public string ArrivingLine { get; private set; }
+        public string AcceptLine { get; private set; }
+        public string DeclineLine { get; private set; }
+        public string NoStockLine { get; private set; }
         public string WantedItemId { get; private set; }
         public string WantedDisplayName { get; private set; }
         public int WantedQuantity { get; private set; }
@@ -62,10 +66,26 @@ namespace FarmASU.Environment
             string wantedDisplayName,
             int wantedQty,
             int offerGold,
-            int offerXP)
+            int offerXP,
+            string arrivingLine = null,
+            string acceptLine = null,
+            string declineLine = null,
+            string noStockLine = null)
         {
             VillagerName = villagerName;
             GreetingLine = greeting;
+            ArrivingLine = string.IsNullOrEmpty(arrivingLine)
+                ? "Dur bi nefes alayım yeğenim, uçarak mı gelek? Geliyoz işte!"
+                : arrivingLine;
+            AcceptLine = string.IsNullOrEmpty(acceptLine)
+                ? "Hah şöyle yola gel! Al altınlarını, boş durma!"
+                : acceptLine;
+            DeclineLine = string.IsNullOrEmpty(declineLine)
+                ? "Yokmuş! Koskoca çiftlikte bi ürün bulunmaz mı be? Başka zaman uğrarım!"
+                : declineLine;
+            NoStockLine = string.IsNullOrEmpty(noStockLine)
+                ? $"Elin boş kalmış! Önce {wantedDisplayName} topla da öyle gel karşıma!"
+                : noStockLine;
             _spawnPos = spawnPos;
             _waitPos = waitPos;
             WantedItemId = wantedItemId;
@@ -134,7 +154,7 @@ namespace FarmASU.Environment
         {
             if (State == VisitorState.Arriving)
             {
-                ToastNotificationUI.Show($"{VillagerName}: \"Merhaba çiftçi! Bir saniye, yanına geliyorum!\"", ToastType.Info);
+                ToastNotificationUI.Show($"{VillagerName}: \"{ArrivingLine}\"", ToastType.Info, duration: 3.4f);
                 return;
             }
 
@@ -160,7 +180,7 @@ namespace FarmASU.Environment
         {
             if (!CanPlayerFulfill())
             {
-                ToastNotificationUI.Show($"Yeterli {WantedDisplayName} yok!", ToastType.Warning);
+                ToastNotificationUI.Show($"{VillagerName}: \"{NoStockLine}\"", ToastType.Warning, duration: 3.4f);
                 return false;
             }
 
@@ -178,8 +198,9 @@ namespace FarmASU.Environment
             FarmJournalAndAchievementsManager.EnsureInstance()?.RecordVillagerSale(OfferGold);
 
             ToastNotificationUI.Show(
-                $"{VillagerName} çok mutlu oldu! (+{OfferGold}g, +{OfferXP} XP)",
-                ToastType.Success);
+                $"{VillagerName}: \"{AcceptLine}\" (+{OfferGold}g, +{OfferXP} XP)",
+                ToastType.Success,
+                duration: 4.0f);
 
             SendHome();
             return true;
@@ -187,7 +208,7 @@ namespace FarmASU.Environment
 
         public void DeclineOffer()
         {
-            ToastNotificationUI.Show($"{VillagerName}: \"Sorun değil, başka zaman uğrarım!\"", ToastType.Info);
+            ToastNotificationUI.Show($"{VillagerName}: \"{DeclineLine}\"", ToastType.Info, duration: 4.0f);
             SendHome();
         }
 
@@ -312,13 +333,290 @@ namespace FarmASU.Environment
         private const int MaxActiveVisitors = 2;
         private const float RespawnDelaySeconds = 22f;
 
-        private static readonly (string Name, string Greeting, Color Tunic, Color Hat)[] Cast =
+        private readonly struct VillagerPersona
         {
-            ("Fırıncı Hasan",  "Günaydın komşu! Fırın için taze ürünün var mı?",       new Color32(184, 108, 62, 255), new Color32(236, 224, 198, 255)),
-            ("Pazarcı Ayşe",   "Selam çiftçi! Köy pazarına taze mahsul arıyorum.",      new Color32(66, 132, 152, 255), new Color32(216, 174, 82, 255)),
-            ("Pastacı Zeynep", "Harika bir tarif deniyorum, bana yardım eder misin?",   new Color32(168, 76, 114, 255), new Color32(240, 210, 140, 255)),
-            ("Çiftçi Dede",    "Ellerine sağlık evlat! Çiftlik çok güzel görünüyor.",   new Color32(82, 126, 68, 255),  new Color32(126, 86, 48, 255))
+            public readonly string Name;
+            public readonly Color Tunic;
+            public readonly Color Hat;
+            public readonly string[] Arriving;
+            public readonly string[] Greetings;
+            public readonly string[] Accepts;
+            public readonly string[] Declines;
+            public readonly string[] NoStocks;
+
+            public VillagerPersona(
+                string name,
+                Color tunic,
+                Color hat,
+                string[] arriving,
+                string[] greetings,
+                string[] accepts,
+                string[] declines,
+                string[] noStocks)
+            {
+                Name = name;
+                Tunic = tunic;
+                Hat = hat;
+                Arriving = arriving;
+                Greetings = greetings;
+                Accepts = accepts;
+                Declines = declines;
+                NoStocks = noStocks;
+            }
+        }
+
+        private static readonly VillagerPersona[] Cast =
+        {
+            new VillagerPersona(
+                "Fırıncı Hasan Usta",
+                new Color32(184, 108, 62, 255),
+                new Color32(236, 224, 198, 255),
+                arriving: new[]
+                {
+                    "Dur bi nefes alayım yeğenim, koşarak mı gelek? Geliyoz işte!",
+                    "Acelen ne be mübarek, fırında hamur mu yanıyor? Eyvah benimki yanıyor!"
+                },
+                greetings: new[]
+                {
+                    "Gene geç kalkmışsın bakıyorum! Tezgah boş kaldı; ver şu {qty} {item} da millet aç kalmasın!",
+                    "Çiftçi diye dikilmişsin tarlanın ortasına, elin çabuk olsun biraz! {qty} {item} lazım, bahane kabul etmem.",
+                    "Gözünün çapağını sil de bak: {qty} {item} veriyorsun, {gold}g altını cebe atıyorsun. Daha ne istiyon?"
+                },
+                accepts: new[]
+                {
+                    "Hah şöyle yola gel! Al paranı, git biraz daha ek boş durma!",
+                    "Aferin yav, gözüme girdin bugün! Bu seferlik azarlamıyorum seni."
+                },
+                declines: new[]
+                {
+                    "Yokmuş! Koskoca çiftlik kurmuşsun bi {item} yok! Komşu köyden alırım görürsün!",
+                    "İyi be, turşusunu kur! Ekmeksiz kalınca kapıma gelme sakın!"
+                },
+                noStocks: new[]
+                {
+                    "Boş çuvalla ticaret mi olur yeğen? Git {qty} {item} topla gel!"
+                }),
+
+            new VillagerPersona(
+                "Pazarcı Ayşe Teyze",
+                new Color32(66, 132, 152, 255),
+                new Color32(216, 174, 82, 255),
+                arriving: new[]
+                {
+                    "Aboov dur gari, dizlerim tutmuyo zaten, şuracıkta iki adım attırmadın!",
+                    "Hele bi bekle kuzum, uçarak mı gelem? Yavaş geliyom işte!"
+                },
+                greetings: new[]
+                {
+                    "Gıı evladım, sen bütün gün şu ağaçlara mı bakıyon? Bana acil {qty} dene {item} veriver gari, pazara geç kaldım!",
+                    "Oy anam oy, çiftlik büyümüş ama sen hâlâ zayıflamışsın! Şu {qty} {item}’yi sar da gideyim, paran peşin!",
+                    "Bak taze olsun haa! Çürük çarık itelersen bütün köye dedikodunu yayarım, bilesin gari!"
+                },
+                accepts: new[]
+                {
+                    "Hah eline sağlık gülüm, anan seni iyi yetiştirmiş! Parayı har vurup harman savurma ha!",
+                    "Maşallah pek de güzelmiş! Bereketli olsun kuzum, arada bi uğra çay içek."
+                },
+                declines: new[]
+                {
+                    "Aboov nasıl yok gari?! Ne diye dolanıyon bu kadar tarlada? Akşam kahvede anlatırım ben bunu...",
+                    "Hadi ordan, saklıyon di mi pahalıya satıcan diye? Kırdın teyzeni, gidiyom ben!"
+                },
+                noStocks: new[]
+                {
+                    "Aboov elinde yokmuş ki kuzum! Beni burda boşuna mı diktin gari?"
+                }),
+
+            new VillagerPersona(
+                "Laz Temel Ağa",
+                new Color32(48, 96, 148, 255),
+                new Color32(62, 62, 70, 255),
+                arriving: new[]
+                {
+                    "Uyy uşağum dur da, hamsi gibi zıplaya zıplaya geliyrum!",
+                    "Haçan bi soluklanayım daa, ne acele edeysun?"
+                },
+                greetings: new[]
+                {
+                    "Uyy uşağum naber daa! Bana acil {qty} tane {item} lazumdur, ver oni da gideyum ha!",
+                    "Haçan bu çiftlik pek güzel olmuş ama biraz yavaş çalışeysun sanki! Çıkar bakalım {qty} {item}!",
+                    "Bak uşağum, {gold}g altın vereyrum, bu fiyata başka yerde selam bile vermezler ha!"
+                },
+                accepts: new[]
+                {
+                    "Ha şöyle uşağum! Sağ olasun daa, bereketin bol olsun!",
+                    "Uyy on numara mal ha! Parani say da al, sonra eksik çıkmasun!"
+                },
+                declines: new[]
+                {
+                    "Uyy nasıl yok daa?! Haçan boşuna mı yürüdük bunca yol? Küstüm sana gidiyrum!",
+                    "Vay arkadaş, çiftlikte {item} yokmuş! Ben de gidip tarlaya hamsi ekeyum bari!"
+                },
+                noStocks: new[]
+                {
+                    "Uyy uşağum cebun boş, neyi sateysun bana daa?!"
+                }),
+
+            new VillagerPersona(
+                "Hatçe Nine",
+                new Color32(126, 78, 128, 255),
+                new Color32(236, 226, 208, 255),
+                arriving: new[]
+                {
+                    "Ayy evladım yavaş, bastonumu unutmuşum zaten, tıngır mıngır geliyom!",
+                    "Bi dur yavrum, gencecik adamsın nineni koşturuyon!"
+                },
+                greetings: new[]
+                {
+                    "Ula haylaz, kaç gündür niye el öpmeye gelmedin? Cezalı olarak {qty} {item} ver bakem, paranı fazlasıyla veriyom!",
+                    "O sırtındaki gömlek ne öyle, terlemişsin hep! Oyalanma da ninen için {qty} {item} tartıver!",
+                    "Gözlerim pek seçmiyo ama senin tembelliğini uzaktan görüyom! Var mı elinde {qty} {item}?"
+                },
+                accepts: new[]
+                {
+                    "Allah razı olsun yavrum, sırtın yere gelmesin! Al şu harçlığını, git kendine bi şapka al!",
+                    "Hah benim akıllı torunum! Akşama börek açacam, kokusu gelirse şaşırma!"
+                },
+                declines: new[]
+                {
+                    "Hııh, nineni eli boş gönderiyon demek! Yazdım bunu bi kenara, akşama börek yok sana!",
+                    "Vah vah, şimdiki gençler bi {item} bile yetiştiremiyo... Bizim zamanımızda dağları ekerdik!"
+                },
+                noStocks: new[]
+                {
+                    "Haylaz seni, {item} olmadan nineni kandıramazsın!"
+                }),
+
+            new VillagerPersona(
+                "Trakyalı Recep",
+                new Color32(198, 146, 52, 255),
+                new Color32(118, 76, 38, 255),
+                arriving: new[]
+                {
+                    "Abe dur be ya, şurda iki adım yol yürüyoz hemen sıkıştırma!",
+                    "Geliyoz kızanım geliyoz, ne kasıyon kendini be ya!"
+                },
+                greetings: new[]
+                {
+                    "Abe kızanım nabersin be ya? Sal bakalım şurdan {qty} tane {item}, parası peşin benden!",
+                    "Kızanım horozlar bile senden erken kalkıyo be ya! Bi {qty} {item} ayarla da gideyim.",
+                    "Abe güzel kardeşim, şu {qty} {item} işini çözersen köyde kral sensin be ya!"
+                },
+                accepts: new[]
+                {
+                    "Helal olsun kızanım, harikasın be ya! Altınlar şıkır şıkır cebine!",
+                    "Abe budur işte! Senin elinden çıkan her şey başka güzel be ya!"
+                },
+                declines: new[]
+                {
+                    "Abe yapma be ya, cidden yok mu? İki dakka heveslendik kursağımızda kaldı kızanım!",
+                    "Olsun be ya, dert etme... Ama bi dahakine yoksa düğüne çağırmam seni, ona göre!"
+                },
+                noStocks: new[]
+                {
+                    "Abe kızanım mal eksik be ya, şakacı mısın sen!"
+                }),
+
+            new VillagerPersona(
+                "Pastacı Zeynep",
+                new Color32(168, 76, 114, 255),
+                new Color32(240, 210, 140, 255),
+                arriving: new[]
+                {
+                    "Bir saniye, önlüğüm çamura batacak, zıplayarak geliyorum!",
+                    "Ay acele ettirme, çimlerde koşarken şapkam uçuyor!"
+                },
+                greetings: new[]
+                {
+                    "İmdat! Pastam yarım kaldı, şef krizine girmek üzereyim! Bana HEMEN {qty} {item} lazım!",
+                    "Bu kadar güzel çimlerin arasında keyif yapacağına biraz {item} yetiştirseydin ya! {qty} tane lütfen, acil!",
+                    "Müşteriler kapıda bekliyor, sen hâlâ etrafa mı bakınıyorsun? {qty} {item} ver, {gold}g senin olsun!"
+                },
+                accepts: new[]
+                {
+                    "Hayatımı kurtardın! Söz, tatlıda adını anacağım... belki!",
+                    "Mükemmel kalite! İşte gerçek çiftçi budur, al altınlarını!"
+                },
+                declines: new[]
+                {
+                    "Yok mu?! Şu an resmen yıkıldım! Pastam sönünce sorumlusu sensin!",
+                    "Harika... Müşterilere 'çiftçimiz keyif yapıyormuş' derim artık! Hıh!"
+                },
+                noStocks: new[]
+                {
+                    "Eksik malzemeyle pasta mı olur?! Tam {qty} {item} dedim!"
+                }),
+
+            new VillagerPersona(
+                "Çiftçi Dede",
+                new Color32(82, 126, 68, 255),
+                new Color32(126, 86, 48, 255),
+                arriving: new[]
+                {
+                    "Hele bi dur yeğen, bacaklar eski traktör gibi geç ısınıyo!",
+                    "Geldim geldim, bağırma kulağım duyuyo şükür!"
+                },
+                greetings: new[]
+                {
+                    "Ağa mısın paşa mısın yeğenim, bi selam ver bari! Ver şurdan {qty} {item} da görek becerini!",
+                    "Bu topraklar senin yaşındayken elimde şahlanırdı be! Hadi bakalım, {qty} {item} çıkarabiliyon mu?",
+                    "Emmin gelmiş kapına, elini çabuk tut! {qty} {item}’ye {gold}g sayıyom, şehirde bu fiyatı rüyanda görürsün!"
+                },
+                accepts: new[]
+                {
+                    "Vaay aslan yeğenim, utandırdın emmini! Hakkını helal et, altınlar senin!",
+                    "Eee, kan çekiyo tabii! Böyle devam edersen köye muhtar bile olursun!"
+                },
+                declines: new[]
+                {
+                    "Tüh! Boşa mı anlattık o kadar tarım tekniğini? Git bi çapa salla da kendine gel!",
+                    "Yine mi yok yeğen? Sabahtan akşama dağ manzarası izlersen olacağı bu!"
+                },
+                noStocks: new[]
+                {
+                    "Siloda yok, çantada yok... Neyi satıyon sen emmine yeğen?"
+                }),
+
+            new VillagerPersona(
+                "Muhtar Kazım",
+                new Color32(74, 82, 108, 255),
+                new Color32(48, 52, 66, 255),
+                arriving: new[]
+                {
+                    "Resmi ziyarete geliyoruz şurada, protokol gereği iki saniye bekle!",
+                    "Mühür cebimde ağır geliyo, ağır ağır yürüyoz tabii!"
+                },
+                greetings: new[]
+                {
+                    "Öhö öhö! Muhtarlık denetimi! Acil {qty} {item} teslim etmezsen... şaka şaka, parasını verip alacam!",
+                    "Komşu, köy bütçesinden sana kıyak geçtim: {qty} {item} karşılığı tam {gold}g! Mühürlü fiyat!",
+                    "Bütün köy 'arazileri hep satın alıyormuş' diye seni konuşuyo! Zenginsen çıkar bakalım {qty} {item}!"
+                },
+                accepts: new[]
+                {
+                    "Onaylandı, mühürlendi! Köyümüzün örnek çiftçisi sensin, altınlar hayırlı olsun!",
+                    "Mükemmel! Bir sonraki köy toplantısında adını alkışlatacağım!"
+                },
+                declines: new[]
+                {
+                    "Demek muhtarı eli boş çeviriyorsun ha? Tutanak tutuyorum: '{item} eksik, çiftçi keyifli.' Görüşürüz!",
+                    "İyi bakalım... Bir dahaki arazi genişletmende evrakları iki kez incelerim ona göre! Kolay gelsin!"
+                },
+                noStocks: new[]
+                {
+                    "Resmi kayıtlara göre elinde yeterli {item} görünmüyor komşu!"
+                })
         };
+
+        private static string PickLine(string[] lines, int qty, string itemName, int gold)
+        {
+            if (lines == null || lines.Length == 0) return string.Empty;
+            string raw = lines[UnityEngine.Random.Range(0, lines.Length)];
+            return raw
+                .Replace("{qty}", qty.ToString())
+                .Replace("{item}", itemName)
+                .Replace("{gold}", gold.ToString());
+        }
 
         private static readonly Vector3[] WaitSpots =
         {
@@ -384,7 +682,7 @@ namespace FarmASU.Environment
         public VillageVisitorNPC SpawnVisitorForSlot(int slotIndex)
         {
             int idx = Mathf.Clamp(slotIndex, 0, WaitSpots.Length - 1);
-            var person = Cast[_castCursor++ % Cast.Length];
+            VillagerPersona person = Cast[(_castCursor++ + UnityEngine.Random.Range(0, 2)) % Cast.Length];
 
             // Pick a level-appropriate item to buy
             int level = FarmProgressionManager.Instance != null ? FarmProgressionManager.Instance.Level : 1;
@@ -398,12 +696,18 @@ namespace FarmASU.Environment
             Vector3 waitPos = WaitSpots[idx];
             SoilPlotPlacer.SampleGroundPointAndNormal(waitPos, out waitPos, out _);
 
+            string arriving = PickLine(person.Arriving, qty, offer.dispName, gold);
+            string greeting = PickLine(person.Greetings, qty, offer.dispName, gold);
+            string accept = PickLine(person.Accepts, qty, offer.dispName, gold);
+            string decline = PickLine(person.Declines, qty, offer.dispName, gold);
+            string noStock = PickLine(person.NoStocks, qty, offer.dispName, gold);
+
             GameObject go = new GameObject($"VillageVisitor_{person.Name}");
             go.transform.SetParent(transform, false);
             VillageVisitorNPC npc = go.AddComponent<VillageVisitorNPC>();
             npc.Initialize(
                 person.Name,
-                person.Greeting,
+                greeting,
                 person.Tunic,
                 person.Hat,
                 spawnPos,
@@ -412,7 +716,11 @@ namespace FarmASU.Environment
                 offer.dispName,
                 qty,
                 gold,
-                xp);
+                xp,
+                arriving,
+                accept,
+                decline,
+                noStock);
             return npc;
         }
 
@@ -558,7 +866,7 @@ namespace FarmASU.Environment
 
             if (_sellButton != null) _sellButton.interactable = canSell;
             if (_sellBg != null) _sellBg.color = canSell ? new Color32(62, 138, 58, 255) : new Color32(138, 126, 108, 235);
-            if (_sellLabel != null) _sellLabel.text = canSell ? $"SAT (+{_activeVisitor.OfferGold}g)" : "EKSİK ÜRÜN";
+            if (_sellLabel != null) _sellLabel.text = canSell ? $"VER GİTSİN (+{_activeVisitor.OfferGold}g)" : "ELDE YOK Kİ";
         }
 
         private void BuildUI()
@@ -587,7 +895,7 @@ namespace FarmASU.Environment
             cRt.anchorMin = new Vector2(0.5f, 0.5f);
             cRt.anchorMax = new Vector2(0.5f, 0.5f);
             cRt.pivot = new Vector2(0.5f, 0.5f);
-            cRt.sizeDelta = new Vector2(470f, 300f);
+            cRt.sizeDelta = new Vector2(510f, 338f);
             card.GetComponent<Image>().color = new Color32(248, 236, 206, 255);
             Outline outline = card.GetComponent<Outline>();
             outline.effectColor = new Color32(232, 184, 82, 255);
@@ -607,14 +915,17 @@ namespace FarmASU.Environment
             _nameText = MakeText(header.transform, "Name", font, 20f, FontStyles.Bold, new Color32(252, 224, 134, 255), TextAlignmentOptions.Center);
             Stretch(_nameText.rectTransform, 10f, 0f, 10f, 0f);
 
-            _greetingText = MakeText(card.transform, "Greeting", font, 14.5f, FontStyles.Italic, new Color32(96, 64, 34, 255), TextAlignmentOptions.Center);
+            _greetingText = MakeText(card.transform, "Greeting", font, 15f, FontStyles.Italic, new Color32(96, 64, 34, 255), TextAlignmentOptions.Center);
             _greetingText.textWrappingMode = TextWrappingModes.Normal;
+            _greetingText.enableAutoSizing = true;
+            _greetingText.fontSizeMin = 12f;
+            _greetingText.fontSizeMax = 15.5f;
             RectTransform gRt = _greetingText.rectTransform;
             gRt.anchorMin = new Vector2(0f, 1f);
             gRt.anchorMax = new Vector2(1f, 1f);
             gRt.pivot = new Vector2(0.5f, 1f);
             gRt.anchoredPosition = new Vector2(0f, -54f);
-            gRt.sizeDelta = new Vector2(-36f, 42f);
+            gRt.sizeDelta = new Vector2(-38f, 76f);
 
             _offerText = MakeText(card.transform, "OfferDetails", font, 16f, FontStyles.Normal, new Color32(52, 32, 16, 255), TextAlignmentOptions.Center);
             _offerText.textWrappingMode = TextWrappingModes.Normal;
@@ -622,8 +933,8 @@ namespace FarmASU.Environment
             oRt.anchorMin = new Vector2(0f, 1f);
             oRt.anchorMax = new Vector2(1f, 1f);
             oRt.pivot = new Vector2(0.5f, 1f);
-            oRt.anchoredPosition = new Vector2(0f, -106f);
-            oRt.sizeDelta = new Vector2(-36f, 108f);
+            oRt.anchoredPosition = new Vector2(0f, -140f);
+            oRt.sizeDelta = new Vector2(-36f, 112f);
 
             // Buttons row
             _sellButton = MakeBtn(card.transform, "SellBtn", "SAT", font, 15.5f, new Color32(62, 138, 58, 255), out _sellBg, out _sellLabel);
@@ -642,7 +953,7 @@ namespace FarmASU.Environment
                 }
             });
 
-            Button declineBtn = MakeBtn(card.transform, "DeclineBtn", "ÜZGÜNÜM, YOK", font, 14f, new Color32(156, 62, 46, 255), out _, out _);
+            Button declineBtn = MakeBtn(card.transform, "DeclineBtn", "YOK VALLA, SONRA GEL", font, 13.5f, new Color32(156, 62, 46, 255), out _, out _);
             RectTransform dRt = declineBtn.GetComponent<RectTransform>();
             dRt.anchorMin = new Vector2(0.52f, 0f);
             dRt.anchorMax = new Vector2(1f, 0f);

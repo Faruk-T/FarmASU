@@ -106,14 +106,14 @@ namespace FarmASU.Economy
 
         private static readonly (string Name, string Note)[] VillageCustomers =
         {
-            ("Fırıncı Hasan",   "Sabah tezgahı için taze mahsul lazım!"),
-            ("Köy Okulu",       "Çocukların öğle yemeği için sipariş."),
-            ("Pazarcı Ayşe",    "Hafta sonu köy pazarına yetiştirelim!"),
-            ("Değirmenci Ali",  "Değirmen taşı dönüyor, ürün bekliyoruz."),
-            ("Pastacı Zeynep",  "Yeni tatlı tarifim için malzeme gerek."),
-            ("Han Sahibi Kemal","Akşam misafirleri için sıcak sofra kuruyoruz."),
-            ("Çiftçi Dede",     "Komşu çiftlikten acil destek ricası!"),
-            ("Köy Bakkalı",     "Raflar boşaldı, taze ürün getirir misin?")
+            ("Fırıncı Hasan Usta", "Sabah oldu uyuma! Tezgah boş kaldı, acil yolla şunları!"),
+            ("Hatçe Nine",         "Ula haylaz, nineni bekletme de şunları çabuk gönder bakem!"),
+            ("Pazarcı Ayşe Teyze", "Taze olsun gari! Çürük çıkarsa bütün köye anlatırım ha!"),
+            ("Laz Temel Ağa",      "Uyy uşağum acil lazumdur daa, bekletme beni!"),
+            ("Trakyalı Recep",     "Abe kızanım şu işi çöz be ya, parası şıkır şıkır peşin!"),
+            ("Pastacı Zeynep",     "Pastam sönmek üzere, acil yetiştirmezsen kriz geçiririm!"),
+            ("Çiftçi Dede",        "Bizim zamanımızda şafakta teslim ederdik, haydi görek seni yeğen!"),
+            ("Muhtar Kazım",       "Resmi mühürlü sipariş! Geç kalırsan tutanak tutarım ha!")
         };
 
         private readonly FarmOrderEntry[] _slots = new FarmOrderEntry[OrderSlotCount];
