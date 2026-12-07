@@ -89,7 +89,7 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - Vector1_041dbfd44b224f45a56b499a25f22002: 0
+    - Vector1_041dbfd44b224f45a56b499a25f22002: 1
     - Vector1_083103b307874bf7bd19280a06dc025b: 0
     - Vector1_0f9e10e6496d4f1c9e93101085c8aaa0: 5
     - Vector1_15425b8b103a4e46acb8796d0a7d47b9: 14
