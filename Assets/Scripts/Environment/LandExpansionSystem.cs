@@ -566,9 +566,16 @@ namespace FarmASU.Environment
             for (int i = 0; i < Zones.Length; i++)
             {
                 LandExpansionZoneDef def = Zones[i];
+                bool isFrontier = IsAdjacentToUnlockedLand(def);
+
+                if (_zoneBarrierVisuals.TryGetValue(def.ZoneId, out GameObject barrier) && barrier != null)
+                {
+                    barrier.SetActive(isFrontier);
+                }
+
                 if (_zoneBeaconVisuals.TryGetValue(def.ZoneId, out GameObject beacon) && beacon != null)
                 {
-                    beacon.SetActive(IsAdjacentToUnlockedLand(def));
+                    beacon.SetActive(isFrontier);
                 }
             }
         }
