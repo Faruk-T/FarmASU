@@ -486,11 +486,8 @@ namespace FarmASU.Farming.Animals
 
         private void SyncLinkedEggNest()
         {
+            // CoopEggNestInteractable now delegates directly to ChickenCoopController (PR #21).
             if (_linkedEggNest == null) _linkedEggNest = GetComponentInChildren<CoopEggNestInteractable>(true);
-            if (_linkedEggNest != null)
-            {
-                _linkedEggNest.SetChickenCount(CountSpecies(LivestockSpecies.Chicken));
-            }
         }
 
         private static bool TryConsumeOneItem(string itemId, InventoryController inv, FarmStorageManager storage)

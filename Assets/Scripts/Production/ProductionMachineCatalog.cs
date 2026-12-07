@@ -315,5 +315,132 @@ namespace FarmASU.Production
                 r.sharedMaterial = mat;
             }
         }
+
+        private static readonly Dictionary<string, Sprite> s_machineIcons = new Dictionary<string, Sprite>();
+
+        /// <summary>
+        /// Generates crisp stylized 64x64 rustic emblem icons for BuildMenuUI production building cards
+        /// (Yem Değirmeni, Fırın, Mandıra, Şeker Değirmeni) so cards are never blank.
+        /// </summary>
+        public static Sprite GetOrCreateMachineIcon(string machineId)
+        {
+            if (string.IsNullOrEmpty(machineId)) return null;
+            if (s_machineIcons.TryGetValue(machineId, out Sprite cached) && cached != null) return cached;
+
+            const int w = 64, h = 64;
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            Color32[] px = new Color32[w * h];
+            Color32 outline = new Color32(46, 26, 12, 255);
+
+            // Soft circular warm parchment medallion backdrop
+            DrawIconCircle(px, w, h, 32f, 32f, 29f, new Color32(78, 48, 24, 150));
+            DrawIconCircle(px, w, h, 32f, 32f, 26.5f, new Color32(236, 214, 174, 235));
+
+            if (machineId == FeedMillId)
+            {
+                // Rustic wooden windmill tower + red cap + crisp windmill blades
+                DrawIconRect(px, w, h, 22, 10, 42, 34, outline);
+                DrawIconRect(px, w, h, 24, 12, 40, 32, new Color32(174, 122, 70, 255));
+                DrawIconRect(px, w, h, 28, 12, 36, 21, new Color32(94, 58, 30, 255)); // door
+                DrawIconCircle(px, w, h, 32f, 35f, 11f, outline);
+                DrawIconCircle(px, w, h, 32f, 35f, 9f, new Color32(162, 68, 44, 255));
+                // Four diagonal white sails centered at (32, 37)
+                DrawIconLine(px, w, h, 14f, 55f, 50f, 19f, 3.2f, outline);
+                DrawIconLine(px, w, h, 14f, 19f, 50f, 55f, 3.2f, outline);
+                DrawIconLine(px, w, h, 15f, 54f, 49f, 20f, 1.9f, new Color32(246, 236, 208, 255));
+                DrawIconLine(px, w, h, 15f, 20f, 49f, 54f, 1.9f, new Color32(246, 236, 208, 255));
+                DrawIconCircle(px, w, h, 32f, 37f, 3.6f, new Color32(234, 184, 72, 255));
+            }
+            else if (machineId == BakeryId)
+            {
+                // Cozy stone bakery oven with terracotta roof, brick chimney & glowing fire hearth
+                DrawIconRect(px, w, h, 40, 36, 50, 54, outline);
+                DrawIconRect(px, w, h, 42, 38, 48, 52, new Color32(146, 68, 48, 255)); // chimney
+                DrawIconCircle(px, w, h, 46f, 56f, 3.5f, new Color32(244, 240, 234, 210)); // puff
+                DrawIconRect(px, w, h, 13, 12, 51, 36, outline);
+                DrawIconRect(px, w, h, 15, 14, 49, 34, new Color32(226, 204, 168, 255)); // body
+                DrawIconRect(px, w, h, 10, 33, 54, 42, outline);
+                DrawIconRect(px, w, h, 12, 35, 52, 40, new Color32(172, 70, 44, 255)); // roof
+                DrawIconCircle(px, w, h, 32f, 22f, 9f, outline);
+                DrawIconCircle(px, w, h, 32f, 22f, 7f, new Color32(236, 114, 28, 255)); // hearth fire
+                DrawIconCircle(px, w, h, 32f, 20f, 4.2f, new Color32(255, 214, 72, 255)); // bright flame
+            }
+            else if (machineId == DairyId)
+            {
+                // Whitewashed creamery with slate-blue gable roof + silver milk churn
+                DrawIconRect(px, w, h, 13, 12, 45, 34, outline);
+                DrawIconRect(px, w, h, 15, 14, 43, 32, new Color32(246, 242, 234, 255)); // walls
+                DrawIconRect(px, w, h, 10, 32, 48, 42, outline);
+                DrawIconRect(px, w, h, 12, 34, 46, 40, new Color32(66, 116, 164, 255)); // blue roof
+                DrawIconRect(px, w, h, 24, 14, 34, 26, new Color32(126, 86, 48, 255)); // door
+                // Milk churn right side
+                DrawIconRect(px, w, h, 43, 11, 56, 29, outline);
+                DrawIconRect(px, w, h, 45, 13, 54, 27, new Color32(204, 218, 232, 255));
+                DrawIconRect(px, w, h, 46, 28, 53, 34, outline);
+                DrawIconRect(px, w, h, 47, 29, 52, 33, new Color32(244, 248, 255, 255));
+            }
+            else // SugarMillId
+            {
+                // Timber sugar crusher with warm amber roof, brass rollers & green cane stalks
+                DrawIconRect(px, w, h, 14, 12, 50, 34, outline);
+                DrawIconRect(px, w, h, 16, 14, 48, 32, new Color32(168, 120, 74, 255)); // timber body
+                DrawIconRect(px, w, h, 10, 32, 54, 42, outline);
+                DrawIconRect(px, w, h, 12, 34, 52, 40, new Color32(206, 146, 46, 255)); // golden roof
+                // Twin brass crushing rollers
+                DrawIconCircle(px, w, h, 26f, 23f, 6.2f, outline);
+                DrawIconCircle(px, w, h, 26f, 23f, 4.6f, new Color32(236, 194, 76, 255));
+                DrawIconCircle(px, w, h, 38f, 23f, 6.2f, outline);
+                DrawIconCircle(px, w, h, 38f, 23f, 4.6f, new Color32(236, 194, 76, 255));
+                // Sugar cane stalks rising behind
+                DrawIconLine(px, w, h, 18f, 41f, 23f, 54f, 2.2f, new Color32(94, 168, 62, 255));
+                DrawIconLine(px, w, h, 25f, 41f, 29f, 55f, 2.2f, new Color32(124, 194, 74, 255));
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            Sprite spr = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+            s_machineIcons[machineId] = spr;
+            return spr;
+        }
+
+        private static void DrawIconRect(Color32[] px, int w, int h, int x0, int y0, int x1, int y1, Color32 col)
+        {
+            x0 = Mathf.Clamp(x0, 0, w - 1); x1 = Mathf.Clamp(x1, 0, w - 1);
+            y0 = Mathf.Clamp(y0, 0, h - 1); y1 = Mathf.Clamp(y1, 0, h - 1);
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                    px[y * w + x] = col;
+        }
+
+        private static void DrawIconCircle(Color32[] px, int w, int h, float cx, float cy, float r, Color32 col)
+        {
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(cx - r));
+            int x1 = Mathf.Min(w - 1, Mathf.CeilToInt(cx + r));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(cy - r));
+            int y1 = Mathf.Min(h - 1, Mathf.CeilToInt(cy + r));
+            float r2 = r * r;
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x - cx, dy = y - cy;
+                    if (dx * dx + dy * dy <= r2) px[y * w + x] = col;
+                }
+            }
+        }
+
+        private static void DrawIconLine(Color32[] px, int w, int h, float x0, float y0, float x1, float y1, float r, Color32 col)
+        {
+            int steps = Mathf.Max(8, Mathf.CeilToInt(Vector2.Distance(new Vector2(x0, y0), new Vector2(x1, y1)) * 2f));
+            for (int i = 0; i <= steps; i++)
+            {
+                float t = i / (float)steps;
+                DrawIconCircle(px, w, h, Mathf.Lerp(x0, x1, t), Mathf.Lerp(y0, y1, t), r, col);
+            }
+        }
     }
 }

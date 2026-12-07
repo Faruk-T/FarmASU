@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using FarmASU.Farming;
 using FarmASU.UI;
+using FarmASU.Farming.Animals;
 using UnityEditor;
 using UnityEngine;
 
@@ -86,19 +87,18 @@ namespace FarmASU.Editor
                 bool manifestNewer = !File.Exists(barnPrefabFile) ||
                     File.GetLastWriteTimeUtc(ManifestAssetPath) > File.GetLastWriteTimeUtc(barnPrefabFile);
                 Transform rampTr = barnCheck != null ? barnCheck.transform.Find("EntranceRamp") : null;
+                bool hasCustomBarnFbx = File.Exists(BarnPrefabSync.FbxAssetPath);
+                bool hasCustomAnimalBarnFbx = File.Exists(AnimalBarnPrefabSync.FbxAssetPath);
                 bool needsDoorUpgrade = barnCheck == null ||
                     ambarCheck == null ||
                     coopCheck == null ||
                     compostCheck == null ||
                     barnCheck.GetComponent<HingedDoorInteractable>() == null ||
-                    barnCheck.transform.localScale.x < 4.5f ||
-                    Mathf.Abs(ambarCheck.transform.localScale.x - 1.30f) > 0.05f ||
-                    ambarCheck.transform.Find("DoorFillTop") != null ||
+                    (!hasCustomAnimalBarnFbx && (barnCheck.transform.localScale.x < 4.5f || rampTr == null || rampTr.localScale.y > 0.10f)) ||
+                    (!hasCustomBarnFbx && (Mathf.Abs(ambarCheck.transform.localScale.x - 1.30f) > 0.05f || ambarCheck.transform.Find("DoorFillTop") != null)) ||
                     coopCheck.transform.localScale.x > 1.05f ||
                     coopCheck.transform.Find("NestBoxEggTrigger") == null ||
                     compostCheck.GetComponent<CompostBarrelInteractable>() == null ||
-                    rampTr == null ||
-                    rampTr.localScale.y > 0.10f ||
                     manifestNewer;
 
                 // Export if key prefabs are missing or haven't been upgraded with hinged doors yet
@@ -153,6 +153,36 @@ namespace FarmASU.Editor
             {
                 ManifestEntry entry = manifest.items[i];
                 if (entry == null || entry.hiddenFromCatalog || entry.id == "barn_custom_interior") continue;
+
+                // Preserve dedicated FBX-baked prefabs built by BarnPrefabSync & AnimalBarnPrefabSync
+                if (entry.id == "barn_custom" && File.Exists(BarnPrefabSync.FbxAssetPath))
+                {
+                    GameObject existingBarn = AssetDatabase.LoadAssetAtPath<GameObject>(BarnPrefabSync.PrefabAssetPath);
+                    if (existingBarn == null)
+                    {
+                        BarnPrefabSync.BuildAll(logAlways: false);
+                        existingBarn = AssetDatabase.LoadAssetAtPath<GameObject>(BarnPrefabSync.PrefabAssetPath);
+                    }
+                    if (existingBarn != null)
+                    {
+                        generatedPrefabs[entry.id] = existingBarn;
+                        continue;
+                    }
+                }
+                else if (entry.id == "animal_barn_custom" && File.Exists(AnimalBarnPrefabSync.FbxAssetPath))
+                {
+                    GameObject existingAnimalBarn = AssetDatabase.LoadAssetAtPath<GameObject>(AnimalBarnPrefabSync.PrefabAssetPath);
+                    if (existingAnimalBarn == null)
+                    {
+                        AnimalBarnPrefabSync.BuildAll(logAlways: false);
+                        existingAnimalBarn = AssetDatabase.LoadAssetAtPath<GameObject>(AnimalBarnPrefabSync.PrefabAssetPath);
+                    }
+                    if (existingAnimalBarn != null)
+                    {
+                        generatedPrefabs[entry.id] = existingAnimalBarn;
+                        continue;
+                    }
+                }
 
                 GameObject prefab = CreateSingleModelPrefab(entry, urpLit);
                 if (prefab != null) generatedPrefabs[entry.id] = prefab;
@@ -315,6 +345,11 @@ namespace FarmASU.Editor
                 AddBoxCol(root, "FrontRightCol", new Vector3(2.85f, 1.5f, 0.82f), new Vector3(1.00f, 3.0f, 0.22f), false);
                 blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(1.50f, 0.95f, 0.82f), new Vector3(1.64f, 1.85f, 0.22f), false));
                 AddBoxCol(root, "DoorInteractTrigger", new Vector3(1.50f, 1.00f, 1.25f), new Vector3(2.00f, 1.90f, 1.50f), true);
+
+                if (root.GetComponent<ChickenCoopController>() == null)
+                {
+                    root.AddComponent<ChickenCoopController>();
+                }
 
                 GameObject nestGo = new GameObject("NestBoxEggTrigger");
                 nestGo.transform.SetParent(root.transform, false);

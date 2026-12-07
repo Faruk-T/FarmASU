@@ -1,0 +1,16 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6ba94b86b7c22e9458e0b0a566090f95, type: 3}
+  m_Name: BarnAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.BarnAssetConfig
+  BarnPrefab: {fileID: 6394374096702975102, guid: cc3d6fee8c14ba44283d1376a0178b4b, type: 3}
+  WorldSize: {x: 7.2582254, y: 6.4343333, z: 11.302632}
