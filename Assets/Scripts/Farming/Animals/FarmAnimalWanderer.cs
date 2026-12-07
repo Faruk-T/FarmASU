@@ -19,6 +19,7 @@ namespace FarmASU.Farming.Animals
         private float _pauseTimer;
         private float _bobPhase;
         private CowProceduralAnimator _cowAnim;
+        private ChickenProceduralAnimator _chickenAnim;
         private BoxCollider _bodyBox;
         private Collider[] _selfColliders;
         private Vector3 _bodyHalfExtents = new Vector3(0.42f, 0.58f, 1.05f);
@@ -32,16 +33,30 @@ namespace FarmASU.Farming.Animals
             _moveSpeed = Mathf.Max(0.2f, moveSpeed);
         }
 
+        public void ResetHomeToCurrentPosition()
+        {
+            if (TrySampleWalkableFloorY(transform.position, isInitialSnap: true, out float floorY))
+            {
+                _groundedY = floorY;
+                _hasGroundedY = true;
+                transform.position = new Vector3(transform.position.x, _groundedY, transform.position.z);
+            }
+            _homeWorldPos = transform.position;
+            _targetWorldPos = _homeWorldPos;
+            _pauseTimer = Random.Range(0.4f, 1.6f);
+        }
+
         private void Start()
         {
             _cowAnim = GetComponent<CowProceduralAnimator>();
+            _chickenAnim = GetComponent<ChickenProceduralAnimator>();
             _bodyBox = GetComponent<BoxCollider>();
             _selfColliders = GetComponentsInChildren<Collider>(true);
 
             CacheBodyMetrics();
 
             // Immediately snap onto highest walkable floor (e.g. barn wooden floor Y=0.56f) and push clear of any walls!
-            if (TrySampleWalkableFloorY(transform.position, out float floorY))
+            if (TrySampleWalkableFloorY(transform.position, isInitialSnap: true, out float floorY))
             {
                 _groundedY = floorY;
                 _hasGroundedY = true;
@@ -56,7 +71,7 @@ namespace FarmASU.Farming.Animals
             ResolveWallPenetration(maxIterations: 4);
 
             // Re-sample floor after wall push-out so hooves stay flush on the floor
-            if (TrySampleWalkableFloorY(transform.position, out float postFloorY))
+            if (TrySampleWalkableFloorY(transform.position, isInitialSnap: true, out float postFloorY))
             {
                 _groundedY = postFloorY;
                 transform.position = new Vector3(transform.position.x, _groundedY, transform.position.z);
@@ -103,7 +118,7 @@ namespace FarmASU.Farming.Animals
             // Continuously enforce wall/closed-gate containment so nose, body, and tail NEVER clip outside
             ResolveWallPenetration(maxIterations: 2);
 
-            if (TrySampleWalkableFloorY(transform.position, out float curFloorY))
+            if (TrySampleWalkableFloorY(transform.position, isInitialSnap: false, out float curFloorY))
             {
                 _groundedY = _hasGroundedY ? Mathf.Lerp(_groundedY, curFloorY, Time.deltaTime * 12f) : curFloorY;
                 _hasGroundedY = true;
@@ -150,14 +165,15 @@ namespace FarmASU.Farming.Animals
             }
 
             float nextY = _groundedY;
-            if (TrySampleWalkableFloorY(nextPos, out float nextFloorY))
+            if (TrySampleWalkableFloorY(nextPos, isInitialSnap: false, out float nextFloorY))
             {
                 _groundedY = Mathf.Lerp(_groundedY, nextFloorY, Time.deltaTime * 12f);
                 nextY = _groundedY;
             }
 
             float bobY = 0f;
-            if (_cowAnim == null || !_cowAnim.HasValidRig)
+            bool hasSkeletalAnim = (_cowAnim != null && _cowAnim.HasValidRig) || (_chickenAnim != null && _chickenAnim.HasValidRig);
+            if (!hasSkeletalAnim)
             {
                 _bobPhase += Time.deltaTime * _bobFrequency;
                 bobY = Mathf.Abs(Mathf.Sin(_bobPhase)) * _bobAmplitude;
@@ -282,16 +298,19 @@ namespace FarmASU.Farming.Animals
 
         private bool HasSafeFloorAt(Vector3 worldPos, float referenceY)
         {
-            if (!TrySampleWalkableFloorY(worldPos, out float sampledY)) return false;
+            if (!TrySampleWalkableFloorY(worldPos, isInitialSnap: false, out float sampledY)) return false;
             // Prevent animals from stepping off elevated barn foundations or sudden drops
             return Mathf.Abs(sampledY - referenceY) <= 0.35f;
         }
 
-        private bool TrySampleWalkableFloorY(Vector3 worldPos, out float floorY)
+        private bool TrySampleWalkableFloorY(Vector3 worldPos, bool isInitialSnap, out float floorY)
         {
-            // Cast downward from well above hoof height (1.65m up) so cows spawned under a 0.56m barn floor snap UP onto it!
-            Vector3 origin = new Vector3(worldPos.x, worldPos.y + 1.65f, worldPos.z);
-            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 4.5f, ~0, QueryTriggerInteraction.Ignore);
+            // During normal walking, cast from low knee height (+0.42m) so chickens NEVER snap up onto overhead
+            // coop shelves or other animals' BoxColliders (eliminating the up-and-down bounce bug inside coops!).
+            float castHeight = isInitialSnap ? 1.15f : 0.42f;
+            float maxStepUp = isInitialSnap ? 0.90f : 0.30f;
+            Vector3 origin = new Vector3(worldPos.x, worldPos.y + castHeight, worldPos.z);
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, castHeight + 2.5f, ~0, QueryTriggerInteraction.Ignore);
 
             float bestFloorY = float.MinValue;
             bool found = false;
@@ -302,8 +321,18 @@ namespace FarmASU.Farming.Animals
                 if (h.collider == null || IsSelfCollider(h.collider)) continue;
                 if (h.normal.y < 0.72f) continue;
 
-                // Skip roofs/lofts way above the cow's head (> 1.15m above current feet)
-                if (h.point.y > worldPos.y + 1.15f) continue;
+                // NEVER stand on top of another animal or the player!
+                if (h.collider.GetComponentInParent<FarmAnimalWanderer>() != null) continue;
+                if (h.collider.CompareTag("Player")) continue;
+
+                // Only accept genuine walkable ground/floor/ramp surfaces (never walls, fences, or overhead nest boxes)
+                bool isTerrain = h.collider is TerrainCollider;
+                string n = h.collider.gameObject.name;
+                bool isFloorOrRamp = n.IndexOf("Floor", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                     n.IndexOf("Ramp", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!isTerrain && !isFloorOrRamp) continue;
+
+                if (h.point.y > worldPos.y + maxStepUp) continue;
 
                 if (h.point.y > bestFloorY)
                 {

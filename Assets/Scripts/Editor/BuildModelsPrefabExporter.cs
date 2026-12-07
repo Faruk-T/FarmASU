@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using FarmASU.Farming;
 using FarmASU.UI;
+using FarmASU.Farming.Animals;
 using UnityEditor;
 using UnityEngine;
 
@@ -344,6 +345,11 @@ namespace FarmASU.Editor
                 AddBoxCol(root, "FrontRightCol", new Vector3(2.85f, 1.5f, 0.82f), new Vector3(1.00f, 3.0f, 0.22f), false);
                 blockers.Add(AddBoxCol(root, "DoorBlocker", new Vector3(1.50f, 0.95f, 0.82f), new Vector3(1.64f, 1.85f, 0.22f), false));
                 AddBoxCol(root, "DoorInteractTrigger", new Vector3(1.50f, 1.00f, 1.25f), new Vector3(2.00f, 1.90f, 1.50f), true);
+
+                if (root.GetComponent<ChickenCoopController>() == null)
+                {
+                    root.AddComponent<ChickenCoopController>();
+                }
 
                 GameObject nestGo = new GameObject("NestBoxEggTrigger");
                 nestGo.transform.SetParent(root.transform, false);

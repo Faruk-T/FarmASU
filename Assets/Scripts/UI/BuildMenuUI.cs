@@ -1043,7 +1043,7 @@ namespace FarmASU.UI
                 ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
-            bool allowIndoorFloor = _selectedBuildItem.Id == "farm_cow";
+            bool allowIndoorFloor = _selectedBuildItem.Id == "farm_cow" || _selectedBuildItem.Id == "farm_chicken";
             float maxReach = PlacementReach.GetMaxReachForSize(_selectedBuildItem.WorldSize);
             float minClearance = allowIndoorFloor ? 0f : PlacementReach.GetMinClearanceForSize(_selectedBuildItem.WorldSize);
             Vector3 rawSurfacePt = allowIndoorFloor
@@ -1439,7 +1439,7 @@ namespace FarmASU.UI
 
             Vector3 spawnPos = skipResnap ? rawPos : SnapPositionForItem(rawPos, _selectedBuildItem);
             Vector3 groundNormal;
-            if (_selectedBuildItem.Id == "farm_cow" && TrySampleWalkableFloor(spawnPos, rawPos.y, out Vector3 floorPos, out groundNormal))
+            if ((_selectedBuildItem.Id == "farm_cow" || _selectedBuildItem.Id == "farm_chicken") && TrySampleWalkableFloor(spawnPos, rawPos.y, out Vector3 floorPos, out groundNormal))
             {
                 spawnPos = floorPos;
             }
@@ -1504,8 +1504,8 @@ namespace FarmASU.UI
                 PlayerController player = FindAnyObjectByType<PlayerController>();
                 if (player != null)
                 {
-                    float minClearance = _selectedBuildItem.Id == "farm_cow"
-                        ? 0.65f
+                    float minClearance = (_selectedBuildItem.Id == "farm_cow" || _selectedBuildItem.Id == "farm_chicken")
+                        ? 0.55f
                         : Mathf.Max(1.1f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.52f);
                     Vector2 pXZ = new Vector2(player.transform.position.x, player.transform.position.z);
                     Vector2 sXZ = new Vector2(spawnPos.x, spawnPos.z);
@@ -1533,7 +1533,7 @@ namespace FarmASU.UI
                 GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
                 placedPrefab.name = $"Built_{_selectedBuildItem.DisplayName}";
                 placedPrefab.SetActive(true);
-                bool skipTerrainSkirt = alignToSlope || _selectedBuildItem.Id == "farm_cow";
+                bool skipTerrainSkirt = alignToSlope || _selectedBuildItem.Id == "farm_cow" || _selectedBuildItem.Id == "farm_chicken";
                 GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, skipTerrainSkirt);
                 AttachStructureInteractionIfApplicable(placedPrefab, _selectedBuildItem.Id);
                 AttachRemovableMetadata(placedPrefab, _selectedBuildItem);
@@ -2477,8 +2477,9 @@ namespace FarmASU.UI
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.AppleTreeSpec);
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.CherryTreeSpec);
 
-            // Register custom 3D Cow ("İnek") under HAYVANLAR (Animals)
+            // Register custom 3D Cow ("İnek") & Chicken ("Tavuk") under HAYVANLAR (Animals)
             EnsureCowBuildEntry(catalogList);
+            EnsureChickenBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -2523,6 +2524,7 @@ namespace FarmASU.UI
                     case "chicken_coop_custom": def.GoldCost = 160; break;
                     case "animal_barn_custom": def.GoldCost = 320; break;
                     case "farm_cow": def.GoldCost = 120; break;
+                    case "farm_chicken": def.GoldCost = 45; break;
                     case "barn_custom": def.GoldCost = 260; break;
                     case "silo": def.GoldCost = 240; break;
                     case FruitTreeCatalog.AppleTreeId: def.GoldCost = FruitTreeCatalog.AppleTreeSpec.BuildGoldCost; break;
@@ -2754,6 +2756,49 @@ namespace FarmASU.UI
             existing.IsUserAddedModel = true;
         }
 
+        private void EnsureChickenBuildEntry(List<BuildItemDef> catalogList)
+        {
+            ChickenAssetConfig chickenCfg = Resources.Load<ChickenAssetConfig>("Environment/ChickenAssetConfig");
+            if (chickenCfg == null || chickenCfg.ChickenPrefab == null) return;
+
+            GameObject template = Instantiate(chickenCfg.ChickenPrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_farm_chicken";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            template.SetActive(false);
+
+            Vector3 size = chickenCfg.WorldSize.sqrMagnitude > 0.02f
+                ? chickenCfg.WorldSize
+                : new Vector3(0.32f, 0.58f, 0.56f);
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == "farm_chicken")
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = "farm_chicken";
+            existing.DisplayName = "Tavuk";
+            existing.Category = BuildCategory.Animals;
+            existing.Icon = chickenCfg.ChickenIcon;
+            existing.GoldCost = 45;
+            existing.WorldSize = size;
+            existing.StructureColor = new Color32(218, 178, 132, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
+        }
+
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
         {
             for (int d = 0; d < doors.Length; d++)
@@ -2895,6 +2940,11 @@ namespace FarmASU.UI
                 AddBoxCol(target, "FrontRightCol", new Vector3(2.85f, 1.5f, 0.82f), new Vector3(1.00f, 3.0f, 0.22f), false);
                 blockers.Add(AddBoxCol(target, "DoorBlocker", new Vector3(1.50f, 0.95f, 0.82f), new Vector3(1.64f, 1.85f, 0.22f), false));
                 AddBoxCol(target, "DoorInteractTrigger", new Vector3(1.50f, 1.00f, 1.25f), new Vector3(2.00f, 1.90f, 1.50f), true);
+
+                if (target.GetComponent<ChickenCoopController>() == null)
+                {
+                    target.AddComponent<ChickenCoopController>();
+                }
 
                 // Egg-collection-only trigger at the rear/side nesting box ("folluk kapısı")
                 GameObject nestGo = new GameObject("NestBoxEggTrigger");
@@ -3056,6 +3106,24 @@ namespace FarmASU.UI
 
                     FarmAnimalPen pen = trigGo.AddComponent<FarmAnimalPen>();
                     pen.Configure(cowDef, 1);
+                }
+            }
+            else if (itemId == "farm_chicken")
+            {
+                FarmAnimalWanderer wander = instance.GetComponent<FarmAnimalWanderer>();
+                if (wander == null) wander = instance.AddComponent<FarmAnimalWanderer>();
+                wander.Configure(2.4f, 0.72f);
+
+                if (instance.GetComponent<ChickenCoopAI>() == null)
+                {
+                    instance.AddComponent<ChickenCoopAI>();
+                }
+            }
+            else if (itemId == "chicken_coop_custom")
+            {
+                if (instance.GetComponent<ChickenCoopController>() == null)
+                {
+                    instance.AddComponent<ChickenCoopController>();
                 }
             }
             else if (itemId == "silo")

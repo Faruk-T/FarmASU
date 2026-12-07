@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
@@ -10,245 +8,105 @@ namespace FarmASU.Farming
 {
     /// <summary>
     /// Attached to the rear/side nesting box ("folluk kapısı") of chicken_coop_custom.
-    /// Provides ONLY egg collection interaction — never adds chickens on approach.
-    /// Egg production rate scales proportionally with the number of chickens inside the coop;
-    /// if there are 0 chickens inside, no eggs are produced or collected.
+    /// Delegates egg production (1 egg per paired chicken every 10 in-game hours while Feed & Water > 0)
+    /// to ChickenCoopController on the parent coop root, auto-registers the "egg" ItemDefinition if missing,
+    /// and lets the player collect eggs with [E].
     /// </summary>
     public class CoopEggNestInteractable : MonoBehaviour, IInteractable
     {
         public const string EggItemId = "egg";
 
-        [Header("Coop Egg Production")]
-        [Tooltip("Number of chickens currently assigned to this coop (0 = no egg production).")]
-        [Min(0)]
-        [SerializeField] private int _chickenCount = 0;
+        private static ItemDefinition s_runtimeEggItem;
+        private static Sprite s_runtimeEggIcon;
 
-        [Tooltip("Real-time seconds required for 1 chicken to lay 1 egg. Multiple chickens scale linearly.")]
-        [Min(5f)]
-        [SerializeField] private float _secondsPerEggPerChicken = 60f;
+        private ChickenCoopController _coop;
 
-        [Tooltip("Maximum eggs stored per chicken before collection is required.")]
-        [Min(1)]
-        [SerializeField] private int _maxStoredEggsPerChicken = 6;
-
-        [Header("Interior Chicken Detection (Relative to Coop Root)")]
-        [SerializeField] private Vector3 _coopInteriorCenterLocal = new Vector3(0f, 1.0f, -0.55f);
-        [SerializeField] private Vector3 _coopInteriorHalfExtents = new Vector3(3.10f, 1.60f, 1.75f);
-
-        private int _pendingEggs;
-        private float _eggProgress;
-        private int _detectedPhysicalChickens;
-        private float _scanCooldown;
-        private bool _subscribedToTick;
-
-        public int EffectiveChickenCount => Mathf.Max(_chickenCount, _detectedPhysicalChickens);
-        public int PendingEggs => _pendingEggs;
+        public int EffectiveChickenCount => EnsureCoop() != null ? _coop.PairedChickenCount : 0;
+        public int PendingEggs => EnsureCoop() != null ? _coop.PendingEggs : 0;
 
         public string InteractionPrompt
         {
             get
             {
-                int chickens = EffectiveChickenCount;
+                ChickenCoopController coop = EnsureCoop();
+                if (coop == null) return "Folluk — Yumurtaları Topla";
+
+                int chickens = coop.PairedChickenCount;
+                int feedPct = Mathf.RoundToInt(coop.FeedLevel * 100f);
+                int waterPct = Mathf.RoundToInt(coop.WaterLevel * 100f);
+
                 if (chickens <= 0)
                 {
-                    return "Folluk — Yumurtaları Topla (Tavuk Yok)";
+                    return "Folluk — Tavuk Yok (Kümese Tavuk Ekle)";
                 }
 
-                if (_pendingEggs > 0)
+                if (coop.PendingEggs > 0)
                 {
-                    return $"Folluk — Yumurtaları Topla ({_pendingEggs} Yumurta)";
+                    return $"Folluk — {coop.PendingEggs} Yumurta Topla ({chickens} Tavuk • Yem %{feedPct} • Su %{waterPct})";
                 }
 
-                return $"Folluk — Yumurtaları Topla ({chickens} Tavuk Üretiyor)";
+                if (!coop.HasFeedAndWater)
+                {
+                    string missing = (feedPct <= 0 && waterPct <= 0) ? "Yem ve Su Bitti!" : (feedPct <= 0 ? "Yem Bitti!" : "Su Bitti!");
+                    return $"Folluk — {missing} (Önce Kümes İçinden Doldur)";
+                }
+
+                float remHours = coop.HoursUntilNextEgg;
+                string remLabel = remHours >= 1f
+                    ? $"{remHours:0.0} sa"
+                    : $"{Mathf.Max(1, Mathf.RoundToInt(remHours * 60f))} dk";
+                return $"Folluk — {chickens} Tavuk Üretiyor ({remLabel} kaldı • Yem %{feedPct} • Su %{waterPct})";
             }
         }
 
-        public void SetChickenCount(int count)
+        private void Awake()
         {
-            _chickenCount = Mathf.Max(0, count);
-            if (EffectiveChickenCount <= 0)
-            {
-                _eggProgress = 0f;
-            }
-        }
-
-        public void AddChickens(int delta)
-        {
-            SetChickenCount(_chickenCount + delta);
-        }
-
-        private void OnEnable()
-        {
-            SubscribeTick();
+            EnsureEggItemRegistered();
+            EnsureCoop();
         }
 
         private void Start()
         {
-            SubscribeTick();
-            RefreshDetectedChickens();
+            EnsureEggItemRegistered();
+            EnsureCoop();
         }
 
-        private void OnDisable()
+        private ChickenCoopController EnsureCoop()
         {
-            UnsubscribeTick();
-        }
-
-        private void Update()
-        {
-            if (!Application.isPlaying) return;
-
-            _scanCooldown -= Time.deltaTime;
-            if (_scanCooldown <= 0f)
-            {
-                _scanCooldown = 1.0f;
-                RefreshDetectedChickens();
-            }
-
-            if (!_subscribedToTick)
-            {
-                AdvanceProduction(Time.deltaTime);
-            }
-        }
-
-        private void SubscribeTick()
-        {
-            if (!Application.isPlaying || _subscribedToTick) return;
-            FarmTickManager tick = FarmTickManager.EnsureInstance();
-            if (tick != null)
-            {
-                tick.OnFarmTick -= HandleFarmTick;
-                tick.OnFarmTick += HandleFarmTick;
-                _subscribedToTick = true;
-            }
-        }
-
-        private void UnsubscribeTick()
-        {
-            if (!_subscribedToTick) return;
-            FarmTickManager tick = FarmTickManager.Instance;
-            if (tick != null)
-            {
-                tick.OnFarmTick -= HandleFarmTick;
-            }
-            _subscribedToTick = false;
-        }
-
-        private void HandleFarmTick(float deltaSeconds)
-        {
-            AdvanceProduction(deltaSeconds);
-        }
-
-        private void AdvanceProduction(float deltaSeconds)
-        {
-            if (deltaSeconds <= 0f) return;
-
-            int chickens = EffectiveChickenCount;
-            if (chickens <= 0)
-            {
-                _eggProgress = 0f;
-                return;
-            }
-
-            int maxEggs = Mathf.Max(1, chickens * Mathf.Max(1, _maxStoredEggsPerChicken));
-            if (_pendingEggs >= maxEggs)
-            {
-                _eggProgress = 0f;
-                return;
-            }
-
-            float eggsPerSecond = chickens / Mathf.Max(5f, _secondsPerEggPerChicken);
-            _eggProgress += deltaSeconds * eggsPerSecond;
-
-            while (_eggProgress >= 1f && _pendingEggs < maxEggs)
-            {
-                _eggProgress -= 1f;
-                _pendingEggs++;
-            }
-        }
-
-        private void RefreshDetectedChickens()
-        {
+            if (_coop != null) return _coop;
             Transform coopRoot = transform.parent != null ? transform.parent : transform;
-            Vector3 worldCenter = coopRoot.TransformPoint(_coopInteriorCenterLocal);
-            Vector3 lossy = coopRoot.lossyScale;
-            Vector3 worldHalf = new Vector3(
-                _coopInteriorHalfExtents.x * Mathf.Abs(lossy.x),
-                _coopInteriorHalfExtents.y * Mathf.Abs(lossy.y),
-                _coopInteriorHalfExtents.z * Mathf.Abs(lossy.z));
-
-            Collider[] hits = Physics.OverlapBox(worldCenter, worldHalf, coopRoot.rotation, ~0, QueryTriggerInteraction.Collide);
-            var countedRoots = new HashSet<Transform>();
-            for (int i = 0; i < hits.Length; i++)
+            _coop = coopRoot.GetComponent<ChickenCoopController>();
+            if (_coop == null && Application.isPlaying)
             {
-                Collider col = hits[i];
-                if (col == null) continue;
-                if (col.transform == coopRoot || col.transform.IsChildOf(coopRoot))
-                {
-                    // Only count explicit chicken children, not coop walls/doors/triggers
-                    if (!IsChickenObject(col.gameObject)) continue;
-                }
-
-                FarmAnimalWanderer wanderer = col.GetComponentInParent<FarmAnimalWanderer>();
-                if (wanderer != null)
-                {
-                    if (IsChickenName(wanderer.gameObject.name))
-                    {
-                        countedRoots.Add(wanderer.transform);
-                    }
-                    continue;
-                }
-
-                if (IsChickenObject(col.gameObject))
-                {
-                    countedRoots.Add(col.transform.root);
-                }
+                _coop = coopRoot.gameObject.AddComponent<ChickenCoopController>();
             }
-
-            _detectedPhysicalChickens = countedRoots.Count;
+            return _coop;
         }
 
-        private static bool IsChickenObject(GameObject go)
-        {
-            if (go == null) return false;
-            string n = go.name;
-            if (n.IndexOf("coop", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("kumes", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("kümes", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("nest", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                n.IndexOf("folluk", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                return false;
-            }
-            return IsChickenName(n);
-        }
-
-        private static bool IsChickenName(string name)
-        {
-            if (string.IsNullOrEmpty(name)) return false;
-            return name.IndexOf("chicken", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   name.IndexOf("tavuk", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                   name.IndexOf("hen", StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        public bool CanInteract(GameObject interactor)
-        {
-            return true;
-        }
+        public bool CanInteract(GameObject interactor) => true;
 
         public void Interact(GameObject interactor)
         {
-            RefreshDetectedChickens();
+            ChickenCoopController coop = EnsureCoop();
+            if (coop == null) return;
 
-            int chickens = EffectiveChickenCount;
+            int chickens = coop.PairedChickenCount;
             if (chickens <= 0)
             {
-                ToastNotificationUI.Show("Kümeste tavuk yok! Tavuk olmadan yumurta toplanamaz.", ToastType.Warning);
+                ToastNotificationUI.Show("Bu kümese bağlı tavuk yok! HAYVANLAR menüsünden tavuk yerleştir.", ToastType.Warning);
                 return;
             }
 
-            if (_pendingEggs <= 0)
+            if (coop.PendingEggs <= 0)
             {
-                ToastNotificationUI.Show($"Henüz toplanacak yumurta yok ({chickens} tavuk üretiyor).", ToastType.Info);
+                if (!coop.HasFeedAndWater)
+                {
+                    ToastNotificationUI.Show("Kümesin yemi veya suyu bitmiş! Yumurta üretimi için içerideki yemlik ve suluğu doldur.", ToastType.Warning);
+                }
+                else
+                {
+                    ToastNotificationUI.Show($"Henüz toplanacak yumurta yok ({chickens} tavuk üretiyor, ~{coop.HoursUntilNextEgg:0.0} oyun saati kaldı).", ToastType.Info);
+                }
                 return;
             }
 
@@ -259,36 +117,132 @@ namespace FarmASU.Farming
                 return;
             }
 
-            ItemDefinition eggDef = ResolveEggDefinition();
+            ItemDefinition eggDef = EnsureEggItemRegistered();
             if (eggDef == null)
             {
-                ToastNotificationUI.Show("Yumurta eşya tanımı (egg) bulunamadı!", ToastType.Warning);
+                ToastNotificationUI.Show("Yumurta eşya tanımı (egg) oluşturulamadı!", ToastType.Warning);
                 return;
             }
 
-            int unadded = inventory.TryAddItem(eggDef, _pendingEggs);
-            int collected = _pendingEggs - unadded;
+            int available = coop.PendingEggs;
+            int unadded = inventory.TryAddItem(eggDef, available);
+            int collected = available - unadded;
             if (collected <= 0)
             {
                 ToastNotificationUI.Show("Çanta dolu! Önce çantanda yer açmalısın.", ToastType.Warning);
                 return;
             }
 
-            _pendingEggs -= collected;
+            coop.CollectPendingEggs(collected);
             FarmProgressionManager.EnsureInstance()?.AddXP(collected * 2);
             ToastNotificationUI.Show($"Folluktan +{collected} {eggDef.DisplayName} toplandı!", ToastType.Success, eggDef.Icon);
         }
 
-        private static ItemDefinition ResolveEggDefinition()
+        /// <summary>
+        /// Guarantees that the "egg" ("Yumurta") ItemDefinition exists and is registered in ItemDatabase
+        /// with a crisp egg icon sprite so collecting, inventory, barn storage, and selling always work.
+        /// </summary>
+        public static ItemDefinition EnsureEggItemRegistered()
         {
-            ItemDatabase db = Resources.Load<ItemDatabase>("ItemDatabase");
-            if (db == null)
+            ItemDatabase db = ResolveDatabase();
+            if (db != null)
             {
-                HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
-                if (hb != null) db = hb.ItemDatabase;
+                ItemDefinition existing = db.GetItem(EggItemId);
+                if (existing != null)
+                {
+                    return existing;
+                }
             }
 
-            return db != null ? db.GetItem(EggItemId) : null;
+            if (s_runtimeEggItem == null)
+            {
+                s_runtimeEggItem = ScriptableObject.CreateInstance<ItemDefinition>();
+                s_runtimeEggItem.name = "Item_egg";
+                s_runtimeEggItem.Initialize(
+                    EggItemId,
+                    "Yumurta",
+                    99,
+                    GetOrCreateEggIcon(),
+                    null,
+                    ItemCategory.AnimalProduct,
+                    "Tavuk kümesinden toplanmış taze köy yumurtası.",
+                    22);
+            }
+
+            if (db != null)
+            {
+                db.RegisterRuntimeItem(s_runtimeEggItem);
+            }
+
+            return s_runtimeEggItem;
+        }
+
+        private static ItemDatabase ResolveDatabase()
+        {
+            ItemDatabase db = Resources.Load<ItemDatabase>("ItemDatabase");
+            if (db != null) return db;
+
+            HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+            if (hb != null && hb.ItemDatabase != null) return hb.ItemDatabase;
+
+            ItemDatabase[] all = Resources.FindObjectsOfTypeAll<ItemDatabase>();
+            return all != null && all.Length > 0 ? all[0] : null;
+        }
+
+        private static Sprite GetOrCreateEggIcon()
+        {
+            if (s_runtimeEggIcon != null) return s_runtimeEggIcon;
+
+            const int size = 64;
+            Texture2D tex = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            Color clear = new Color(0f, 0f, 0f, 0f);
+            Color shellLight = new Color(0.99f, 0.96f, 0.88f, 1f);
+            Color shellBase = new Color(0.93f, 0.86f, 0.74f, 1f);
+            Color shellShade = new Color(0.76f, 0.65f, 0.50f, 1f);
+            Color outline = new Color(0.45f, 0.34f, 0.22f, 1f);
+
+            float cx = size * 0.5f;
+            float cy = size * 0.48f;
+
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float ny = (y - cy) / (size * 0.38f); // -1 bottom .. +1 top
+                    // Taper narrower toward the top (+ny) for authentic ovoid egg silhouette
+                    float taper = Mathf.Lerp(1.06f, 0.72f, (ny + 1f) * 0.5f);
+                    float nx = (x - cx) / (size * 0.28f * taper);
+                    float r2 = nx * nx + ny * ny;
+
+                    if (r2 > 1.08f)
+                    {
+                        tex.SetPixel(x, y, clear);
+                    }
+                    else if (r2 > 0.92f)
+                    {
+                        tex.SetPixel(x, y, outline);
+                    }
+                    else
+                    {
+                        float shadeT = Mathf.Clamp01((nx * 0.45f - ny * 0.35f + 0.5f));
+                        Color col = Color.Lerp(shellBase, shellShade, shadeT * 0.65f);
+                        // Soft glossy top-left highlight
+                        float hx = (nx + 0.32f);
+                        float hy = (ny - 0.30f);
+                        float hl = Mathf.Exp(-(hx * hx + hy * hy) * 5.5f);
+                        col = Color.Lerp(col, shellLight, hl * 0.85f);
+                        tex.SetPixel(x, y, col);
+                    }
+                }
+            }
+
+            tex.Apply();
+            s_runtimeEggIcon = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 64f);
+            s_runtimeEggIcon.name = "Icon_egg";
+            return s_runtimeEggIcon;
         }
     }
 }

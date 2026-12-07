@@ -27,6 +27,7 @@ namespace FarmASU.Editor
         private const string LegacyCoopPrefabPath = "Assets/Aletheia/Prefabs/coop.prefab";
         private const string CustomAnimalBarnPrefabPath = "Assets/Prefabs/Buildings/animal_barn_custom.prefab";
         private const string CustomCowPrefabPath = "Assets/Prefabs/Animals/cow_custom.prefab";
+        private const string CustomChickenPrefabPath = "Assets/Prefabs/Animals/chicken_custom.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
@@ -307,6 +308,10 @@ namespace FarmASU.Editor
                     animal.transform.localPosition = localPos;
                     FarmAnimalWanderer wander = animal.AddComponent<FarmAnimalWanderer>();
                     wander.Configure(kind == AnimalVisualKind.Cow ? 0.65f : 1.1f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
+                    if (kind == AnimalVisualKind.Chicken && animal.GetComponent<ChickenCoopAI>() == null)
+                    {
+                        animal.AddComponent<ChickenCoopAI>();
+                    }
                 }
 
                 return;
@@ -426,6 +431,15 @@ namespace FarmASU.Editor
 
             if (kind == AnimalVisualKind.Chicken)
             {
+                GameObject chickenPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CustomChickenPrefabPath);
+                if (chickenPrefab != null)
+                {
+                    Object.DestroyImmediate(go);
+                    GameObject chickenInst = (GameObject)PrefabUtility.InstantiatePrefab(chickenPrefab);
+                    chickenInst.name = name;
+                    return chickenInst;
+                }
+
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.28f, 0f), new Vector3(0.36f, 0.32f, 0.44f), new Color32(246, 240, 224, 255));
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.46f, 0.22f), new Vector3(0.20f, 0.20f, 0.20f), new Color32(246, 240, 224, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.56f, 0.22f), new Vector3(0.06f, 0.08f, 0.12f), new Color32(204, 48, 38, 255));
