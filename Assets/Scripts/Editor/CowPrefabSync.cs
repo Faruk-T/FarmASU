@@ -28,8 +28,8 @@ namespace FarmASU.Editor
         public const string ConfigAssetPath = ConfigFolder + "/CowAssetConfig.asset";
         public const string CowDefinitionPath = "Assets/Data/Farming/Animals/Animal_Cow.asset";
 
-        private const int PrefabVersion = 3;
-        private const float CowModelScale = 0.76f;
+        private const int PrefabVersion = 5;
+        private const float CowModelScale = 0.78f;
         private const string VersionPrefKey = "FarmASU_NewCowPrefabVersion";
 
         [InitializeOnLoadMethod]
@@ -88,16 +88,19 @@ namespace FarmASU.Editor
                 visual.transform.localScale = Vector3.one * CowModelScale;
 
                 // Strictly align to cardinal axes (0 deg tilt):
-                // UP (+Y): Ear minus Front Hoof; FORWARD (+Z): Nostril minus Udder (cow walks head-first!)
-                Vector3? hoofPos = GetLandmarkCenter(root.transform, visual.transform, "Leg_FL_Hoof_0");
-                Vector3? earPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Ear_L");
-                Vector3? nostrilPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Nostril_L");
+                // UP (+Y): Ear minus Front Hoof; FORWARD (+Z): Muzzle minus Udder (cow walks head-first!)
+                Vector3? hoofPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Hoof_Leg_Front_Left")
+                                   ?? GetLandmarkCenter(root.transform, visual.transform, "Leg_FL_Hoof_0");
+                Vector3? earPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Ear_Left")
+                                  ?? GetLandmarkCenter(root.transform, visual.transform, "Cow_Ear_L");
+                Vector3? frontPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Muzzle_Pad")
+                                    ?? GetLandmarkCenter(root.transform, visual.transform, "Cow_Nostril_L");
                 Vector3? udderPos = GetLandmarkCenter(root.transform, visual.transform, "Cow_Udder");
 
-                if (hoofPos.HasValue && earPos.HasValue && nostrilPos.HasValue && udderPos.HasValue)
+                if (hoofPos.HasValue && earPos.HasValue && frontPos.HasValue && udderPos.HasValue)
                 {
                     Vector3 snappedUp = SnapToCardinalAxis(earPos.Value - hoofPos.Value);
-                    Vector3 rawFront = nostrilPos.Value - udderPos.Value;
+                    Vector3 rawFront = frontPos.Value - udderPos.Value;
                     rawFront -= Vector3.Dot(rawFront, snappedUp) * snappedUp;
                     Vector3 snappedFront = SnapToCardinalAxis(rawFront);
                     if (Mathf.Abs(Vector3.Dot(snappedFront, snappedUp)) > 0.5f)
@@ -167,8 +170,14 @@ namespace FarmASU.Editor
                     bodyCol.size = new Vector3(0.64f, 1.15f, 2.05f);
                 }
 
-                // Attach realistic skeletal walking & idle animator
+                // Attach realistic skeletal walking/grazing animator & interactive CowBarnAI ("Ahıra Gönder" + Milk/Feed menu)
                 root.AddComponent<CowProceduralAnimator>();
+                root.AddComponent<CowBarnAI>();
+
+                BoxCollider interactTrig = root.AddComponent<BoxCollider>();
+                interactTrig.isTrigger = true;
+                interactTrig.center = new Vector3(0f, 0.80f, 0f);
+                interactTrig.size = new Vector3(1.65f, 1.65f, 2.55f);
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
                 if (savedPrefab == null)
@@ -205,16 +214,22 @@ namespace FarmASU.Editor
 
             Texture2D holsteinTex = AssetDatabase.LoadAssetAtPath<Texture2D>(AlbedoAssetPath);
 
-            map["Mat_Holstein_V11"] = SaveLitMat(urpLit, "Mat_Holstein_V11", Color.white, holsteinTex, 0.0f, 0.35f);
+            // güncelinek.blend Cycles-baked Holstein coat + layered keratin hooves
+            Material matCoat = SaveLitMat(urpLit, "Mat_Holstein_Coat", Color.white, holsteinTex, 0.0f, 0.28f);
+            map["Mat_Holstein_Coat.001"] = matCoat;
+            map["Mat_Holstein_Coat"] = matCoat;
+            map["Mat_Holstein_V11"] = matCoat;
+
+            map["Mat_Cow_Hoof"] = SaveLitMat(urpLit, "Mat_Cow_Hoof", Color.white, holsteinTex, 0.0f, 0.55f);
+            map["Mat_Cow_Muzzle"] = SaveLitMat(urpLit, "Mat_Cow_Muzzle", LinearToGamma(0.58f, 0.35f, 0.34f), null, 0.0f, 0.70f);
+            map["Mat_Cow_Udder"] = SaveLitMat(urpLit, "Mat_Cow_Udder", LinearToGamma(0.78f, 0.57f, 0.53f), null, 0.0f, 0.48f);
+            map["Mat_Cow_Eye"] = SaveLitMat(urpLit, "Mat_Cow_Eye", LinearToGamma(0.022f, 0.012f, 0.008f), null, 0.0f, 0.98f);
+            map["Mat_Cow_Cream_Hair"] = SaveLitMat(urpLit, "Mat_Cow_Cream_Hair", LinearToGamma(0.82f, 0.79f, 0.74f), null, 0.0f, 0.28f);
+
+            // Legacy fallbacks
             map["Mat_Black_Fur"] = SaveLitMat(urpLit, "Mat_Black_Fur", LinearToGamma(0.015f, 0.015f, 0.018f), null, 0.0f, 0.22f);
-            map["Mat_Cow_Udder"] = SaveLitMat(urpLit, "Mat_Cow_Udder", LinearToGamma(0.76f, 0.56f, 0.54f), null, 0.0f, 0.42f);
-            map["Mat_Ear_Inner"] = SaveLitMat(urpLit, "Mat_Ear_Inner", LinearToGamma(0.18f, 0.14f, 0.13f), null, 0.0f, 0.25f);
-            map["Mat_Eye_DarkBrown"] = SaveLitMat(urpLit, "Mat_Eye_DarkBrown", LinearToGamma(0.022f, 0.012f, 0.007f), null, 0.0f, 0.96f);
-            map["Mat_Eyelash_Black"] = SaveLitMat(urpLit, "Mat_Eyelash_Black", LinearToGamma(0.010f, 0.008f, 0.008f), null, 0.0f, 0.55f);
-            map["Mat_Eyelid_Dark"] = SaveLitMat(urpLit, "Mat_Eyelid_Dark", LinearToGamma(0.025f, 0.022f, 0.022f), null, 0.0f, 0.48f);
-            map["Mat_Hoof_Keratin"] = SaveLitMat(urpLit, "Mat_Hoof_Keratin", LinearToGamma(0.24f, 0.21f, 0.18f), null, 0.0f, 0.55f);
-            map["Mat_Mouth_Crease"] = SaveLitMat(urpLit, "Mat_Mouth_Crease", LinearToGamma(0.06f, 0.025f, 0.025f), null, 0.0f, 0.65f);
-            map["Mat_Nostril_Cavity"] = SaveLitMat(urpLit, "Mat_Nostril_Cavity", LinearToGamma(0.03f, 0.012f, 0.012f), null, 0.0f, 0.72f);
+            map["Mat_Eye_DarkBrown"] = map["Mat_Cow_Eye"];
+            map["Mat_Hoof_Keratin"] = map["Mat_Cow_Hoof"];
 
             return map;
         }

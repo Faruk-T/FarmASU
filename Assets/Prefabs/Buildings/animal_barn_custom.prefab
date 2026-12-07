@@ -6030,6 +6030,7 @@ GameObject:
   m_Component:
   - component: {fileID: 8838761125524332196}
   - component: {fileID: 7686584820715916487}
+  - component: {fileID: 3002013338161043791}
   m_Layer: 0
   m_Name: animal_barn_custom
   m_TagString: Untagged
@@ -6134,6 +6135,18 @@ MonoBehaviour:
     OpenEuler: {x: 0, y: -86, z: 0}
   _doorBlockers:
   - {fileID: 7747354817835896596}
+--- !u!114 &3002013338161043791
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4560064847619202454}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85d255e15cb0403428c8c7c6090ee936, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Farming.Animals.AnimalBarnController
 --- !u!1 &4592760679982646549
 GameObject:
   m_ObjectHideFlags: 0

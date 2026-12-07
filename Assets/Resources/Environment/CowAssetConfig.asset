@@ -15,4 +15,4 @@ MonoBehaviour:
   CowPrefab: {fileID: 5276962956889729620, guid: 152a9a988e62f004bbfe02d0c8c55653, type: 3}
   CowIcon: {fileID: 405575052917255991, guid: 59b5af39217fa6849985b886fd5b1023, type: 3}
   CowDefinition: {fileID: 11400000, guid: 9dffda396dc77d14eb02e7b78f9e45d6, type: 2}
-  WorldSize: {x: 0.69760364, y: 1.2957164, z: 2.1954405}
+  WorldSize: {x: 0.6281792, y: 1.26861, z: 1.8999267}

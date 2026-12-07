@@ -312,6 +312,10 @@ namespace FarmASU.Editor
                     {
                         animal.AddComponent<ChickenCoopAI>();
                     }
+                    else if (kind == AnimalVisualKind.Cow && animal.GetComponent<CowBarnAI>() == null)
+                    {
+                        animal.AddComponent<CowBarnAI>();
+                    }
                 }
 
                 return;

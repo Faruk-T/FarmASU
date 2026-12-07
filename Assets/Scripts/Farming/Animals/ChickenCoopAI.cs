@@ -3,25 +3,28 @@ using UnityEngine;
 namespace FarmASU.Farming.Animals
 {
     /// <summary>
-    /// Pairs each chicken automatically with the nearest ChickenCoopController and orchestrates:
-    /// - Automatic dusk/night return into the coop + winged flutter-hop onto its wooden perch ("Tünek").
-    /// - Cozy sleeping/roosting pose on the perch until dawn (06:00).
-    /// - Morning flutter-hop off the perch back into the coop yard to forage.
-    /// - Periodic daytime walks to the coop's Feed & Water troughs to eat/drink.
+    /// Pairs each chicken automatically with the nearest ChickenCoopController and respects the physical coop door:
+    /// - Daytime: when the coop door is OPEN, indoor chickens walk outside and roam freely across the yard!
+    ///   If the coop door is CLOSED, indoor chickens stay inside until the player opens the door.
+    /// - Dusk/Night (18:30-06:00): outdoor chickens walk to the coop door.
+    ///   * If the coop door is OPEN, they enter automatically and flutter-hop up onto their wooden perch ("Tünek").
+    ///   * If the coop door is CLOSED, they wait patiently right outside the closed door until the player opens it!
     /// </summary>
     public class ChickenCoopAI : MonoBehaviour
     {
         private enum CoopBehaviorState
         {
-            DayForage = 0,
-            WalkToTrough = 1,
-            EatOrDrinkAtTrough = 2,
-            WalkToCoopDoor = 3,
-            WalkInsideCoop = 4,
-            HopToPerch = 5,
-            RoostingOnPerch = 6,
-            HopOffPerch = 7,
-            ExitCoopMorning = 8
+            DayForageOutside = 0,
+            DayInsideCoop = 1,
+            WalkToTrough = 2,
+            EatOrDrinkAtTrough = 3,
+            WalkToCoopDoorNight = 4,
+            WaitOutsideClosedDoor = 5,
+            WalkInsideCoop = 6,
+            HopToPerch = 7,
+            RoostingOnPerch = 8,
+            HopOffPerch = 9,
+            WalkOutToYardMorning = 10
         }
 
         [SerializeField] private float _walkSpeed = 0.95f;
@@ -29,7 +32,7 @@ namespace FarmASU.Farming.Animals
 
         private ChickenCoopController _pairedCoop;
         private int _perchSlotIndex;
-        private CoopBehaviorState _state = CoopBehaviorState.DayForage;
+        private CoopBehaviorState _state = CoopBehaviorState.DayForageOutside;
 
         private FarmAnimalWanderer _wanderer;
         private ChickenProceduralAnimator _animator;
@@ -39,6 +42,7 @@ namespace FarmASU.Farming.Animals
         private float _nextTroughVisitTimer;
         private float _stateTimer;
         private bool _visitingWater;
+        private bool _exitingPassedDoor;
 
         private Vector3 _hopStartPos;
         private Quaternion _hopStartRot;
@@ -60,10 +64,16 @@ namespace FarmASU.Farming.Animals
             _nextTroughVisitTimer = Random.Range(14f, 32f);
             TryPairWithNearestCoop();
 
-            // If spawned/loaded during nighttime while already paired, head cleanly to roost!
-            if (_pairedCoop != null && ChickenCoopController.IsNightRoostTime())
+            if (_pairedCoop != null)
             {
-                BeginGoToRoost();
+                if (ChickenCoopController.IsNightRoostTime())
+                {
+                    BeginGoToRoost();
+                }
+                else if (_pairedCoop.IsPointInsideCoop(transform.position))
+                {
+                    EnterDayInsideCoop();
+                }
             }
         }
 
@@ -101,35 +111,79 @@ namespace FarmASU.Farming.Animals
                     TryPairWithNearestCoop();
                 }
 
-                // Ensure free wandering if no coop is nearby yet
-                if (_state != CoopBehaviorState.DayForage)
+                if (_state != CoopBehaviorState.DayForageOutside)
                 {
-                    ReturnToDayForage();
+                    EnterDayForageOutside();
                 }
                 return;
             }
 
             bool isNight = ChickenCoopController.IsNightRoostTime();
+            bool doorOpen = _pairedCoop.IsDoorOpen;
 
             switch (_state)
             {
-                case CoopBehaviorState.DayForage:
+                case CoopBehaviorState.DayForageOutside:
                     if (isNight)
                     {
                         BeginGoToRoost();
                         return;
                     }
 
+                    // If chicken happens to be inside the coop during the day, switch to indoor logic so opening the door lets it out!
+                    if (_pairedCoop.IsPointInsideCoop(transform.position))
+                    {
+                        if (doorOpen)
+                        {
+                            BeginExitToYard();
+                        }
+                        else
+                        {
+                            EnterDayInsideCoop();
+                        }
+                        return;
+                    }
+
+                    // Occasionally walk inside to eat/drink ONLY when the coop door is open!
                     _nextTroughVisitTimer -= Time.deltaTime;
                     if (_nextTroughVisitTimer <= 0f)
                     {
                         _nextTroughVisitTimer = Random.Range(24f, 44f);
-                        if (_pairedCoop.HasFeedAndWater && Vector3.Distance(transform.position, _pairedCoop.transform.position) < 12f)
+                        if (doorOpen && _pairedCoop.HasFeedAndWater && Vector3.Distance(transform.position, _pairedCoop.transform.position) < 12f)
                         {
                             _visitingWater = Random.value > 0.5f;
                             SetWanderEnabled(false);
                             _state = CoopBehaviorState.WalkToTrough;
                             _stateTimer = 10f;
+                        }
+                    }
+                    break;
+
+                case CoopBehaviorState.DayInsideCoop:
+                    if (isNight)
+                    {
+                        BeginGoToRoost();
+                        return;
+                    }
+
+                    // The instant the player opens the coop door during daytime, exit outside to roam freely!
+                    if (doorOpen)
+                    {
+                        BeginExitToYard();
+                        return;
+                    }
+
+                    // While door is closed during daytime, occasionally visit indoor feed/water troughs
+                    _nextTroughVisitTimer -= Time.deltaTime;
+                    if (_nextTroughVisitTimer <= 0f)
+                    {
+                        _nextTroughVisitTimer = Random.Range(18f, 34f);
+                        if (_pairedCoop.HasFeedAndWater)
+                        {
+                            _visitingWater = Random.value > 0.5f;
+                            SetWanderEnabled(false);
+                            _state = CoopBehaviorState.WalkToTrough;
+                            _stateTimer = 8f;
                         }
                     }
                     break;
@@ -140,12 +194,18 @@ namespace FarmASU.Farming.Animals
                         BeginGoToRoost();
                         return;
                     }
+                    // If outside and door was shut before entering, cancel trough visit cleanly
+                    if (!doorOpen && !_pairedCoop.IsPointInsideCoop(transform.position))
+                    {
+                        EnterDayForageOutside();
+                        return;
+                    }
                     _stateTimer -= Time.deltaTime;
                     Vector3 troughPos = _visitingWater ? _pairedCoop.WaterTroughStandWorldPos : _pairedCoop.FeedTroughStandWorldPos;
                     if (MoveSmoothlyToward(troughPos, _walkSpeed, 0.28f) || _stateTimer <= 0f)
                     {
                         _state = CoopBehaviorState.EatOrDrinkAtTrough;
-                        _stateTimer = Random.Range(3.2f, 4.8f);
+                        _stateTimer = Random.Range(3.0f, 4.5f);
                         _animator?.SetForcePecking(true);
                     }
                     break;
@@ -163,18 +223,49 @@ namespace FarmASU.Farming.Animals
                     if (_stateTimer <= 0f)
                     {
                         _animator?.SetForcePecking(false);
-                        ReturnToDayForage();
+                        if (doorOpen)
+                        {
+                            BeginExitToYard();
+                        }
+                        else
+                        {
+                            EnterDayInsideCoop();
+                        }
                     }
                     break;
 
-                case CoopBehaviorState.WalkToCoopDoor:
+                case CoopBehaviorState.WalkToCoopDoorNight:
                     if (!isNight)
                     {
-                        ReturnToDayForage();
+                        EnterDayForageOutside();
                         return;
                     }
                     _stateTimer -= Time.deltaTime;
-                    if (MoveSmoothlyToward(_pairedCoop.DoorOutsideWorldPos, _walkSpeed * 1.15f, 0.35f) || _stateTimer <= 0f)
+                    Vector3 waitSpot = _pairedCoop.GetDoorWaitWorldPos(_perchSlotIndex);
+                    if (MoveSmoothlyToward(waitSpot, _walkSpeed * 1.15f, 0.32f) || _stateTimer <= 0f)
+                    {
+                        if (doorOpen)
+                        {
+                            _state = CoopBehaviorState.WalkInsideCoop;
+                            _stateTimer = 8f;
+                        }
+                        else
+                        {
+                            // Door is closed at night -> wait patiently right outside the closed coop door!
+                            _state = CoopBehaviorState.WaitOutsideClosedDoor;
+                        }
+                    }
+                    break;
+
+                case CoopBehaviorState.WaitOutsideClosedDoor:
+                    if (!isNight)
+                    {
+                        EnterDayForageOutside();
+                        return;
+                    }
+                    FacePoint(_pairedCoop.DoorInsideWorldPos, Time.deltaTime * 4f);
+                    // As soon as the player opens the coop door, immediately walk inside and roost!
+                    if (doorOpen)
                     {
                         _state = CoopBehaviorState.WalkInsideCoop;
                         _stateTimer = 8f;
@@ -184,7 +275,14 @@ namespace FarmASU.Farming.Animals
                 case CoopBehaviorState.WalkInsideCoop:
                     if (!isNight)
                     {
-                        ReturnToDayForage();
+                        if (doorOpen) BeginExitToYard();
+                        else EnterDayInsideCoop();
+                        return;
+                    }
+                    // If door was closed while chicken is still outside, stop and wait outside!
+                    if (!doorOpen && !_pairedCoop.IsPointInsideCoop(transform.position))
+                    {
+                        _state = CoopBehaviorState.WaitOutsideClosedDoor;
                         return;
                     }
                     _stateTimer -= Time.deltaTime;
@@ -203,7 +301,6 @@ namespace FarmASU.Farming.Animals
                     break;
 
                 case CoopBehaviorState.RoostingOnPerch:
-                    // Keep chicken gently seated on its assigned perch bar until dawn
                     if (_pairedCoop.GetPerchSlotWorldPose(_perchSlotIndex, out Vector3 pPos, out Quaternion pRot))
                     {
                         transform.position = pPos;
@@ -218,16 +315,47 @@ namespace FarmASU.Farming.Animals
                 case CoopBehaviorState.HopOffPerch:
                     if (UpdateParabolicHop(arcHeight: 0.32f))
                     {
-                        _state = CoopBehaviorState.ExitCoopMorning;
-                        _stateTimer = 8f;
+                        // Morning: walk outside freely ONLY if the coop door is open; otherwise stay inside until opened!
+                        if (doorOpen)
+                        {
+                            BeginExitToYard();
+                        }
+                        else
+                        {
+                            EnterDayInsideCoop();
+                        }
                     }
                     break;
 
-                case CoopBehaviorState.ExitCoopMorning:
-                    _stateTimer -= Time.deltaTime;
-                    if (MoveSmoothlyToward(_pairedCoop.DoorOutsideWorldPos, _walkSpeed, 0.40f) || _stateTimer <= 0f)
+                case CoopBehaviorState.WalkOutToYardMorning:
+                    if (isNight)
                     {
-                        ReturnToDayForage();
+                        BeginGoToRoost();
+                        return;
+                    }
+                    // If the player shuts the door while chicken is still inside, stop inside cleanly!
+                    if (!_exitingPassedDoor && !doorOpen && _pairedCoop.IsPointInsideCoop(transform.position))
+                    {
+                        EnterDayInsideCoop();
+                        return;
+                    }
+
+                    _stateTimer -= Time.deltaTime;
+                    if (!_exitingPassedDoor)
+                    {
+                        if (MoveSmoothlyToward(_pairedCoop.DoorOutsideWorldPos, _walkSpeed, 0.38f) || _stateTimer <= 0f)
+                        {
+                            _exitingPassedDoor = true;
+                            _stateTimer = 8f;
+                        }
+                    }
+                    else
+                    {
+                        Vector3 yardSpot = _pairedCoop.GetYardForageSpotWorldPos(_perchSlotIndex);
+                        if (MoveSmoothlyToward(yardSpot, _walkSpeed, 0.45f) || _stateTimer <= 0f)
+                        {
+                            EnterDayForageOutside();
+                        }
                     }
                     break;
             }
@@ -239,19 +367,26 @@ namespace FarmASU.Farming.Animals
             _animator?.SetForcePecking(false);
             _animator?.SetRoosting(false);
 
-            // If chicken is already inside the coop footprint, skip outside door and go straight to inside -> perch!
-            Vector3 localInCoop = _pairedCoop.transform.InverseTransformPoint(transform.position);
-            bool alreadyInside = Mathf.Abs(localInCoop.x) < 3.1f && localInCoop.z > -2.0f && localInCoop.z < 0.75f;
-            if (alreadyInside)
+            if (_pairedCoop.IsPointInsideCoop(transform.position))
             {
                 _state = CoopBehaviorState.WalkInsideCoop;
                 _stateTimer = 6f;
             }
             else
             {
-                _state = CoopBehaviorState.WalkToCoopDoor;
-                _stateTimer = 18f;
+                _state = CoopBehaviorState.WalkToCoopDoorNight;
+                _stateTimer = 22f;
             }
+        }
+
+        private void BeginExitToYard()
+        {
+            SetWanderEnabled(false);
+            _animator?.SetForcePecking(false);
+            _animator?.SetRoosting(false);
+            _exitingPassedDoor = !_pairedCoop.IsPointInsideCoop(transform.position);
+            _state = CoopBehaviorState.WalkOutToYardMorning;
+            _stateTimer = 10f;
         }
 
         private void BeginHopToPerch()
@@ -263,7 +398,7 @@ namespace FarmASU.Farming.Animals
             _hopEndRot = targetRot;
             _hopElapsed = 0f;
             _state = CoopBehaviorState.HopToPerch;
-            if (_bodyCollider != null) _bodyCollider.enabled = false; // Avoid catching on lower perch rail mid-flutter
+            if (_bodyCollider != null) _bodyCollider.enabled = false;
             _animator?.TriggerWingFlap(_hopDuration + 0.15f);
         }
 
@@ -302,13 +437,25 @@ namespace FarmASU.Farming.Animals
             return false;
         }
 
-        private void ReturnToDayForage()
+        private void EnterDayForageOutside()
         {
-            _state = CoopBehaviorState.DayForage;
+            _state = CoopBehaviorState.DayForageOutside;
             _animator?.SetRoosting(false);
             _animator?.SetForcePecking(false);
             if (_bodyCollider != null) _bodyCollider.enabled = true;
             SetWanderEnabled(true);
+            _wanderer?.Configure(4.6f, 0.78f);
+            _wanderer?.ResetHomeToCurrentPosition();
+        }
+
+        private void EnterDayInsideCoop()
+        {
+            _state = CoopBehaviorState.DayInsideCoop;
+            _animator?.SetRoosting(false);
+            _animator?.SetForcePecking(false);
+            if (_bodyCollider != null) _bodyCollider.enabled = true;
+            SetWanderEnabled(true);
+            _wanderer?.Configure(1.4f, 0.65f);
             _wanderer?.ResetHomeToCurrentPosition();
         }
 

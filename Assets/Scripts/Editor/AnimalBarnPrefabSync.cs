@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -27,7 +28,7 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/AnimalBarnAssetConfig.asset";
 
-        private const int PrefabVersion = 2;
+        private const int PrefabVersion = 3;
         private const string VersionPrefKey = "FarmASU_NewAnimalBarnPrefabVersion";
 
         private static readonly string[] LanternMeshNames =
@@ -285,6 +286,9 @@ namespace FarmASU.Editor
                         }
                     }
                 }
+
+                // Attach AnimalBarnController so outdoor cows can find this barn and check open stall gates
+                root.AddComponent<AnimalBarnController>();
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
                 if (savedPrefab == null)

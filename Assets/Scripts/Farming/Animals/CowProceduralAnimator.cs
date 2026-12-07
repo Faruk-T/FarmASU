@@ -52,7 +52,19 @@ namespace FarmASU.Farming.Animals
         private float _earFlickProgress = 1f;
         private int _earFlickSide = 1;
 
+        // Outdoor ground-grazing state ("yerden ot yeme")
+        private bool _allowOutdoorGrazing = true;
+        private float _nextGrazeTimer;
+        private float _grazeElapsed = -1f;
+        private float _grazeDuration = 4.6f;
+
         public bool HasValidRig => _initialized && _legFLUpper.Valid && _legBLUpper.Valid;
+
+        public void SetAllowOutdoorGrazing(bool allow)
+        {
+            _allowOutdoorGrazing = allow;
+            if (!allow) _grazeElapsed = -1f;
+        }
 
         private void Awake()
         {
@@ -65,6 +77,7 @@ namespace FarmASU.Farming.Animals
             _prevWorldPos = transform.position;
             _phaseSeed = Random.Range(0f, 100f);
             _earFlickTimer = Random.Range(1.5f, 4.5f);
+            _nextGrazeTimer = Random.Range(2.5f, 7.5f);
         }
 
         private void InitializeRig()
@@ -155,28 +168,71 @@ namespace FarmASU.Farming.Animals
                 _pelvis.Tf.localPosition = _pelvis.RestLocalPos + upInParent * (stepBounce + breathY);
             }
 
-            // 3. Spine: breathing + soft lateral counter-sway during walk
+            // 3. Outdoor Ground Grazing cycle (smoothly bends neck & head down to grass, sweeps & munches, then lifts back up!)
+            float idleFactor = 1f - _walkBlend;
+            float grazeWeight = 0f;
+            float grazeMunchPitch = 0f;
+            float grazeSweepYaw = 0f;
+
+            if (!_allowOutdoorGrazing || _walkBlend > 0.25f)
+            {
+                _grazeElapsed = -1f;
+            }
+            else if (_grazeElapsed >= 0f)
+            {
+                _grazeElapsed += dt;
+                if (_grazeElapsed >= _grazeDuration)
+                {
+                    _grazeElapsed = -1f;
+                    _nextGrazeTimer = Random.Range(4.8f, 10.5f);
+                }
+                else
+                {
+                    float u = _grazeElapsed / _grazeDuration;
+                    float bendDown = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.22f));
+                    float liftUp = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
+                    grazeWeight = bendDown * liftUp * idleFactor;
+
+                    // Realistic grass-nibbling tugs + gentle left-right sweep while muzzle is at grass height
+                    grazeMunchPitch = Mathf.Sin(t * 5.2f) * 6.5f * grazeWeight;
+                    grazeSweepYaw = Mathf.Sin(t * 1.85f) * 10.5f * grazeWeight;
+                }
+            }
+            else
+            {
+                _nextGrazeTimer -= dt;
+                if (_nextGrazeTimer <= 0f)
+                {
+                    _grazeElapsed = 0f;
+                    _grazeDuration = Random.Range(3.8f, 5.6f);
+                }
+            }
+
+            // 3b. Spine: breathing + subtle forward dip while grazing + soft lateral counter-sway during walk
             if (_spine.Valid)
             {
-                float breathPitch = Mathf.Sin(t * 1.45f) * 1.15f;
+                float breathPitch = Mathf.Sin(t * 1.45f) * 1.15f + grazeWeight * 5.5f;
                 float walkYaw = Mathf.Sin(_walkPhase + Mathf.PI * 0.25f) * 2.6f * _walkBlend;
                 ApplyBoneEuler(_spine, breathPitch, walkYaw, 0f);
             }
 
-            // 4. Neck & Head: walking bob synchronized to double-step cadence + cozy idle look-around/graze
-            float idleFactor = 1f - _walkBlend;
-            float idleHeadYaw = (Mathf.Sin(t * 0.42f) * 10f + Mathf.Sin(t * 0.19f) * 6f) * idleFactor;
-            float grazeWave = Mathf.Clamp01(Mathf.Sin(t * 0.28f) * 1.3f - 0.55f);
-            float idleNeckPitch = (Mathf.Sin(t * 0.65f) * 3.0f + grazeWave * 16f) * idleFactor;
+            // 4. Neck & Head: walking bob synchronized to double-step cadence + deep outdoor grass grazing + idle look-around
+            float lookScale = idleFactor * (1f - grazeWeight);
+            float idleHeadYaw = (Mathf.Sin(t * 0.42f) * 10f + Mathf.Sin(t * 0.19f) * 6f) * lookScale;
+            float idleNeckPitch = Mathf.Sin(t * 0.65f) * 3.0f * lookScale;
             float walkHeadBob = Mathf.Sin(_walkPhase * 2f - 0.4f) * 4.2f * _walkBlend;
 
             if (_neck.Valid)
             {
-                ApplyBoneEuler(_neck, idleNeckPitch * 0.65f + walkHeadBob * 0.6f, idleHeadYaw * 0.55f, 0f);
+                float neckPitch = idleNeckPitch * 0.65f + walkHeadBob * 0.6f + grazeWeight * 48f + grazeMunchPitch * 0.45f;
+                float neckYaw = idleHeadYaw * 0.55f + grazeSweepYaw * 0.45f;
+                ApplyBoneEuler(_neck, neckPitch, neckYaw, 0f);
             }
             if (_head.Valid)
             {
-                ApplyBoneEuler(_head, idleNeckPitch * 0.35f + walkHeadBob * 0.4f, idleHeadYaw * 0.45f, 0f);
+                float headPitch = idleNeckPitch * 0.35f + walkHeadBob * 0.4f + grazeWeight * 22f + grazeMunchPitch * 0.75f;
+                float headYaw = idleHeadYaw * 0.45f + grazeSweepYaw * 0.55f;
+                ApplyBoneEuler(_head, headPitch, headYaw, 0f);
             }
 
             // 5. Periodic lively ear flicks

@@ -3082,16 +3082,36 @@ namespace FarmASU.UI
             {
                 FarmAnimalWanderer wander = instance.GetComponent<FarmAnimalWanderer>();
                 if (wander == null) wander = instance.AddComponent<FarmAnimalWanderer>();
-                wander.Configure(2.0f, 0.45f);
+                wander.Configure(2.4f, 0.48f);
 
-                if (instance.transform.Find("CowInteractTrigger") == null)
+                if (instance.GetComponent<CowBarnAI>() == null)
                 {
-                    GameObject trigGo = new GameObject("CowInteractTrigger");
-                    trigGo.transform.SetParent(instance.transform, false);
-                    BoxCollider trig = trigGo.AddComponent<BoxCollider>();
+                    instance.AddComponent<CowBarnAI>();
+                }
+
+                // Ensure a trigger collider exists on root so [E] opens CowInteractionMenuUI ("Ahıra Gönder" + "Besle / Süt Sağ")
+                bool hasRootTrigger = false;
+                BoxCollider[] rootBoxes = instance.GetComponents<BoxCollider>();
+                for (int b = 0; b < rootBoxes.Length; b++)
+                {
+                    if (rootBoxes[b] != null && rootBoxes[b].isTrigger)
+                    {
+                        hasRootTrigger = true;
+                        break;
+                    }
+                }
+                if (!hasRootTrigger)
+                {
+                    BoxCollider trig = instance.AddComponent<BoxCollider>();
                     trig.isTrigger = true;
-                    trig.center = new Vector3(0f, 0.90f, 0f);
-                    trig.size = new Vector3(2.4f, 2.0f, 3.2f);
+                    trig.center = new Vector3(0f, 0.80f, 0f);
+                    trig.size = new Vector3(1.65f, 1.65f, 2.55f);
+                }
+
+                if (instance.GetComponentInChildren<FarmAnimalPen>(true) == null)
+                {
+                    GameObject penGo = new GameObject("CowMilkPenData");
+                    penGo.transform.SetParent(instance.transform, false);
 
                     CowAssetConfig cowCfg = Resources.Load<CowAssetConfig>("Environment/CowAssetConfig");
                     AnimalDefinition cowDef = cowCfg != null ? cowCfg.CowDefinition : null;
@@ -3104,8 +3124,15 @@ namespace FarmASU.UI
                         cowDef.Initialize("cow", "İnek", "İnek", feedCow, milk, 300f, 4, 1, 1, 1);
                     }
 
-                    FarmAnimalPen pen = trigGo.AddComponent<FarmAnimalPen>();
+                    FarmAnimalPen pen = penGo.AddComponent<FarmAnimalPen>();
                     pen.Configure(cowDef, 1);
+                }
+            }
+            else if (itemId == "animal_barn_custom")
+            {
+                if (instance.GetComponent<AnimalBarnController>() == null)
+                {
+                    instance.AddComponent<AnimalBarnController>();
                 }
             }
             else if (itemId == "farm_chicken")

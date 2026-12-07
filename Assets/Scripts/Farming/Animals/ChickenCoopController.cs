@@ -110,8 +110,17 @@ namespace FarmASU.Farming.Animals
         private bool _propsBuilt;
         private bool _hasLastClockHours;
         private double _lastTotalGameHours;
+        private HingedDoorInteractable _coopDoor;
 
         public int MaxChickens => _maxChickens;
+        public bool IsDoorOpen
+        {
+            get
+            {
+                if (_coopDoor == null) _coopDoor = GetComponent<HingedDoorInteractable>();
+                return _coopDoor != null && _coopDoor.IsOpen;
+            }
+        }
         public int PairedChickenCount
         {
             get
@@ -138,11 +147,33 @@ namespace FarmASU.Farming.Animals
 
         public Vector3 DoorOutsideWorldPos => transform.TransformPoint(new Vector3(1.50f, 0.05f, 2.05f));
         public Vector3 DoorInsideWorldPos => transform.TransformPoint(new Vector3(1.50f, 0.22f, -0.20f));
-        public Vector3 YardForageCenterWorldPos => transform.TransformPoint(new Vector3(1.20f, 0.05f, 3.60f));
+        public Vector3 YardForageCenterWorldPos => transform.TransformPoint(new Vector3(1.20f, 0.05f, 3.80f));
         public Vector3 FeedTroughStandWorldPos => transform.TransformPoint(new Vector3(-1.25f, 0.22f, -0.45f));
         public Vector3 WaterTroughStandWorldPos => transform.TransformPoint(new Vector3(0.10f, 0.22f, -0.45f));
         public Vector3 FeedTroughLookWorldPos => transform.TransformPoint(new Vector3(-1.25f, 0.36f, 0.15f));
         public Vector3 WaterTroughLookWorldPos => transform.TransformPoint(new Vector3(0.10f, 0.36f, 0.15f));
+
+        public bool IsPointInsideCoop(Vector3 worldPos)
+        {
+            Vector3 lp = transform.InverseTransformPoint(worldPos);
+            return lp.x > -2.75f && lp.x < 3.35f && lp.z > -2.10f && lp.z < 0.80f;
+        }
+
+        public Vector3 GetDoorWaitWorldPos(int slotIndex)
+        {
+            int idx = Mathf.Abs(slotIndex) % 8;
+            float offsetX = ((idx % 4) - 1.5f) * 0.55f;
+            float offsetZ = (idx / 4) * 0.55f;
+            return transform.TransformPoint(new Vector3(1.50f + offsetX, 0.05f, 1.85f + offsetZ));
+        }
+
+        public Vector3 GetYardForageSpotWorldPos(int slotIndex)
+        {
+            int idx = Mathf.Abs(slotIndex) % 8;
+            float angle = (idx / 8f) * Mathf.PI * 1.15f - Mathf.PI * 0.575f;
+            float dist = 3.2f + (idx % 3) * 0.85f;
+            return transform.TransformPoint(new Vector3(1.25f + Mathf.Sin(angle) * dist, 0.05f, 1.85f + Mathf.Cos(angle) * dist));
+        }
 
         public static bool IsNightRoostTime()
         {
