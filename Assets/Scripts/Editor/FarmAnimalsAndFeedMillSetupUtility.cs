@@ -26,6 +26,7 @@ namespace FarmASU.Editor
         private const string CustomCoopPrefabPath = "Assets/Prefabs/Buildings/chicken_coop_custom.prefab";
         private const string LegacyCoopPrefabPath = "Assets/Aletheia/Prefabs/coop.prefab";
         private const string CustomAnimalBarnPrefabPath = "Assets/Prefabs/Buildings/animal_barn_custom.prefab";
+        private const string CustomCowPrefabPath = "Assets/Prefabs/Animals/cow_custom.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
@@ -413,6 +414,15 @@ namespace FarmASU.Editor
             }
             else if (kind == AnimalVisualKind.Cow)
             {
+                GameObject cowPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CustomCowPrefabPath);
+                if (cowPrefab != null)
+                {
+                    Object.DestroyImmediate(go);
+                    GameObject cowInst = (GameObject)PrefabUtility.InstantiatePrefab(cowPrefab);
+                    cowInst.name = name;
+                    return cowInst;
+                }
+
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.72f, 0f), new Vector3(0.75f, 0.65f, 1.35f), new Color32(242, 238, 230, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0.20f, 0.78f, 0.15f), new Vector3(0.42f, 0.36f, 0.52f), new Color32(52, 46, 42, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.88f, 0.82f), new Vector3(0.46f, 0.44f, 0.48f), new Color32(236, 230, 220, 255));

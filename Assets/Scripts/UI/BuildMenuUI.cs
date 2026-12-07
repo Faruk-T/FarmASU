@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.Production;
@@ -1042,7 +1043,13 @@ namespace FarmASU.UI
                 ? cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f))
                 : cam.ScreenPointToRay(mouse.position.ReadValue());
 
-            Vector3 hitPt = PlacementReach.ClampToPlayer(RaycastTerrainSurface(ray));
+            bool allowIndoorFloor = _selectedBuildItem.Id == "farm_cow";
+            float maxReach = PlacementReach.GetMaxReachForSize(_selectedBuildItem.WorldSize);
+            float minClearance = allowIndoorFloor ? 0f : PlacementReach.GetMinClearanceForSize(_selectedBuildItem.WorldSize);
+            Vector3 rawSurfacePt = allowIndoorFloor
+                ? RaycastWalkableOrTerrainSurface(ray)
+                : RaycastTerrainSurface(ray);
+            Vector3 hitPt = PlacementReach.ClampToPlayerRange(rawSurfacePt, minClearance, maxReach, cam.transform.forward);
             Vector3 snapped = SnapPositionForItem(
                 hitPt,
                 _selectedBuildItem,
@@ -1052,7 +1059,16 @@ namespace FarmASU.UI
                 out _lastGhostUsedGateInlineSnap,
                 out _lastGhostEffectiveYaw);
 
-            SoilPlotPlacer.SampleGroundPointAndNormal(snapped, out Vector3 groundPos, out Vector3 groundNormal);
+            Vector3 groundPos;
+            Vector3 groundNormal;
+            if (allowIndoorFloor && TrySampleWalkableFloor(snapped, hitPt.y, out groundPos, out groundNormal))
+            {
+                // Seated directly on interior barn wooden floor / stall surface
+            }
+            else
+            {
+                SoilPlotPlacer.SampleGroundPointAndNormal(snapped, out groundPos, out groundNormal);
+            }
 
             bool alignToSlope = _selectedBuildItem.AlignToSlope || _selectedBuildItem.Id == "soil_plot" || IsModularPathItem(_selectedBuildItem.Id);
             bool usesEdgeYaw = IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id);
@@ -1088,7 +1104,7 @@ namespace FarmASU.UI
             }
 
             bool placementOk = CanAfford(_selectedBuildItem)
-                && PlacementReach.IsWithin(groundPos)
+                && PlacementReach.IsWithinRange(groundPos, maxReach)
                 && !IsSelectedPlacementBlocked(groundPos, activeYaw);
             if (_ghostRenderer != null && _ghostRenderer.sharedMaterial != null)
             {
@@ -1315,6 +1331,54 @@ namespace FarmASU.UI
             return snapped;
         }
 
+        private static Vector3 RaycastWalkableOrTerrainSurface(Ray ray)
+        {
+            RaycastHit[] hits = Physics.RaycastAll(ray, 80f, ~0, QueryTriggerInteraction.Ignore);
+            float bestDist = float.MaxValue;
+            Vector3 bestPt = Vector3.zero;
+            bool foundFloor = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit h = hits[i];
+                if (h.collider == null || h.collider is TerrainCollider) continue;
+                if (h.collider.transform.CompareTag("Player")) continue;
+                if (h.normal.y < 0.7f) continue;
+                if (h.distance < bestDist)
+                {
+                    bestDist = h.distance;
+                    bestPt = h.point;
+                    foundFloor = true;
+                }
+            }
+            if (foundFloor) return bestPt;
+            return RaycastTerrainSurface(ray);
+        }
+
+        private static bool TrySampleWalkableFloor(Vector3 xzPos, float hintY, out Vector3 floorPos, out Vector3 floorNormal)
+        {
+            Vector3 origin = new Vector3(xzPos.x, hintY + 1.8f, xzPos.z);
+            RaycastHit[] hits = Physics.RaycastAll(origin, Vector3.down, 4.0f, ~0, QueryTriggerInteraction.Ignore);
+            float bestY = float.MinValue;
+            floorPos = xzPos;
+            floorNormal = Vector3.up;
+            bool found = false;
+            for (int i = 0; i < hits.Length; i++)
+            {
+                RaycastHit h = hits[i];
+                if (h.collider == null || h.collider is TerrainCollider) continue;
+                if (h.collider.transform.CompareTag("Player")) continue;
+                if (h.normal.y < 0.7f) continue;
+                if (h.point.y > bestY)
+                {
+                    bestY = h.point.y;
+                    floorPos = h.point;
+                    floorNormal = h.normal;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
         private static Vector3 RaycastTerrainSurface(Ray ray)
         {
             Terrain terrain = Terrain.activeTerrain != null ? Terrain.activeTerrain : FindAnyObjectByType<Terrain>();
@@ -1374,11 +1438,20 @@ namespace FarmASU.UI
             }
 
             Vector3 spawnPos = skipResnap ? rawPos : SnapPositionForItem(rawPos, _selectedBuildItem);
-            SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out Vector3 groundNormal);
-
-            if (!PlacementReach.IsWithin(spawnPos))
+            Vector3 groundNormal;
+            if (_selectedBuildItem.Id == "farm_cow" && TrySampleWalkableFloor(spawnPos, rawPos.y, out Vector3 floorPos, out groundNormal))
             {
-                if (!silentToast) ToastNotificationUI.Show("Buraya yetişemezsin. Çitin yanına yaklaşıp yerleştir.", ToastType.Warning);
+                spawnPos = floorPos;
+            }
+            else
+            {
+                SoilPlotPlacer.SampleGroundPointAndNormal(spawnPos, out spawnPos, out groundNormal);
+            }
+
+            float maxReach = PlacementReach.GetMaxReachForSize(_selectedBuildItem.WorldSize);
+            if (!PlacementReach.IsWithinRange(spawnPos, maxReach))
+            {
+                if (!silentToast) ToastNotificationUI.Show("Buraya yetişemezsin. Biraz daha yaklaşıp yerleştir.", ToastType.Warning);
                 return false;
             }
 
@@ -1431,7 +1504,9 @@ namespace FarmASU.UI
                 PlayerController player = FindAnyObjectByType<PlayerController>();
                 if (player != null)
                 {
-                    float minClearance = Mathf.Max(1.1f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.52f);
+                    float minClearance = _selectedBuildItem.Id == "farm_cow"
+                        ? 0.65f
+                        : Mathf.Max(1.1f, Mathf.Max(_selectedBuildItem.WorldSize.x, _selectedBuildItem.WorldSize.z) * 0.52f);
                     Vector2 pXZ = new Vector2(player.transform.position.x, player.transform.position.z);
                     Vector2 sXZ = new Vector2(spawnPos.x, spawnPos.z);
                     if (Vector2.Distance(pXZ, sXZ) < minClearance)
@@ -2201,77 +2276,113 @@ namespace FarmASU.UI
                 ExternalBuildModelEntry entry = manifest.items[i];
                 if (entry == null || string.IsNullOrEmpty(entry.modelResourcePath)) continue;
 
-                GameObject rawModel = Resources.Load<GameObject>(entry.modelResourcePath);
-                if (rawModel == null) continue;
-
-                GameObject template = Instantiate(rawModel, _runtimeTemplatesRoot.transform);
-                template.name = $"Template_{entry.id}";
-                template.transform.localPosition = Vector3.zero;
-                template.transform.localRotation = Quaternion.identity;
-                template.transform.localScale = Vector3.one;
-
+                bool usedCustomPrefab = false;
+                Vector3 customWorldSize = Vector3.zero;
+                GameObject template = null;
                 Material[] builtMats = null;
-                // Build URP Lit materials for all submeshes
-                if (entry.materials != null && entry.materials.Length > 0 && baseLitMat != null)
+
+                if (entry.id == "barn_custom")
                 {
-                    builtMats = new Material[entry.materials.Length];
-                    for (int m = 0; m < entry.materials.Length; m++)
+                    BarnAssetConfig barnCfg = Resources.Load<BarnAssetConfig>("Environment/BarnAssetConfig");
+                    if (barnCfg != null && barnCfg.BarnPrefab != null)
                     {
-                        ExternalMaterialEntry ms = entry.materials[m];
-                        Material mat = new Material(baseLitMat);
-                        mat.name = ms.matName;
-
-                        Color col = (ms.color != null && ms.color.Length >= 4)
-                            ? new Color(ms.color[0], ms.color[1], ms.color[2], ms.color[3])
-                            : Color.white;
-                        mat.color = col;
-                        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
-
-                        if (!string.IsNullOrEmpty(ms.texResourcePath))
-                        {
-                            Texture2D tex = Resources.Load<Texture2D>(ms.texResourcePath);
-                            if (tex != null)
-                            {
-                                tex.wrapMode = TextureWrapMode.Repeat;
-                                mat.mainTexture = tex;
-                                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
-                            }
-                        }
-
-                        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", ms.metallic);
-                        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", ms.smoothness);
-                        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
-                        builtMats[m] = mat;
+                        template = Instantiate(barnCfg.BarnPrefab, _runtimeTemplatesRoot.transform);
+                        template.name = $"Template_{entry.id}";
+                        template.transform.localPosition = Vector3.zero;
+                        template.transform.localRotation = Quaternion.identity;
+                        template.transform.localScale = Vector3.one;
+                        customWorldSize = barnCfg.WorldSize;
+                        usedCustomPrefab = true;
                     }
-
-                    Renderer[] renderers = template.GetComponentsInChildren<Renderer>(true);
-                    for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
+                }
+                else if (entry.id == "animal_barn_custom")
+                {
+                    AnimalBarnAssetConfig animalBarnCfg = Resources.Load<AnimalBarnAssetConfig>("Environment/AnimalBarnAssetConfig");
+                    if (animalBarnCfg != null && animalBarnCfg.AnimalBarnPrefab != null)
                     {
-                        Renderer r = renderers[rIdx];
-                        Material[] cur = r.sharedMaterials;
-                        Material[] next = new Material[cur.Length];
-                        for (int s = 0; s < cur.Length; s++)
-                        {
-                            Material matched = null;
-                            string slotName = cur[s] != null ? cur[s].name : string.Empty;
-                            for (int b = 0; b < builtMats.Length; b++)
-                            {
-                                if (builtMats[b] != null && slotName.StartsWith(builtMats[b].name))
-                                {
-                                    matched = builtMats[b];
-                                    break;
-                                }
-                            }
-                            next[s] = matched != null ? matched : builtMats[Mathf.Min(s, builtMats.Length - 1)];
-                        }
-                        r.sharedMaterials = next;
+                        template = Instantiate(animalBarnCfg.AnimalBarnPrefab, _runtimeTemplatesRoot.transform);
+                        template.name = $"Template_{entry.id}";
+                        template.transform.localPosition = Vector3.zero;
+                        template.transform.localRotation = Quaternion.identity;
+                        template.transform.localScale = Vector3.one;
+                        customWorldSize = animalBarnCfg.WorldSize;
+                        usedCustomPrefab = true;
                     }
                 }
 
-                // Instantiate hinged door leaves if defined in manifest
-                if (entry.doors != null && entry.doors.Length > 0)
+                if (!usedCustomPrefab)
                 {
-                    AttachHingedDoorLeavesFromResources(template, entry.doors, builtMats);
+                    GameObject rawModel = Resources.Load<GameObject>(entry.modelResourcePath);
+                    if (rawModel == null) continue;
+
+                    template = Instantiate(rawModel, _runtimeTemplatesRoot.transform);
+                    template.name = $"Template_{entry.id}";
+                    template.transform.localPosition = Vector3.zero;
+                    template.transform.localRotation = Quaternion.identity;
+                    template.transform.localScale = Vector3.one;
+
+                    // Build URP Lit materials for all submeshes
+                    if (entry.materials != null && entry.materials.Length > 0 && baseLitMat != null)
+                    {
+                        builtMats = new Material[entry.materials.Length];
+                        for (int m = 0; m < entry.materials.Length; m++)
+                        {
+                            ExternalMaterialEntry ms = entry.materials[m];
+                            Material mat = new Material(baseLitMat);
+                            mat.name = ms.matName;
+
+                            Color col = (ms.color != null && ms.color.Length >= 4)
+                                ? new Color(ms.color[0], ms.color[1], ms.color[2], ms.color[3])
+                                : Color.white;
+                            mat.color = col;
+                            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+
+                            if (!string.IsNullOrEmpty(ms.texResourcePath))
+                            {
+                                Texture2D tex = Resources.Load<Texture2D>(ms.texResourcePath);
+                                if (tex != null)
+                                {
+                                    tex.wrapMode = TextureWrapMode.Repeat;
+                                    mat.mainTexture = tex;
+                                    if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                                }
+                            }
+
+                            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", ms.metallic);
+                            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", ms.smoothness);
+                            if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
+                            builtMats[m] = mat;
+                        }
+
+                        Renderer[] renderers = template.GetComponentsInChildren<Renderer>(true);
+                        for (int rIdx = 0; rIdx < renderers.Length; rIdx++)
+                        {
+                            Renderer r = renderers[rIdx];
+                            Material[] cur = r.sharedMaterials;
+                            Material[] next = new Material[cur.Length];
+                            for (int s = 0; s < cur.Length; s++)
+                            {
+                                Material matched = null;
+                                string slotName = cur[s] != null ? cur[s].name : string.Empty;
+                                for (int b = 0; b < builtMats.Length; b++)
+                                {
+                                    if (builtMats[b] != null && slotName.StartsWith(builtMats[b].name))
+                                    {
+                                        matched = builtMats[b];
+                                        break;
+                                    }
+                                }
+                                next[s] = matched != null ? matched : builtMats[Mathf.Min(s, builtMats.Length - 1)];
+                            }
+                            r.sharedMaterials = next;
+                        }
+                    }
+
+                    // Instantiate hinged door leaves if defined in manifest
+                    if (entry.doors != null && entry.doors.Length > 0)
+                    {
+                        AttachHingedDoorLeavesFromResources(template, entry.doors, builtMats);
+                    }
                 }
 
                 // Resolve 2D icon Sprite (works whether imported as Sprite or Texture2D)
@@ -2299,11 +2410,21 @@ namespace FarmASU.UI
                     ? new Vector3(entry.worldSize[0], entry.worldSize[1], entry.worldSize[2])
                     : new Vector3(1.5f, 1.5f, 1.5f);
 
-                float scaleFactor = GetEnterableScaleFactor(entry.id);
-                if (scaleFactor > 1.01f)
+                if (usedCustomPrefab)
                 {
-                    template.transform.localScale = Vector3.one * scaleFactor;
-                    wSize *= scaleFactor;
+                    if (customWorldSize.sqrMagnitude > 0.1f)
+                    {
+                        wSize = customWorldSize;
+                    }
+                }
+                else
+                {
+                    float scaleFactor = GetEnterableScaleFactor(entry.id);
+                    if (scaleFactor > 1.01f)
+                    {
+                        template.transform.localScale = Vector3.one * scaleFactor;
+                        wSize *= scaleFactor;
+                    }
                 }
 
                 BuildItemDef targetDef = null;
@@ -2338,7 +2459,10 @@ namespace FarmASU.UI
                 targetDef.IsUserAddedModel = true;
 
                 // Pre-attach walkable perimeter colliders so GroundStructureBottomAndEnsureCollider preserves open doorways
-                SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
+                if (!usedCustomPrefab)
+                {
+                    SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
+                }
             }
 
             // Phase 4: Register Hay Day Production Buildings (Yem Değirmeni, Fırın, Mandıra, Şeker Değirmeni) in Build Menu
@@ -2351,6 +2475,9 @@ namespace FarmASU.UI
             FruitTreeCatalog.EnsureFruitItemsRegistered();
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.AppleTreeSpec);
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.CherryTreeSpec);
+
+            // Register custom 3D Cow ("İnek") under HAYVANLAR (Animals)
+            EnsureCowBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -2394,6 +2521,7 @@ namespace FarmASU.UI
                     case "lantern_post": def.GoldCost = 25; break;
                     case "chicken_coop_custom": def.GoldCost = 160; break;
                     case "animal_barn_custom": def.GoldCost = 320; break;
+                    case "farm_cow": def.GoldCost = 120; break;
                     case "barn_custom": def.GoldCost = 260; break;
                     case "silo": def.GoldCost = 240; break;
                     case FruitTreeCatalog.AppleTreeId: def.GoldCost = FruitTreeCatalog.AppleTreeSpec.BuildGoldCost; break;
@@ -2580,6 +2708,49 @@ namespace FarmASU.UI
                 StructureColor = spec.FoliageHealthyColor,
                 StructurePrefab = template
             });
+        }
+
+        private void EnsureCowBuildEntry(List<BuildItemDef> catalogList)
+        {
+            CowAssetConfig cowCfg = Resources.Load<CowAssetConfig>("Environment/CowAssetConfig");
+            if (cowCfg == null || cowCfg.CowPrefab == null) return;
+
+            GameObject template = Instantiate(cowCfg.CowPrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_farm_cow";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            template.SetActive(false);
+
+            Vector3 size = cowCfg.WorldSize.sqrMagnitude > 0.05f
+                ? cowCfg.WorldSize
+                : new Vector3(0.82f, 1.52f, 2.65f);
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == "farm_cow")
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = "farm_cow";
+            existing.DisplayName = "İnek";
+            existing.Category = BuildCategory.Animals;
+            existing.Icon = cowCfg.CowIcon;
+            existing.GoldCost = 120;
+            existing.WorldSize = size;
+            existing.StructureColor = new Color32(238, 234, 226, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
         }
 
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
@@ -2848,10 +3019,43 @@ namespace FarmASU.UI
             }
             else if (itemId == "barn_custom")
             {
-                AddBarnStorageTriggerZone(instance, "AmbarDepoEtkilesim", new Vector3(0f, 1.30f, -0.50f), new Vector3(4.20f, 2.60f, 3.90f));
-                AddBarnStorageTriggerZone(instance, "AmbarDepoYanSol", new Vector3(-2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
-                AddBarnStorageTriggerZone(instance, "AmbarDepoYanSag", new Vector3(2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
-                AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.30f, -2.85f), new Vector3(4.80f, 2.60f, 1.10f));
+                if (instance.transform.Find("AmbarDepoEtkilesim") == null)
+                {
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoEtkilesim", new Vector3(0f, 1.30f, -0.50f), new Vector3(4.20f, 2.60f, 3.90f));
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoYanSol", new Vector3(-2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoYanSag", new Vector3(2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.30f, -2.85f), new Vector3(4.80f, 2.60f, 1.10f));
+                }
+            }
+            else if (itemId == "farm_cow")
+            {
+                FarmAnimalWanderer wander = instance.GetComponent<FarmAnimalWanderer>();
+                if (wander == null) wander = instance.AddComponent<FarmAnimalWanderer>();
+                wander.Configure(2.0f, 0.45f);
+
+                if (instance.transform.Find("CowInteractTrigger") == null)
+                {
+                    GameObject trigGo = new GameObject("CowInteractTrigger");
+                    trigGo.transform.SetParent(instance.transform, false);
+                    BoxCollider trig = trigGo.AddComponent<BoxCollider>();
+                    trig.isTrigger = true;
+                    trig.center = new Vector3(0f, 0.90f, 0f);
+                    trig.size = new Vector3(2.4f, 2.0f, 3.2f);
+
+                    CowAssetConfig cowCfg = Resources.Load<CowAssetConfig>("Environment/CowAssetConfig");
+                    AnimalDefinition cowDef = cowCfg != null ? cowCfg.CowDefinition : null;
+                    if (cowDef == null)
+                    {
+                        ItemDatabase db = Resources.Load<ItemDatabase>("ItemDatabase");
+                        ItemDefinition feedCow = db != null ? db.GetItem("feed_cow") : null;
+                        ItemDefinition milk = db != null ? db.GetItem("cow_milk") : null;
+                        cowDef = ScriptableObject.CreateInstance<AnimalDefinition>();
+                        cowDef.Initialize("cow", "İnek", "İnek", feedCow, milk, 300f, 4, 1, 1, 1);
+                    }
+
+                    FarmAnimalPen pen = trigGo.AddComponent<FarmAnimalPen>();
+                    pen.Configure(cowDef, 1);
+                }
             }
             else if (itemId == "silo")
             {
