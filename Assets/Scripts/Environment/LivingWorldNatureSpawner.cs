@@ -17,6 +17,16 @@ namespace FarmASU.Environment
         private ParticleSystem _dayMotes;
         private ParticleSystem _nightFireflies;
         private bool _spawnedPerimeter;
+        private bool _spawnedStaticScenery;
+        private Material _trunkMat;
+        private Material _pineDark;
+        private Material _pineMid;
+        private Material _oakGreen;
+        private Material _oakWarm;
+        private Material _rockMat;
+        private Material _flowerGold;
+        private Material _flowerCream;
+        private Material _flowerLav;
         private readonly HashSet<string> _clearedNodeIds = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, GameObject> _spawnedClearableNodes = new Dictionary<string, GameObject>(System.StringComparer.OrdinalIgnoreCase);
 
@@ -59,9 +69,10 @@ namespace FarmASU.Environment
         }
 
         /// <summary>
-        /// Sculptures 360-degree scenic valley mountains around the outer terrain rim (dist > 65m)
-        /// while keeping the entire central 130m x 130m farmyard 100% flat (Y = 0) for effortless building.
-        /// Runs automatically if the terrain outer rim is currently flat.
+        /// Sculptures 360-degree scenic valley mountains around the outer terrain rim
+        /// while keeping the entire 4-ring expandable valley plateau (158m x 158m around village center (-3, +6))
+        /// 100% flat (Y = 0) using a smooth rounded-square SDF so all 96 expansion squares sit dead-flat.
+        /// Runs automatically if the outer rim is flat OR if Ring 4 corners are not yet flattened.
         /// </summary>
         public static bool EnsureSurroundingValleyMountains(Terrain targetTerrain = null, TerrainData targetData = null, bool forceRebuild = false)
         {
@@ -78,53 +89,66 @@ namespace FarmASU.Environment
             int res = td.heightmapResolution;
             if (res < 33) return false;
 
-            // Skip if mountains are already sculpted on the outer corners (unless forced)
+            Vector3 size = td.size;
+            Vector3 terrainPos = terrain != null ? terrain.transform.position : new Vector3(-size.x * 0.5f, 0f, -size.z * 0.5f + 15f);
+
+            const float centerX = LandExpansionManager.VillageCenterX; // -3f
+            const float centerZ = LandExpansionManager.VillageCenterZ; // +6f
+            const float flatHalfExtent = LandExpansionManager.OuterHalfExtent + 4.0f; // 79m -> covers all 96 tiles!
+            const float foothillsSpan = 105f;
+            const float mountainPeakSpan = 340f;
+
+            // Skip if mountains already exist on outer corners AND Ring 4 corners are already flat
             if (!forceRebuild)
             {
                 int probe = Mathf.Clamp(res / 10, 2, res - 3);
                 float sampleCorner = Mathf.Max(
                     td.GetHeight(probe, probe),
                     td.GetHeight(res - 1 - probe, res - 1 - probe));
-                if (sampleCorner > 6f) return false;
+
+                float r4CornerA = SampleHeightAtWorld(td, terrainPos, size, res, centerX + 74f, centerZ + 74f);
+                float r4CornerB = SampleHeightAtWorld(td, terrainPos, size, res, centerX - 74f, centerZ - 74f);
+                float r4EdgeE   = SampleHeightAtWorld(td, terrainPos, size, res, centerX + 74f, centerZ);
+                if (sampleCorner > 6f && r4CornerA <= 0.35f && r4CornerB <= 0.35f && r4EdgeE <= 0.35f)
+                {
+                    return false;
+                }
             }
 
             // Ensure vertical range supports dramatic alpine mountains
-            Vector3 size = td.size;
-            if (size.y < 60f)
+            if (size.y < 82f)
             {
-                size.y = 75f;
+                size.y = 82f;
                 td.size = size;
             }
 
-            Vector3 terrainPos = terrain != null ? terrain.transform.position : new Vector3(-size.x * 0.5f, 0f, -size.z * 0.5f + 15f);
             float[,] heights = new float[res, res];
-
-            const float flatRadius = 65f;
-            const float foothillsEnd = 165f;
-            const float mountainPeakRadius = 420f;
 
             for (int z = 0; z < res; z++)
             {
                 float nz = (float)z / (res - 1);
                 float worldZ = terrainPos.z + nz * size.z;
+                float oz = Mathf.Max(0f, Mathf.Abs(worldZ - centerZ) - flatHalfExtent);
 
                 for (int x = 0; x < res; x++)
                 {
                     float nx = (float)x / (res - 1);
                     float worldX = terrainPos.x + nx * size.x;
+                    float ox = Mathf.Max(0f, Mathf.Abs(worldX - centerX) - flatHalfExtent);
 
-                    float dist = Mathf.Sqrt(worldX * worldX + worldZ * worldZ);
-                    if (dist <= flatRadius)
+                    // Rounded-square SDF distance outside the flat 4-ring valley floor
+                    float edgeDist = Mathf.Sqrt(ox * ox + oz * oz);
+                    if (edgeDist <= 0.001f)
                     {
                         heights[z, x] = 0f;
                         continue;
                     }
 
-                    // Smooth S-curve transition from flat farmyard -> rolling foothills -> tall valley mountains
-                    float footT = Mathf.Clamp01((dist - flatRadius) / (foothillsEnd - flatRadius));
+                    // Smooth S-curve transition from flat 4-ring farm -> rolling green foothills -> tall alpine mountains
+                    float footT = Mathf.Clamp01(edgeDist / foothillsSpan);
                     float footSmooth = footT * footT * (3f - 2f * footT);
 
-                    float mtnT = Mathf.Clamp01((dist - foothillsEnd * 0.72f) / (mountainPeakRadius - foothillsEnd * 0.72f));
+                    float mtnT = Mathf.Clamp01((edgeDist - foothillsSpan * 0.55f) / (mountainPeakSpan - foothillsSpan * 0.55f));
                     float mtnSmooth = mtnT * mtnT * (3f - 2f * mtnT);
 
                     // Layered ridged Perlin noise for crisp alpine mountain silhouettes
@@ -136,8 +160,8 @@ namespace FarmASU.Environment
                     float ridge2 = 1f - Mathf.Abs(2f * n2 - 1f);
                     float ridgeBlend = ridge1 * 0.65f + ridge2 * 0.25f + n3 * 0.10f;
 
-                    float foothillsHeight = footSmooth * (0.06f + 0.14f * n1);
-                    float mountainHeight = mtnSmooth * (0.28f + 0.68f * (ridgeBlend * ridgeBlend));
+                    float foothillsHeight = footSmooth * (0.07f + 0.15f * n1);
+                    float mountainHeight = mtnSmooth * (0.30f + 0.66f * (ridgeBlend * ridgeBlend));
 
                     heights[z, x] = Mathf.Clamp01(foothillsHeight + mountainHeight);
                 }
@@ -151,6 +175,13 @@ namespace FarmASU.Environment
                 terrain.Flush();
             }
             return true;
+        }
+
+        private static float SampleHeightAtWorld(TerrainData td, Vector3 terrainPos, Vector3 size, int res, float worldX, float worldZ)
+        {
+            int hx = Mathf.Clamp(Mathf.RoundToInt(((worldX - terrainPos.x) / Mathf.Max(1f, size.x)) * (res - 1)), 0, res - 1);
+            int hz = Mathf.Clamp(Mathf.RoundToInt(((worldZ - terrainPos.z) / Mathf.Max(1f, size.z)) * (res - 1)), 0, res - 1);
+            return td.GetHeight(hx, hz);
         }
 
         private void OnDestroy()
@@ -243,91 +274,224 @@ namespace FarmASU.Environment
             SpawnPerimeterNatureRing();
         }
 
+        private void EnsureSharedMaterials()
+        {
+            if (_trunkMat == null) _trunkMat = MakeMat(new Color32(104, 68, 40, 255));
+            if (_pineDark == null) _pineDark = MakeMat(new Color32(42, 92, 48, 255));
+            if (_pineMid == null) _pineMid = MakeMat(new Color32(58, 118, 58, 255));
+            if (_oakGreen == null) _oakGreen = MakeMat(new Color32(80, 140, 60, 255));
+            if (_oakWarm == null) _oakWarm = MakeMat(new Color32(104, 150, 58, 255));
+            if (_rockMat == null) _rockMat = MakeMat(new Color32(126, 128, 122, 255));
+            if (_flowerGold == null) _flowerGold = MakeMat(new Color32(248, 210, 62, 255));
+            if (_flowerCream == null) _flowerCream = MakeMat(new Color32(250, 244, 224, 255));
+            if (_flowerLav == null) _flowerLav = MakeMat(new Color32(186, 146, 232, 255));
+        }
+
         private void SpawnPerimeterNatureRing()
         {
-            System.Random rng = new System.Random(202607);
+            EnsureSharedMaterials();
+            System.Random rng = new System.Random(202608);
 
-            Material trunkMat = MakeMat(new Color32(104, 68, 40, 255));
-            Material pineDark = MakeMat(new Color32(46, 98, 52, 255));
-            Material pineMid = MakeMat(new Color32(62, 122, 62, 255));
-            Material oakGreen = MakeMat(new Color32(84, 144, 64, 255));
-            Material oakWarm = MakeMat(new Color32(106, 152, 62, 255));
-            Material rockMat = MakeMat(new Color32(126, 128, 122, 255));
-            Material flowerGold = MakeMat(new Color32(248, 210, 62, 255));
-            Material flowerCream = MakeMat(new Color32(250, 244, 224, 255));
-            Material flowerLav = MakeMat(new Color32(186, 146, 232, 255));
+            // 1. Lush Choppable Wild Trees (3-4 per square) + Breakable Mossy Boulders inside EVERY expansion square!
+            LandExpansionZoneDef[] zones = LandExpansionManager.GetAllDefinitions();
+            List<Vector3> tilePlaced = new List<Vector3>(8);
 
-            // 1. Choppable Wild Forest Trees across the outer expansion squares (never inside central 30m x 30m village)
-            const int treeCount = 68;
-            for (int i = 0; i < treeCount; i++)
+            for (int zIdx = 0; zIdx < zones.Length; zIdx++)
             {
-                float angle = ((float)i / treeCount) * Mathf.PI * 2f + NextRange(rng, -0.08f, 0.08f);
-                float radius = NextRange(rng, 21.0f, 52.0f);
-                float scale = NextRange(rng, 0.85f, 1.42f);
-                bool isPine = (i % 2 == 0);
-                Material foliage = isPine ? ((i % 4 == 0) ? pineDark : pineMid) : ((i % 3 == 0) ? oakWarm : oakGreen);
+                LandExpansionZoneDef zone = zones[zIdx];
+                tilePlaced.Clear();
 
-                Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
-                if (LandExpansionManager.IsInsideStarterVillageBounds(rawPos)) continue;
+                Vector3 signPos = zone.SignWorldPosition;
+                float halfInner = zone.SizeXZ.x * 0.5f - 1.55f;
 
-                string nodeId = $"wild_tree_{i}";
-                if (_clearedNodeIds.Contains(nodeId)) continue;
-
-                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
-                GameObject treeObj = SpawnStylizedTree(groundPos, scale, isPine, trunkMat, foliage);
-                ClearableNatureNode clearable = treeObj.AddComponent<ClearableNatureNode>();
-                clearable.Configure(nodeId, NatureNodeKind.Tree);
-                _spawnedClearableNodes[nodeId] = treeObj;
-            }
-
-            // 2. Breakable Mossy Valley Boulders across expansion squares
-            for (int i = 0; i < 32; i++)
-            {
-                float angle = NextRange(rng, 0f, Mathf.PI * 2f);
-                float radius = NextRange(rng, 20.0f, 48.0f);
-                float sx = NextRange(rng, 0.9f, 2.1f);
-                float sy = NextRange(rng, 0.55f, 1.15f);
-                float sz = NextRange(rng, 0.9f, 1.9f);
-                float rx = NextRange(rng, -8f, 8f);
-                float ry = NextRange(rng, 0f, 360f);
-                float rz = NextRange(rng, -8f, 8f);
-
-                Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
-                if (LandExpansionManager.IsInsideStarterVillageBounds(rawPos)) continue;
-
-                string nodeId = $"wild_boulder_{i}";
-                if (_clearedNodeIds.Contains(nodeId)) continue;
-
-                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
-
-                GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                rock.name = $"ValleyBoulder_{i}";
-                rock.transform.SetParent(transform, false);
-                rock.transform.position = groundPos + Vector3.up * (sy * 0.32f);
-                rock.transform.rotation = Quaternion.Euler(rx, ry, rz);
-                rock.transform.localScale = new Vector3(sx, sy, sz);
-                Renderer rr = rock.GetComponent<Renderer>();
-                if (rr != null) rr.sharedMaterial = rockMat;
-
-                ClearableNatureNode clearable = rock.AddComponent<ClearableNatureNode>();
-                clearable.Configure(nodeId, NatureNodeKind.Boulder);
-                _spawnedClearableNodes[nodeId] = rock;
-            }
-
-            // 3. Collider-Free Meadow Wildflower Clusters
-            if (transform.Find("WildflowerCluster") == null)
-            {
-                for (int i = 0; i < 56; i++)
+                // Ring 1 has 3 trees per square (welcoming), outer rings get 3-4 lush trees per square
+                int treesInTile = zone.Ring == 1 ? 3 : ((zIdx % 3 == 0) ? 4 : 3);
+                for (int t = 0; t < treesInTile; t++)
                 {
-                    float angle = NextRange(rng, 0f, Mathf.PI * 2f);
-                    float radius = NextRange(rng, 18.5f, 38.0f);
-                    Vector3 rawPos = new Vector3(-3.0f + Mathf.Cos(angle) * radius, 0f, 6.0f + Mathf.Sin(angle) * radius);
-                    SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
+                    float ox = NextRange(rng, -halfInner, halfInner);
+                    float oz = NextRange(rng, -halfInner, halfInner);
+                    float scale = NextRange(rng, 0.84f, 1.38f);
+                    bool isPine = ((zIdx + t) % 2 == 0);
+                    Material foliage = isPine
+                        ? (((zIdx + t) % 4 == 0) ? _pineDark : _pineMid)
+                        : (((zIdx + t) % 3 == 0) ? _oakWarm : _oakGreen);
 
-                    Material blossom = (i % 3 == 0) ? flowerGold : (i % 3 == 1 ? flowerCream : flowerLav);
-                    SpawnFlowerCluster(groundPos, blossom, oakGreen, rng);
+                    Vector3 candidate = new Vector3(zone.Center.x + ox, 0f, zone.Center.z + oz);
+
+                    // Nudge away from signpost and existing trees inside the same tile
+                    for (int attempt = 0; attempt < 5; attempt++)
+                    {
+                        if (!IsTooCloseXZ(candidate, signPos, 2.75f) && !IsTooCloseToAnyXZ(candidate, tilePlaced, 3.25f))
+                        {
+                            break;
+                        }
+                        candidate = new Vector3(
+                            zone.Center.x + NextRange(rng, -halfInner, halfInner),
+                            0f,
+                            zone.Center.z + NextRange(rng, -halfInner, halfInner));
+                    }
+
+                    tilePlaced.Add(candidate);
+                    string nodeId = $"tile_tree_{zone.ZoneId}_{t}";
+                    if (_clearedNodeIds.Contains(nodeId)) continue;
+
+                    SoilPlotPlacer.SampleGroundPointAndNormal(candidate, out Vector3 groundPos, out _);
+                    GameObject treeObj = SpawnStylizedTree(groundPos, scale, isPine, _trunkMat, foliage);
+                    ClearableNatureNode clearable = treeObj.AddComponent<ClearableNatureNode>();
+                    clearable.Configure(nodeId, NatureNodeKind.Tree);
+                    _spawnedClearableNodes[nodeId] = treeObj;
+                }
+
+                // 1 breakable mossy boulder per tile (~75% density so squares feel rich & varied)
+                if ((zIdx % 4) != 3)
+                {
+                    float sx = NextRange(rng, 0.90f, 1.95f);
+                    float sy = NextRange(rng, 0.55f, 1.08f);
+                    float sz = NextRange(rng, 0.90f, 1.80f);
+                    float rx = NextRange(rng, -8f, 8f);
+                    float ry = NextRange(rng, 0f, 360f);
+                    float rz = NextRange(rng, -8f, 8f);
+
+                    Vector3 rockPos = new Vector3(
+                        zone.Center.x + NextRange(rng, -halfInner, halfInner),
+                        0f,
+                        zone.Center.z + NextRange(rng, -halfInner, halfInner));
+
+                    for (int attempt = 0; attempt < 4; attempt++)
+                    {
+                        if (!IsTooCloseXZ(rockPos, signPos, 2.5f) && !IsTooCloseToAnyXZ(rockPos, tilePlaced, 2.4f))
+                        {
+                            break;
+                        }
+                        rockPos = new Vector3(
+                            zone.Center.x + NextRange(rng, -halfInner, halfInner),
+                            0f,
+                            zone.Center.z + NextRange(rng, -halfInner, halfInner));
+                    }
+
+                    string rockId = $"tile_rock_{zone.ZoneId}";
+                    if (!_clearedNodeIds.Contains(rockId))
+                    {
+                        SoilPlotPlacer.SampleGroundPointAndNormal(rockPos, out Vector3 groundPos, out _);
+                        GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                        rock.name = $"ValleyBoulder_{zone.ZoneId}";
+                        rock.transform.SetParent(transform, false);
+                        rock.transform.position = groundPos + Vector3.up * (sy * 0.30f);
+                        rock.transform.rotation = Quaternion.Euler(rx, ry, rz);
+                        rock.transform.localScale = new Vector3(sx, sy, sz);
+                        Renderer rr = rock.GetComponent<Renderer>();
+                        if (rr != null) rr.sharedMaterial = _rockMat;
+
+                        ClearableNatureNode clearable = rock.AddComponent<ClearableNatureNode>();
+                        clearable.Configure(rockId, NatureNodeKind.Boulder);
+                        _spawnedClearableNodes[rockId] = rock;
+                    }
                 }
             }
+
+            // 2. Static Scenic Foothill & Mountain-Slope Forest + Wildflowers (spawned once, zero colliders for fast FPS!)
+            if (!_spawnedStaticScenery)
+            {
+                _spawnedStaticScenery = true;
+                SpawnOuterSlopeForest(rng);
+                SpawnMeadowWildflowers(rng);
+            }
+        }
+
+        private void SpawnOuterSlopeForest(System.Random rng)
+        {
+            GameObject slopeRoot = new GameObject("[ValleySlopeForest]");
+            slopeRoot.transform.SetParent(transform, false);
+
+            const float cx = LandExpansionManager.VillageCenterX;
+            const float cz = LandExpansionManager.VillageCenterZ;
+            const float minHalf = LandExpansionManager.OuterHalfExtent + 5.5f; // Starts right behind Ring 4!
+            const int slopeTreeCount = 240;
+
+            for (int i = 0; i < slopeTreeCount; i++)
+            {
+                float angle = ((float)i / slopeTreeCount) * Mathf.PI * 2f + NextRange(rng, -0.06f, 0.06f);
+                float dist = NextRange(rng, minHalf + 2f, 235f);
+                float wx = cx + Mathf.Cos(angle) * dist;
+                float wz = cz + Mathf.Sin(angle) * dist;
+
+                // Keep completely outside the 96-tile flat expansion farm
+                if (Mathf.Abs(wx - cx) < minHalf && Mathf.Abs(wz - cz) < minHalf)
+                {
+                    if (Mathf.Abs(wx - cx) >= Mathf.Abs(wz - cz))
+                        wx = cx + Mathf.Sign(wx - cx) * (minHalf + NextRange(rng, 2f, 24f));
+                    else
+                        wz = cz + Mathf.Sign(wz - cz) * (minHalf + NextRange(rng, 2f, 24f));
+                }
+
+                Vector3 probe = new Vector3(wx, 0f, wz);
+                SoilPlotPlacer.SampleGroundPointAndNormal(probe, out Vector3 groundPos, out _);
+
+                // Embed base slightly (-0.30m) so trunks sit firmly grounded on steeper mountain slopes
+                Vector3 treePos = groundPos - Vector3.up * 0.30f;
+                float scale = NextRange(rng, 1.15f, 2.25f);
+                bool isPine = (i % 3 != 0); // Mostly alpine pines climbing the hills
+                Material foliage = isPine
+                    ? ((i % 2 == 0) ? _pineDark : _pineMid)
+                    : ((i % 4 == 0) ? _oakWarm : _oakGreen);
+
+                SpawnLightweightSlopeTree(slopeRoot.transform, treePos, scale, isPine, _trunkMat, foliage);
+            }
+        }
+
+        private void SpawnLightweightSlopeTree(Transform parent, Vector3 pos, float scale, bool isPine, Material trunkMat, Material leafMat)
+        {
+            GameObject root = new GameObject(isPine ? "SlopePine" : "SlopeOak");
+            root.transform.SetParent(parent, false);
+            root.transform.position = pos;
+            root.transform.localScale = Vector3.one * scale;
+
+            CreateNoColPrimitive(root.transform, PrimitiveType.Cylinder, "Trunk", new Vector3(0f, 1.35f, 0f), new Vector3(0.48f, 1.45f, 0.48f), trunkMat);
+            if (isPine)
+            {
+                CreateNoColPrimitive(root.transform, PrimitiveType.Sphere, "Tier1", new Vector3(0f, 2.95f, 0f), new Vector3(2.65f, 1.75f, 2.65f), leafMat);
+                CreateNoColPrimitive(root.transform, PrimitiveType.Sphere, "Tier2", new Vector3(0f, 4.35f, 0f), new Vector3(1.65f, 1.45f, 1.65f), leafMat);
+            }
+            else
+            {
+                CreateNoColPrimitive(root.transform, PrimitiveType.Sphere, "Crown", new Vector3(0f, 3.35f, 0f), new Vector3(3.05f, 2.35f, 3.05f), leafMat);
+            }
+        }
+
+        private void SpawnMeadowWildflowers(System.Random rng)
+        {
+            for (int i = 0; i < 140; i++)
+            {
+                float angle = NextRange(rng, 0f, Mathf.PI * 2f);
+                float radius = NextRange(rng, 16.5f, 74.0f);
+                Vector3 rawPos = new Vector3(
+                    LandExpansionManager.VillageCenterX + Mathf.Cos(angle) * radius,
+                    0f,
+                    LandExpansionManager.VillageCenterZ + Mathf.Sin(angle) * radius);
+                SoilPlotPlacer.SampleGroundPointAndNormal(rawPos, out Vector3 groundPos, out _);
+
+                Material blossom = (i % 3 == 0) ? _flowerGold : (i % 3 == 1 ? _flowerCream : _flowerLav);
+                SpawnFlowerCluster(groundPos, blossom, _oakGreen, rng);
+            }
+        }
+
+        private static bool IsTooCloseXZ(Vector3 a, Vector3 b, float minDist)
+        {
+            float dx = a.x - b.x;
+            float dz = a.z - b.z;
+            return (dx * dx + dz * dz) < (minDist * minDist);
+        }
+
+        private static bool IsTooCloseToAnyXZ(Vector3 candidate, List<Vector3> existing, float minDist)
+        {
+            float sq = minDist * minDist;
+            for (int i = 0; i < existing.Count; i++)
+            {
+                float dx = candidate.x - existing[i].x;
+                float dz = candidate.z - existing[i].z;
+                if (dx * dx + dz * dz < sq) return true;
+            }
+            return false;
         }
 
         private GameObject SpawnStylizedTree(Vector3 pos, float scale, bool isPine, Material trunkMat, Material leafMat)
@@ -445,6 +609,7 @@ namespace FarmASU.Environment
         {
             Shader shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Material mat = new Material(shader);
+            mat.enableInstancing = true;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
             else mat.color = color;
             return mat;

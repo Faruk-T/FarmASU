@@ -173,26 +173,46 @@ namespace FarmASU.Editor
                 LandExpansionManager mgr = mgrGo.AddComponent<LandExpansionManager>();
                 mgr.ResetForNewGame();
 
-                Assert(mgr.TotalZoneCount == 32, $"Expected 32 double-ring expansion squares, got {mgr.TotalZoneCount}.");
+                Assert(mgr.TotalZoneCount == 96, $"Expected 96 4-ring expansion squares, got {mgr.TotalZoneCount}.");
 
                 int baseLimit = prog.MaxSoilPlots;
-                Assert(LandExpansionManager.TryGetDefinition("east_orchard", out LandExpansionZoneDef east), "east_orchard zone must exist.");
-                Assert(LandExpansionManager.TryGetDefinition("tile_3_0", out LandExpansionZoneDef outerEast), "Ring 2 tile_3_0 must exist.");
-                Assert(mgr.IsPositionInLockedZone(east.Center, out _), "Locked zone center must be reported as locked.");
-                Assert(!mgr.IsPositionInLockedZone(Vector3.zero, out _), "Starter spawn center must NOT be locked.");
-                Assert(!mgr.IsAdjacentToUnlockedLand(outerEast), "Ring 2 tile must NOT be adjacent before Ring 1 east_orchard is unlocked.");
+                Assert(LandExpansionManager.TryGetDefinition("east_orchard", out LandExpansionZoneDef east1), "Ring 1 east_orchard zone must exist.");
+                Assert(LandExpansionManager.TryGetDefinition("tile_3_0", out LandExpansionZoneDef east2), "Ring 2 tile_3_0 must exist.");
+                Assert(LandExpansionManager.TryGetDefinition("tile_4_0", out LandExpansionZoneDef east3), "Ring 3 tile_4_0 must exist.");
+                Assert(LandExpansionManager.TryGetDefinition("tile_5_0", out LandExpansionZoneDef east4), "Ring 4 tile_5_0 must exist.");
 
-                Assert(mgr.TryPurchaseZone("east_orchard", spawnBonusTree: false), "Purchasing east_orchard should succeed.");
+                Assert(mgr.IsPositionInLockedZone(east1.Center, out _), "Locked zone center must be reported as locked.");
+                Assert(!mgr.IsPositionInLockedZone(Vector3.zero, out _), "Starter spawn center must NOT be locked.");
+                Assert(mgr.IsBarrierCurrentlyVisible("east_orchard"), "Ring 1 barrier must be visible at start.");
+                Assert(!mgr.IsBarrierCurrentlyVisible("tile_3_0"), "Ring 2 barrier must stay hidden before Ring 1 unlock.");
+                Assert(!mgr.IsBarrierCurrentlyVisible("tile_4_0"), "Ring 3 barrier must stay hidden before Ring 2 unlock.");
+                Assert(!mgr.IsBarrierCurrentlyVisible("tile_5_0"), "Ring 4 barrier must stay hidden before Ring 3 unlock.");
+
+                // Unlock 1 -> reveals 2
+                Assert(mgr.TryPurchaseZone("east_orchard", spawnBonusTree: false), "Purchasing Ring 1 east_orchard should succeed.");
                 Assert(mgr.IsZoneUnlocked("east_orchard"), "east_orchard must now be unlocked.");
-                Assert(mgr.IsAdjacentToUnlockedLand(outerEast), "Ring 2 tile_3_0 MUST become adjacent once east_orchard is unlocked.");
-                Assert(!mgr.IsPositionInLockedZone(east.Center, out _), "Unlocked zone center must no longer be locked.");
-                Assert(prog.MaxSoilPlots == baseLimit + east.BonusSoilPlots, "MaxSoilPlots must increase by zone bonus.");
+                Assert(mgr.IsBarrierCurrentlyVisible("tile_3_0"), "Ring 2 tile_3_0 barrier MUST appear once east_orchard is unlocked.");
+                Assert(!mgr.IsBarrierCurrentlyVisible("tile_4_0"), "Ring 3 tile_4_0 barrier must stay hidden until Ring 2 is unlocked.");
+                Assert(prog.MaxSoilPlots == baseLimit + east1.BonusSoilPlots, "MaxSoilPlots must increase by Ring 1 zone bonus.");
+
+                // Unlock 2 -> reveals 3!
+                Assert(mgr.TryPurchaseZone("tile_3_0", spawnBonusTree: false), "Purchasing Ring 2 tile_3_0 should succeed.");
+                Assert(mgr.IsBarrierCurrentlyVisible("tile_4_0"), "Ring 3 tile_4_0 barrier MUST appear once Ring 2 is unlocked.");
+                Assert(!mgr.IsBarrierCurrentlyVisible("tile_5_0"), "Ring 4 tile_5_0 barrier must stay hidden until Ring 3 is unlocked.");
+
+                // Unlock 3 -> reveals 4!
+                Assert(mgr.TryPurchaseZone("tile_4_0", spawnBonusTree: false), "Purchasing Ring 3 tile_4_0 should succeed.");
+                Assert(mgr.IsBarrierCurrentlyVisible("tile_5_0"), "Ring 4 tile_5_0 barrier MUST appear once Ring 3 is unlocked.");
+
+                Assert(!mgr.IsPositionInLockedZone(east1.Center, out _), "Unlocked zone center must no longer be locked.");
+                Assert(mgr.IsPositionInLockedZone(east4.Center, out _), "Still-locked Ring 4 tile must remain blocked.");
 
                 string[] exported = mgr.ExportUnlockedZones();
                 mgr.ResetForNewGame();
                 Assert(!mgr.IsZoneUnlocked("east_orchard"), "Reset must re-lock zone.");
                 mgr.LoadUnlockedZones(exported);
-                Assert(mgr.IsZoneUnlocked("east_orchard"), "LoadUnlockedZones must restore saved unlocked zone.");
+                Assert(mgr.IsZoneUnlocked("east_orchard") && mgr.IsZoneUnlocked("tile_4_0"), "LoadUnlockedZones must restore saved unlocked zones.");
+                Assert(mgr.IsBarrierCurrentlyVisible("tile_5_0"), "Ring 4 frontier barrier must be visible after reload.");
             }
             finally
             {
