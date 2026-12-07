@@ -27,7 +27,7 @@ namespace FarmASU.Farming
         [SerializeField] private float _currentFill = 0f;
 
         [Min(1f)]
-        [SerializeField] private float _fillPerWasteItem = 20f;
+        [SerializeField] private float _fillPerWasteItem = 25f;
 
         [Min(1)]
         [SerializeField] private int _fertilizerYield = 1;
@@ -47,7 +47,14 @@ namespace FarmASU.Farming
             "animal_manure",
             "manure",
             "straw_waste",
-            "weed"
+            "weed",
+            "wheat",
+            "barley",
+            "corn",
+            "tomato",
+            "sugarcane",
+            "apple",
+            "cherry"
         };
 
         private static ItemDefinition s_fallbackFertilizerDef;
@@ -213,7 +220,7 @@ namespace FarmASU.Farming
             }
 
             RefreshWorldBar();
-            ToastNotificationUI.Show($"Gübre Varili kapasitesi: %{FillPercent} — Atık ekleyerek %100'e ulaştığında gübre elde edebilirsin.", ToastType.Info);
+            ToastNotificationUI.Show($"Gübre Varili: %{FillPercent} — Çantandaki fazla mahsulleri (Buğday, Arpa, Mısır vb.) atarak %100'de Gübre üret!", ToastType.Info);
         }
 
         private void RefreshWorldBar()

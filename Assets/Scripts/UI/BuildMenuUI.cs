@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.Production;
@@ -2392,8 +2393,14 @@ namespace FarmASU.UI
                     case "stone_path": def.GoldCost = 5; break;
                     case "lantern_post_iron":
                     case "lantern_post": def.GoldCost = 25; break;
-                    case "chicken_coop_custom": def.GoldCost = 160; break;
-                    case "animal_barn_custom": def.GoldCost = 320; break;
+                    case "chicken_coop_custom":
+                        def.GoldCost = 160;
+                        def.Category = BuildCategory.Animals;
+                        break;
+                    case "animal_barn_custom":
+                        def.GoldCost = 320;
+                        def.Category = BuildCategory.Animals;
+                        break;
                     case "barn_custom": def.GoldCost = 260; break;
                     case "silo": def.GoldCost = 240; break;
                     case FruitTreeCatalog.AppleTreeId: def.GoldCost = FruitTreeCatalog.AppleTreeSpec.BuildGoldCost; break;
@@ -2406,6 +2413,23 @@ namespace FarmASU.UI
                         break;
                 }
             }
+
+            // Filter out legacy primitive-cube placeholder entries that lack a real prefab
+            // (soil_plot & packed inventory items are kept because they have dedicated handlers).
+            List<BuildItemDef> cleaned = new List<BuildItemDef>(_catalog.Length);
+            for (int i = 0; i < _catalog.Length; i++)
+            {
+                BuildItemDef def = _catalog[i];
+                if (def == null) continue;
+                if (def.StructurePrefab == null &&
+                    def.Id != "soil_plot" &&
+                    string.IsNullOrEmpty(def.InventoryItemId))
+                {
+                    continue;
+                }
+                cleaned.Add(def);
+            }
+            _catalog = cleaned.ToArray();
         }
 
         /// <summary>
@@ -2911,8 +2935,50 @@ namespace FarmASU.UI
                 if (tree == null) tree = instance.AddComponent<FruitTreePlot>();
                 tree.Configure(itemId, resetState: true);
             }
+            else if (itemId == "chicken_coop_custom")
+            {
+                LivestockShelterInteractable shelter = instance.GetComponent<LivestockShelterInteractable>();
+                if (shelter == null) shelter = instance.AddComponent<LivestockShelterInteractable>();
+                shelter.ConfigureForStructure(itemId);
+
+                AddLivestockTriggerZone(instance, "KumesYonetimOn", new Vector3(-1.05f, 1.20f, 1.45f), new Vector3(3.10f, 2.40f, 1.70f));
+                AddLivestockTriggerZone(instance, "KumesYonetimSag", new Vector3(3.65f, 1.20f, -0.45f), new Vector3(1.20f, 2.40f, 3.20f));
+            }
+            else if (itemId == "animal_barn_custom")
+            {
+                LivestockShelterInteractable shelter = instance.GetComponent<LivestockShelterInteractable>();
+                if (shelter == null) shelter = instance.AddComponent<LivestockShelterInteractable>();
+                shelter.ConfigureForStructure(itemId);
+
+                AddLivestockTriggerZone(instance, "AhirYonetimOn", new Vector3(0f, 1.60f, 4.55f), new Vector3(5.60f, 3.00f, 1.50f));
+                AddLivestockTriggerZone(instance, "AhirYonetimSol", new Vector3(-3.35f, 1.60f, 0f), new Vector3(1.30f, 3.00f, 7.20f));
+                AddLivestockTriggerZone(instance, "AhirYonetimSag", new Vector3(3.35f, 1.60f, 0f), new Vector3(1.30f, 3.00f, 7.20f));
+            }
+            else if (itemId == "sprinkler_basic")
+            {
+                if (instance.transform.Find("SprinklerInteractTrigger") == null)
+                {
+                    AddBoxCol(instance, "SprinklerInteractTrigger", new Vector3(0f, 0.55f, 0f), new Vector3(1.50f, 1.20f, 1.50f), isTrigger: true);
+                }
+                if (instance.GetComponent<FarmSprinklerBehavior>() == null)
+                {
+                    instance.AddComponent<FarmSprinklerBehavior>();
+                }
+            }
 
             InteractiveGrassSystem.NotifyObstaclesChanged();
+        }
+
+        private static void AddLivestockTriggerZone(GameObject parent, string zoneName, Vector3 localPos, Vector3 size)
+        {
+            if (parent.transform.Find(zoneName) != null) return;
+            GameObject zone = new GameObject(zoneName);
+            zone.transform.SetParent(parent.transform, false);
+            zone.transform.localPosition = localPos;
+            BoxCollider col = zone.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.size = size;
+            zone.AddComponent<LivestockShelterTriggerProxy>();
         }
 
         private static void AddBarnStorageTriggerZone(GameObject parent, string zoneName, Vector3 localPos, Vector3 size)
