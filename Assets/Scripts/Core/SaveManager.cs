@@ -250,6 +250,12 @@ namespace FarmASU.Core
                     saveData.World.UnlockedAchievements = journal.ExportUnlockedIds();
                 }
 
+                LandExpansionManager expansion = LandExpansionManager.Instance;
+                if (expansion != null)
+                {
+                    saveData.World.UnlockedExpansionZones = expansion.ExportUnlockedZones();
+                }
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -260,13 +266,14 @@ namespace FarmASU.Core
                     saveData.World.BarnItems = ConvertStorageDict(storage.GetAllItems(FarmStorageKind.Barn));
                 }
 
-                // 6. All Player-Placed Structures (RemovableStructure)
+                // 6. All Player-Placed Structures (RemovableStructure — fruit trees saved separately with growth state)
                 RemovableStructure[] structures = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 List<PlacedStructureSaveData> savedStructs = new List<PlacedStructureSaveData>(structures.Length);
                 for (int i = 0; i < structures.Length; i++)
                 {
                     RemovableStructure s = structures[i];
                     if (s == null || string.IsNullOrEmpty(s.StructureId)) continue;
+                    if (FruitTreeCatalog.IsFruitTreeId(s.StructureId) || s.GetComponent<FruitTreePlot>() != null) continue;
                     PlacedStructureSaveData entry = new PlacedStructureSaveData(
                         s.StructureId,
                         s.transform.position,
@@ -300,6 +307,23 @@ namespace FarmASU.Core
                 }
                 saveData.World.SoilPlots = savedPlots.ToArray();
                 LastSavedPlotCount = savedPlots.Count;
+
+                // 7b. All Fruit Trees + Real-Time Growth / Remaining Harvests
+                FruitTreePlot[] fruitTrees = FindObjectsByType<FruitTreePlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<FruitTreeSaveData> savedTrees = new List<FruitTreeSaveData>(fruitTrees.Length);
+                for (int i = 0; i < fruitTrees.Length; i++)
+                {
+                    FruitTreePlot t = fruitTrees[i];
+                    if (t == null) continue;
+                    savedTrees.Add(new FruitTreeSaveData(
+                        t.TreeStructureId,
+                        t.transform.position,
+                        t.transform.eulerAngles.y,
+                        (int)t.Stage,
+                        t.ElapsedSeconds,
+                        t.RemainingHarvests));
+                }
+                saveData.World.FruitTrees = savedTrees.ToArray();
 
                 // 8. Atomic write to disk
                 string json = JsonUtility.ToJson(saveData, true);
@@ -352,6 +376,7 @@ namespace FarmASU.Core
                 {
                     buildMenu.FindBuildDefById("soil_plot"); // Triggers InitializeIfNeeded + RegisterAllPackedStructureItems
                 }
+                FruitTreeCatalog.EnsureFruitItemsRegistered(_itemDatabase);
 
                 // 1. Time Restoration
                 if (TimeManager.Instance != null && saveData.Time != null)
@@ -442,6 +467,12 @@ namespace FarmASU.Core
                         journal.LoadState(saveData.World.LifetimeStats, saveData.World.UnlockedAchievements);
                     }
 
+                    LandExpansionManager expansion = LandExpansionManager.EnsureInstance();
+                    if (expansion != null)
+                    {
+                        expansion.LoadUnlockedZones(saveData.World.UnlockedExpansionZones);
+                    }
+
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();
                     if (storage != null)
                     {
@@ -461,6 +492,7 @@ namespace FarmASU.Core
                         if (elapsedSec > 0) offlineSeconds = (float)Math.Min(elapsedSec, 86400.0);
                     }
                     RestoreSoilPlots(saveData.World.SoilPlots, offlineSeconds);
+                    RestoreFruitTrees(buildMenu, saveData.World.FruitTrees, offlineSeconds);
                 }
 
                 Debug.Log($"[SaveManager] Full world loaded successfully from: {path}");
@@ -504,6 +536,32 @@ namespace FarmASU.Core
                     s.SliceSpansLocalX,
                     s.SliceLocalMin,
                     s.SliceLocalMax);
+            }
+        }
+
+        private static void RestoreFruitTrees(BuildMenuUI buildMenu, FruitTreeSaveData[] savedTrees, float offlineElapsedSeconds)
+        {
+            FruitTreePlot[] existing = FindObjectsByType<FruitTreePlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                if (existing[i] != null) Destroy(existing[i].gameObject);
+            }
+
+            if (buildMenu == null || savedTrees == null || savedTrees.Length == 0) return;
+
+            for (int i = 0; i < savedTrees.Length; i++)
+            {
+                FruitTreeSaveData s = savedTrees[i];
+                if (s == null || string.IsNullOrEmpty(s.TreeId)) continue;
+
+                GameObject go = buildMenu.SpawnSavedStructure(s.TreeId, s.Position, s.RotationY);
+                if (go == null) continue;
+
+                FruitTreePlot plot = go.GetComponent<FruitTreePlot>();
+                if (plot != null)
+                {
+                    plot.RestoreSavedState((FruitTreeStage)s.Stage, s.ElapsedSeconds, s.RemainingHarvests, offlineElapsedSeconds);
+                }
             }
         }
 

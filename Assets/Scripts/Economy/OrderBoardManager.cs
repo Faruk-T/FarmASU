@@ -78,19 +78,23 @@ namespace FarmASU.Economy
             new PoolItem("wheat",       "Buğday",        1, 14, 2, 5),
             new PoolItem("barley",      "Arpa",          1, 16, 2, 4),
 
-            // Level 2: Corn, Eggs, Bakery Bread, Sugarcane, Brown Sugar
+            // Level 2: Corn, Eggs, Bakery Bread, Sugarcane, Brown Sugar, Orchard Apple & Apple Pie
             new PoolItem("corn",        "Mısır",         2, 22, 2, 4),
             new PoolItem("egg",         "Yumurta",       2, 24, 2, 4),
             new PoolItem("bread",       "Ekmek",         2, 34, 1, 3),
             new PoolItem("sugarcane",   "Şeker Kamışı",  2, 24, 2, 4),
             new PoolItem("brown_sugar", "Esmer Şeker",   2, 42, 1, 2),
+            new PoolItem("apple",       "Elma",          2, 22, 2, 4),
+            new PoolItem("apple_pie",   "Elmalı Turta",  2, 118, 1, 2),
 
-            // Level 3: Tomato, Milk, Cornbread, Cream, White Sugar
+            // Level 3: Tomato, Milk, Cornbread, Cream, White Sugar, Cherry & Cherry Jam
             new PoolItem("tomato",      "Domates",       3, 28, 2, 4),
             new PoolItem("cow_milk",    "İnek Sütü",     3, 38, 1, 3),
             new PoolItem("cornbread",   "Mısır Ekmeği",  3, 72, 1, 2),
             new PoolItem("cream",       "Krema",         3, 60, 1, 2),
             new PoolItem("white_sugar", "Beyaz Şeker",   3, 75, 1, 2),
+            new PoolItem("cherry",      "Kiraz",         3, 30, 2, 4),
+            new PoolItem("cherry_jam",  "Kiraz Reçeli",  3, 150, 1, 2),
 
             // Level 4+: Wool, Butter, Cheese, Cookie, Syrup
             new PoolItem("wool",        "Yün",           4, 90, 1, 2),

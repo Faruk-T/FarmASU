@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FarmASU.Farming;
 using FarmASU.Inventory;
 using UnityEngine;
 
@@ -37,6 +38,7 @@ namespace FarmASU.Production
         public static ProductionRecipeDefinition[] ResolveRecipes(string machineId, ItemDatabase db = null)
         {
             if (db == null) db = Resources.Load<ItemDatabase>("ItemDatabase");
+            FruitTreeCatalog.EnsureFruitItemsRegistered(db);
 
             ProductionRecipeDefinition[] allResources = Resources.LoadAll<ProductionRecipeDefinition>("Production/Recipes");
             List<ProductionRecipeDefinition> matched = new List<ProductionRecipeDefinition>();
@@ -55,11 +57,49 @@ namespace FarmASU.Production
 
             if (matched.Count > 0)
             {
+                AppendPhase8FruitRecipesIfMissing(matched, machineId, db);
                 matched.Sort((a, b) => a.UnlockLevel.CompareTo(b.UnlockLevel));
                 return matched.ToArray();
             }
 
             return BuildRuntimeFallbackRecipes(machineId, db);
+        }
+
+        private static void AppendPhase8FruitRecipesIfMissing(List<ProductionRecipeDefinition> list, string machineId, ItemDatabase db)
+        {
+            if (machineId == BakeryId && !HasRecipeId(list, "bakery_apple_pie"))
+            {
+                list.Add(MakeRuntimeRecipe("bakery_apple_pie", "Elmalı Turta",
+                    new[]
+                    {
+                        new RecipeIngredient(FruitTreeCatalog.AppleItemId, "Elma", 2),
+                        new RecipeIngredient("wheat", "Buğday", 2),
+                        new RecipeIngredient("egg", "Yumurta", 1)
+                    },
+                    FruitTreeCatalog.GetOrCreateFruitItem(FruitTreeCatalog.ApplePieItemId, db), 1, 360f, 2, 14));
+            }
+            else if (machineId == SugarMillId && !HasRecipeId(list, "sugar_cherry_jam"))
+            {
+                list.Add(MakeRuntimeRecipe("sugar_cherry_jam", "Kiraz Reçeli",
+                    new[]
+                    {
+                        new RecipeIngredient(FruitTreeCatalog.CherryItemId, "Kiraz", 3),
+                        new RecipeIngredient("white_sugar", "Beyaz Şeker", 1)
+                    },
+                    FruitTreeCatalog.GetOrCreateFruitItem(FruitTreeCatalog.CherryJamItemId, db), 1, 420f, 3, 18));
+            }
+        }
+
+        private static bool HasRecipeId(List<ProductionRecipeDefinition> list, string recipeId)
+        {
+            for (int i = 0; i < list.Count; i++)
+            {
+                if (list[i] != null && string.Equals(list[i].RecipeId, recipeId, System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public static void ConfigureMachine(ProductionMachine machine, string machineId, ItemDatabase db = null)
@@ -98,6 +138,8 @@ namespace FarmASU.Production
                 list.Add(MakeRuntimeRecipe("bakery_cookie", "Kurabiye",
                     new[] { new RecipeIngredient("wheat", "Buğday", 2), new RecipeIngredient("egg", "Yumurta", 2), new RecipeIngredient("brown_sugar", "Esmer Şeker", 1) },
                     GetOrFallbackItem(db, "cookie", "Kurabiye", 95), 1, 420f, 3, 12));
+
+                AppendPhase8FruitRecipesIfMissing(list, BakeryId, db);
             }
             else if (machineId == DairyId)
             {
@@ -126,6 +168,8 @@ namespace FarmASU.Production
                 list.Add(MakeRuntimeRecipe("sugar_syrup", "Şurup",
                     new[] { new RecipeIngredient("sugarcane", "Şeker Kamışı", 4) },
                     GetOrFallbackItem(db, "syrup", "Şurup", 115), 1, 480f, 4, 14));
+
+                AppendPhase8FruitRecipesIfMissing(list, SugarMillId, db);
             }
 
             return list.ToArray();

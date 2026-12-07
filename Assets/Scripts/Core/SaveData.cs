@@ -128,6 +128,31 @@ namespace FarmASU.Core
         public int CurrentWeather = 0;
         public FarmLifetimeStats LifetimeStats = new FarmLifetimeStats();
         public string[] UnlockedAchievements = Array.Empty<string>();
+        public FruitTreeSaveData[] FruitTrees = Array.Empty<FruitTreeSaveData>();
+        public string[] UnlockedExpansionZones = Array.Empty<string>();
+    }
+
+    [Serializable]
+    public class FruitTreeSaveData
+    {
+        public string TreeId;
+        public Vector3 Position;
+        public float RotationY;
+        public int Stage;
+        public float ElapsedSeconds;
+        public int RemainingHarvests;
+
+        public FruitTreeSaveData() { }
+
+        public FruitTreeSaveData(string treeId, Vector3 position, float rotationY, int stage, float elapsedSeconds, int remainingHarvests)
+        {
+            TreeId = treeId ?? string.Empty;
+            Position = position;
+            RotationY = rotationY;
+            Stage = stage;
+            ElapsedSeconds = Mathf.Max(0f, elapsedSeconds);
+            RemainingHarvests = Mathf.Max(0, remainingHarvests);
+        }
     }
 
     [Serializable]

@@ -1,4 +1,5 @@
 using System;
+using FarmASU.Environment;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -53,7 +54,7 @@ namespace FarmASU.Core
         public int CurrentXP => Mathf.Max(0, _currentXP);
         public int RequiredXPForNextLevel => CalculateXPForNextLevel(Level);
         public float LevelProgress01 => Mathf.Clamp01((float)CurrentXP / Mathf.Max(1, RequiredXPForNextLevel));
-        public int MaxSoilPlots => CalculateMaxSoilPlots(Level);
+        public int MaxSoilPlots => CalculateMaxSoilPlots(Level) + (LandExpansionManager.Instance != null ? LandExpansionManager.Instance.TotalBonusSoilPlots : 0);
 
         /// <summary>Fired whenever XP changes: (level, currentXP, requiredXP).</summary>
         public event Action<int, int, int> OnXPChanged;
@@ -103,19 +104,19 @@ namespace FarmASU.Core
                 case 2:
                     unlocks = new[]
                     {
-                        "Yeni Ekinler: Mısır ve Şeker Kamışı",
-                        "Yeni Üretim: Fırın (Ekmek), Yem Değirmeni, Esmer Şeker",
-                        "Yeni Hayvancılık: Tavuk Kümesi ve Taze Yumurta",
-                        "Sipariş Panosu: Mısır, Yumurta ve Ekmek siparişleri açıldı"
+                        "Yeni Ekinler & Bahçe: Mısır, Şeker Kamışı, Kiraz Ağacı",
+                        "Yeni Üretim: Fırın (Ekmek & Elmalı Turta), Yem Değirmeni, Esmer Şeker",
+                        "Yeni Hayvancılık & Arazi: Tavuk Kümesi ve Batı Otlak Genişlemesi",
+                        "Sipariş Panosu: Mısır, Yumurta, Elma ve Elmalı Turta siparişleri açıldı"
                     };
                     break;
                 case 3:
                     unlocks = new[]
                     {
-                        "Yeni Ekin: Domates",
+                        "Yeni Ekin & Reçel: Domates ve Şeker Değirmeni Kiraz Reçeli",
                         "Yeni Üretim: Mandıra (Krema), Mısır Ekmeği, Beyaz Şeker",
-                        "Yeni Hayvancılık: İnek Ahırı ve Taze İnek Sütü",
-                        "Sipariş Panosu: Süt, Krema ve Mısır Ekmeği siparişleri açıldı"
+                        "Yeni Hayvancılık & Arazi: İnek Ahırı ve Kuzey Vadi Genişlemesi (+8 Parsel)",
+                        "Sipariş Panosu: Süt, Krema, Kiraz ve Kiraz Reçeli siparişleri açıldı"
                     };
                     break;
                 case 4:

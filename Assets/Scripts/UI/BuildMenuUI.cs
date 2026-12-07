@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.Farming;
 using FarmASU.Inventory;
 using FarmASU.Player;
@@ -1229,6 +1230,17 @@ namespace FarmASU.UI
                 return false;
             }
 
+            if (LandExpansionManager.IsPositionBlockedByLockedZone(spawnPos, out LandExpansionZoneDef lockedZone))
+            {
+                if (!silentToast)
+                {
+                    ToastNotificationUI.Show(
+                        $"Bu bölge kilitli ({lockedZone.DisplayName})! Satılık tabelasına [E] ile basıp araziyi açabilirsin.",
+                        ToastType.Warning);
+                }
+                return false;
+            }
+
             bool usesEdgeYaw = IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id);
             float finalYaw = usesEdgeYaw ? _lastGhostEffectiveYaw : _placementRotationY;
             if (IsSelectedPlacementBlocked(spawnPos, finalYaw))
@@ -2183,6 +2195,11 @@ namespace FarmASU.UI
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.DairyId, "Mandıra", 180, new Vector3(3.6f, 2.8f, 3.2f), new Color32(108, 152, 196, 255));
             EnsureProductionBuildEntry(catalogList, ProductionMachineCatalog.SugarMillId, "Şeker Değirmeni", 220, new Vector3(3.4f, 2.7f, 3.0f), new Color32(204, 156, 68, 255));
 
+            // Phase 8: Register Hay Day Orchard Fruit Trees (Elma Ağacı & Kiraz Ağacı) under TARLA (Farming)
+            FruitTreeCatalog.EnsureFruitItemsRegistered();
+            EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.AppleTreeSpec);
+            EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.CherryTreeSpec);
+
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
             catalogList.RemoveAll(item => item != null && item.Id == "wood_fence");
@@ -2227,6 +2244,8 @@ namespace FarmASU.UI
                     case "animal_barn_custom": def.GoldCost = 320; break;
                     case "barn_custom": def.GoldCost = 260; break;
                     case "silo": def.GoldCost = 240; break;
+                    case FruitTreeCatalog.AppleTreeId: def.GoldCost = FruitTreeCatalog.AppleTreeSpec.BuildGoldCost; break;
+                    case FruitTreeCatalog.CherryTreeId: def.GoldCost = FruitTreeCatalog.CherryTreeSpec.BuildGoldCost; break;
                     default:
                         if (def.Id != "soil_plot" && def.GoldCost <= 0 && string.IsNullOrEmpty(def.InventoryItemId))
                         {
@@ -2381,6 +2400,32 @@ namespace FarmASU.UI
                 GoldCost = goldCost,
                 WorldSize = size,
                 StructureColor = color,
+                StructurePrefab = template
+            });
+        }
+
+        private void EnsureFruitTreeBuildEntry(List<BuildItemDef> catalogList, FruitTreeSpec spec)
+        {
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == spec.TreeStructureId) return;
+            }
+
+            GameObject template = FruitTreeCatalog.BuildStylizedFruitTreeModel(spec.TreeStructureId, $"Template_{spec.TreeStructureId}");
+            template.transform.SetParent(_runtimeTemplatesRoot.transform, false);
+            template.SetActive(false);
+
+            Sprite icon = FruitTreeCatalog.GetOrCreateIcon(spec.TreeStructureId, spec.FruitColor, spec.FoliageHealthyColor);
+
+            catalogList.Add(new BuildItemDef
+            {
+                Id = spec.TreeStructureId,
+                DisplayName = spec.DisplayName,
+                Category = BuildCategory.Farming,
+                Icon = icon,
+                GoldCost = spec.BuildGoldCost,
+                WorldSize = new Vector3(1.5f, 3.2f, 1.5f),
+                StructureColor = spec.FoliageHealthyColor,
                 StructurePrefab = template
             });
         }
@@ -2707,6 +2752,12 @@ namespace FarmASU.UI
                 ProductionMachine machine = instance.GetComponent<ProductionMachine>();
                 if (machine == null) machine = instance.AddComponent<ProductionMachine>();
                 ProductionMachineCatalog.ConfigureMachine(machine, itemId);
+            }
+            else if (FruitTreeCatalog.IsFruitTreeId(itemId))
+            {
+                FruitTreePlot tree = instance.GetComponent<FruitTreePlot>();
+                if (tree == null) tree = instance.AddComponent<FruitTreePlot>();
+                tree.Configure(itemId, resetState: true);
             }
         }
 

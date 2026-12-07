@@ -429,12 +429,16 @@ namespace FarmASU.Environment
                 pool.Add(("corn", "Mısır", 22, 2, 3));
                 pool.Add(("egg", "Yumurta", 24, 2, 3));
                 pool.Add(("bread", "Ekmek", 34, 1, 2));
+                pool.Add(("apple", "Elma", 22, 2, 3));
+                pool.Add(("apple_pie", "Elmalı Turta", 118, 1, 1));
             }
             if (level >= 3)
             {
                 pool.Add(("tomato", "Domates", 28, 2, 3));
                 pool.Add(("cow_milk", "İnek Sütü", 38, 1, 2));
                 pool.Add(("cream", "Krema", 60, 1, 2));
+                pool.Add(("cherry", "Kiraz", 30, 2, 3));
+                pool.Add(("cherry_jam", "Kiraz Reçeli", 150, 1, 1));
             }
             if (level >= 4)
             {

@@ -1,5 +1,6 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
@@ -95,6 +96,14 @@ namespace FarmASU.Farming
                 if (blocked)
                 {
                     ToastNotificationUI.Show("Bu noktada zaten başka bir parsel veya engel var!", ToastType.Warning);
+                    return;
+                }
+
+                if (LandExpansionManager.IsPositionBlockedByLockedZone(snapPos, out LandExpansionZoneDef lockedZone))
+                {
+                    ToastNotificationUI.Show(
+                        $"Bu bölge kilitli ({lockedZone.DisplayName})! Satılık tabelasına [E] ile basıp araziyi açabilirsin.",
+                        ToastType.Warning);
                     return;
                 }
 
