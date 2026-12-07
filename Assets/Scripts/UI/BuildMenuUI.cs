@@ -2695,26 +2695,58 @@ namespace FarmASU.UI
 
         private void EnsureProductionBuildEntry(List<BuildItemDef> catalogList, string machineId, string displayName, int goldCost, Vector3 size, Color color)
         {
+            ProductionBuildingAssetConfig customCfg = ProductionMachineCatalog.GetCustomBuildingConfig(machineId);
+            bool hasCustomPrefab = customCfg != null && customCfg.BuildingPrefab != null;
+
+            BuildItemDef existing = null;
             for (int i = 0; i < catalogList.Count; i++)
             {
-                if (catalogList[i] != null && catalogList[i].Id == machineId) return;
+                if (catalogList[i] != null && catalogList[i].Id == machineId)
+                {
+                    existing = catalogList[i];
+                    break;
+                }
             }
+
+            if (existing != null && !hasCustomPrefab) return;
 
             GameObject template = ProductionMachineCatalog.BuildStylizedMachineModel(machineId, $"Template_{machineId}");
             template.transform.SetParent(_runtimeTemplatesRoot.transform, false);
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
             template.SetActive(false);
 
-            catalogList.Add(new BuildItemDef
+            Vector3 resolvedSize = (hasCustomPrefab && customCfg.WorldSize.sqrMagnitude > 0.1f)
+                ? customCfg.WorldSize
+                : size;
+            Sprite resolvedIcon = (customCfg != null && customCfg.BuildingIcon != null)
+                ? customCfg.BuildingIcon
+                : (existing != null && existing.Icon != null
+                    ? existing.Icon
+                    : ProductionMachineCatalog.GetOrCreateMachineIcon(machineId));
+
+            if (existing == null)
             {
-                Id = machineId,
-                DisplayName = displayName,
-                Category = BuildCategory.Structures,
-                Icon = ProductionMachineCatalog.GetOrCreateMachineIcon(machineId),
-                GoldCost = goldCost,
-                WorldSize = size,
-                StructureColor = color,
-                StructurePrefab = template
-            });
+                existing = new BuildItemDef();
+                if (hasCustomPrefab) catalogList.Insert(0, existing);
+                else catalogList.Add(existing);
+            }
+            else if (hasCustomPrefab)
+            {
+                catalogList.Remove(existing);
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = machineId;
+            existing.DisplayName = displayName;
+            existing.Category = BuildCategory.Structures;
+            existing.Icon = resolvedIcon;
+            existing.GoldCost = goldCost;
+            existing.WorldSize = resolvedSize;
+            existing.StructureColor = color;
+            existing.StructurePrefab = template;
+            if (hasCustomPrefab) existing.IsUserAddedModel = true;
         }
 
         private void EnsureFruitTreeBuildEntry(List<BuildItemDef> catalogList, FruitTreeSpec spec)
@@ -3231,8 +3263,15 @@ namespace FarmASU.UI
                      itemId == ProductionMachineCatalog.DairyId ||
                      itemId == ProductionMachineCatalog.SugarMillId)
             {
-                ProductionMachine machine = instance.GetComponent<ProductionMachine>();
-                if (machine == null) machine = instance.AddComponent<ProductionMachine>();
+                GameObject machineTarget = instance;
+                if (itemId == ProductionMachineCatalog.DairyId)
+                {
+                    Transform interiorZone = instance.transform.Find("MandiraUretimEtkilesim");
+                    if (interiorZone != null) machineTarget = interiorZone.gameObject;
+                }
+
+                ProductionMachine machine = machineTarget.GetComponent<ProductionMachine>();
+                if (machine == null) machine = machineTarget.AddComponent<ProductionMachine>();
                 ProductionMachineCatalog.ConfigureMachine(machine, itemId);
             }
             else if (FruitTreeCatalog.IsFruitTreeId(itemId))
