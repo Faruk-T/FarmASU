@@ -210,6 +210,18 @@ namespace FarmASU.Production
                 return Resources.Load<ProductionBuildingAssetConfig>("Environment/FirinAssetConfig");
             if (machineId == DairyId)
                 return Resources.Load<ProductionBuildingAssetConfig>("Environment/MandiraAssetConfig");
+            if (machineId == SugarMillId)
+                return Resources.Load<ProductionBuildingAssetConfig>("Environment/SekerDegirmeniAssetConfig");
+            if (machineId == FeedMillId)
+                return Resources.Load<ProductionBuildingAssetConfig>("Environment/YemDegirmeniAssetConfig");
+            return null;
+        }
+
+        public static string GetInteriorInteractionZoneName(string machineId)
+        {
+            if (machineId == DairyId) return "MandiraUretimEtkilesim";
+            if (machineId == SugarMillId) return "SekerDegirmeniUretimEtkilesim";
+            if (machineId == FeedMillId) return "YemDegirmeniUretimEtkilesim";
             return null;
         }
 

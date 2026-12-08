@@ -116,9 +116,10 @@ namespace FarmASU.Editor
             root.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
 
             GameObject machineTarget = root;
-            if (machineId == ProductionMachineCatalog.DairyId)
+            string zoneName = ProductionMachineCatalog.GetInteriorInteractionZoneName(machineId);
+            if (!string.IsNullOrEmpty(zoneName))
             {
-                Transform interiorZone = root.transform.Find("MandiraUretimEtkilesim");
+                Transform interiorZone = root.transform.Find(zoneName);
                 if (interiorZone != null) machineTarget = interiorZone.gameObject;
             }
 

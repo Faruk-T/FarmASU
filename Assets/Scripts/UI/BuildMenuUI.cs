@@ -3233,9 +3233,10 @@ namespace FarmASU.UI
                      itemId == ProductionMachineCatalog.SugarMillId)
             {
                 GameObject machineTarget = instance;
-                if (itemId == ProductionMachineCatalog.DairyId)
+                string zoneName = ProductionMachineCatalog.GetInteriorInteractionZoneName(itemId);
+                if (!string.IsNullOrEmpty(zoneName))
                 {
-                    Transform interiorZone = instance.transform.Find("MandiraUretimEtkilesim");
+                    Transform interiorZone = instance.transform.Find(zoneName);
                     if (interiorZone != null) machineTarget = interiorZone.gameObject;
                 }
 
