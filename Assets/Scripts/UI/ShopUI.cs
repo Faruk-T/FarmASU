@@ -363,8 +363,17 @@ namespace FarmASU.UI
                 int reqLvl = FarmStoryProgression.GetShopItemUnlockLevel(entry.Item.Id);
                 bool unlocked = FarmStoryProgression.IsUnlocked(reqLvl);
                 string label = unlocked ? "SATIN AL" : $"KİLİTLİ · Sv.{reqLvl}";
-                BindRow(row, entry.Item, Mathf.Max(1, entry.BuyPrice), maxQty: 999, actionLabel: label, isLocked: !unlocked, requiredLevel: reqLvl);
+                int maxBuyQty = GetMaxBuyQuantity(entry.Item);
+                BindRow(row, entry.Item, Mathf.Max(1, entry.BuyPrice), maxQty: maxBuyQty, actionLabel: label, isLocked: !unlocked, requiredLevel: reqLvl);
             }
+        }
+
+        private static int GetMaxBuyQuantity(ItemDefinition item)
+        {
+            if (item == null) return 1;
+            if (item.Category == ItemCategory.Tool || item.MaxStack <= 1) return 1;
+            if (string.Equals(item.Id, "soil_untilled", StringComparison.OrdinalIgnoreCase)) return 20;
+            return Mathf.Clamp(item.MaxStack, 1, 25);
         }
 
         private void PopulateSellRows()
@@ -444,15 +453,16 @@ namespace FarmASU.UI
             if (row.MaxQtyText != null) row.MaxQtyText.text = row.MaxQty.ToString();
             if (row.ActionButtonText != null) row.ActionButtonText.text = actionLabel;
 
+            bool canAdjustQty = !isLocked && row.MaxQty > 1;
             if (row.QuantitySlider != null)
             {
                 row.QuantitySlider.minValue = 1;
                 row.QuantitySlider.maxValue = row.MaxQty;
-                row.QuantitySlider.interactable = !isLocked;
+                row.QuantitySlider.interactable = canAdjustQty;
                 row.QuantitySlider.SetValueWithoutNotify(row.SelectedQty);
             }
-            if (row.DecrementButton != null) row.DecrementButton.interactable = !isLocked;
-            if (row.IncrementButton != null) row.IncrementButton.interactable = !isLocked;
+            if (row.DecrementButton != null) row.DecrementButton.interactable = canAdjustQty;
+            if (row.IncrementButton != null) row.IncrementButton.interactable = canAdjustQty;
 
             UpdateRowQuantityUi(row);
         }

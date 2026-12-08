@@ -3382,7 +3382,47 @@ namespace FarmASU.UI
                 }
             }
 
+            EnsureWalkInBuildingCeilingCollider(instance, itemId);
             InteractiveGrassSystem.NotifyObstaclesChanged();
+        }
+
+        /// <summary>
+        /// Guarantees every walk-in building (Barn, Animal Barn, Chicken Coop, Dairy, Sugar Mill, Feed Mill)
+        /// has a solid ceiling/roof BoxCollider so the third-person camera never clips upward through roof planks.
+        /// </summary>
+        private static void EnsureWalkInBuildingCeilingCollider(GameObject instance, string itemId)
+        {
+            if (instance == null || string.IsNullOrEmpty(itemId)) return;
+            if (instance.transform.Find("CeilingCameraCol") != null) return;
+
+            Vector3 center;
+            Vector3 size;
+            switch (itemId)
+            {
+                case "barn_custom":
+                    // Bottom at y=2.80m (flush below gable eaves, plenty of headroom above 1.8m player)
+                    center = new Vector3(0f, 3.35f, 0f);
+                    size = new Vector3(6.80f, 1.10f, 8.80f);
+                    break;
+                case "animal_barn_custom":
+                    center = new Vector3(0f, 3.45f, 0f);
+                    size = new Vector3(6.90f, 1.10f, 9.20f);
+                    break;
+                case "chicken_coop_custom":
+                    center = new Vector3(0f, 2.35f, -0.45f);
+                    size = new Vector3(7.10f, 0.65f, 3.60f);
+                    break;
+                case "dairy":
+                case "sugar_mill":
+                case "feed_mill":
+                    center = new Vector3(0f, 3.45f, 0f);
+                    size = new Vector3(6.90f, 1.10f, 8.90f);
+                    break;
+                default:
+                    return;
+            }
+
+            AddBoxCol(instance, "CeilingCameraCol", center, size, isTrigger: false);
         }
 
         private static void AddBarnStorageTriggerZone(GameObject parent, string zoneName, Vector3 localPos, Vector3 size)

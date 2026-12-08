@@ -34,9 +34,14 @@ namespace FarmASU.Player
         [Tooltip("Maximum vertical angle (looking down from above).")]
         [SerializeField] private float _maxPitch = 65.0f;
 
-        [Header("Ground Collision Safety")]
+        [Header("Ground & Wall Collision Safety")]
         [Tooltip("Minimum height above terrain kept by the third-person camera so it never clips underground.")]
         [SerializeField] private float _minGroundClearance = 0.42f;
+        [SerializeField] private float _wallCollisionRadius = 0.26f;
+        [SerializeField] private float _wallCollisionPadding = 0.18f;
+        [SerializeField] private float _minWallPullDistance = 0.42f;
+
+        private readonly RaycastHit[] _camHitBuffer = new RaycastHit[24];
 
         [Header("Invert Options")]
         [SerializeField] private bool _invertY = false;
@@ -143,6 +148,9 @@ namespace FarmASU.Player
                     _groundClamp = _vcam.gameObject.AddComponent<CinemachineGroundClampExtension>();
                 }
                 _groundClamp.MinGroundClearance = _minGroundClearance;
+                _groundClamp.WallProbeRadius = _wallCollisionRadius;
+                _groundClamp.WallPadding = _wallCollisionPadding;
+                _groundClamp.PlayerRoot = _targetToFollow;
             }
 
             if (_characterRenderers == null && _targetToFollow != null)
@@ -216,21 +224,76 @@ namespace FarmASU.Player
                 }
             }
 
-            // Maintain stable height & over-the-shoulder right offset in 3rd-person so character stays slightly left of center dot
+            // Maintain stable height & wall-safe over-the-shoulder right offset in 3rd-person
             float height = _isFirstPerson ? _firstPersonEyeHeight : _targetHeight;
-            Vector3 shoulderRight = _isFirstPerson
+            Vector3 chestCenter = _targetToFollow.position + Vector3.up * height;
+            Vector3 desiredShoulder = _isFirstPerson
                 ? Vector3.zero
                 : (Quaternion.Euler(0f, _yaw, 0f) * Vector3.right * _thirdPersonShoulderOffsetX);
-            transform.position = _targetToFollow.position + Vector3.up * height + shoulderRight;
+
+            if (!_isFirstPerson && desiredShoulder.sqrMagnitude > 0.0001f)
+            {
+                float shoulderDist = desiredShoulder.magnitude;
+                Vector3 shoulderDir = desiredShoulder / shoulderDist;
+                if (TryFindClosestSolidObstacle(chestCenter, shoulderDir, shoulderDist + 0.12f, 0.20f, out float hitDist))
+                {
+                    float safeShoulder = Mathf.Max(0f, hitDist - 0.16f);
+                    desiredShoulder = shoulderDir * safeShoulder;
+                }
+            }
+
+            transform.position = chestCenter + desiredShoulder;
+
+            if (_groundClamp != null)
+            {
+                _groundClamp.PlayerRoot = _targetToFollow;
+                _groundClamp.TargetChestWorldPos = chestCenter;
+                _groundClamp.IsFirstPerson = _isFirstPerson;
+            }
 
             // Always enforce world rotation every frame so character body rotation never drags camera
             UpdateRotation();
 
-            // Smoothly pull third-person camera closer when looking up so the camera arm never dips beneath terrain!
-            UpdateGroundSafeCameraDistance();
+            // Pull third-person camera closer when obstacles (walls/barns/trees) or terrain block the arm!
+            UpdateGroundSafeCameraDistance(chestCenter);
         }
 
-        private void UpdateGroundSafeCameraDistance()
+        private bool TryFindClosestSolidObstacle(Vector3 origin, Vector3 dir, float maxDistance, float radius, out float closestDist)
+        {
+            closestDist = maxDistance;
+            if (maxDistance <= 0.01f) return false;
+
+            int count = Physics.SphereCastNonAlloc(
+                origin,
+                radius,
+                dir,
+                _camHitBuffer,
+                maxDistance,
+                Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = _camHitBuffer[i];
+                Collider col = h.collider;
+                if (col == null || col.isTrigger) continue;
+                if (_targetToFollow != null && (col.transform == _targetToFollow || col.transform.IsChildOf(_targetToFollow))) continue;
+                if (col is CharacterController) continue;
+
+                // If SphereCast starts intersecting an adjacent wall, h.distance is 0 — still treat as immediate wall block
+                float d = h.distance;
+                if (d < closestDist)
+                {
+                    closestDist = d;
+                    found = true;
+                }
+            }
+
+            return found;
+        }
+
+        private void UpdateGroundSafeCameraDistance(Vector3 chestCenter)
         {
             if (_isFirstPerson) return;
             if (_tpFollow == null) CacheCinemachineAndRenderers();
@@ -240,9 +303,26 @@ namespace FarmASU.Player
             Vector3 backDir = -(transform.rotation * Vector3.forward);
             float desiredDist = _savedTpDistance;
 
-            // Check ground height at desired camera point & midpoint so slopes or low pitches never push camera underground
-            Vector3 farCamPos = pivotPos + backDir * _savedTpDistance;
-            Vector3 midCamPos = pivotPos + backDir * (_savedTpDistance * 0.5f);
+            // 1. Solid building / wall / fence / tree collision check from BOTH chest center & shoulder pivot
+            if (TryFindClosestSolidObstacle(pivotPos, backDir, _savedTpDistance, _wallCollisionRadius, out float wallDist))
+            {
+                float safeWallDist = Mathf.Clamp(wallDist - _wallCollisionPadding, _minWallPullDistance, _savedTpDistance);
+                desiredDist = Mathf.Min(desiredDist, safeWallDist);
+            }
+
+            Vector3 desiredCamPos = pivotPos + backDir * desiredDist;
+            Vector3 fromChest = desiredCamPos - chestCenter;
+            float chestDist = fromChest.magnitude;
+            if (chestDist > 0.1f &&
+                TryFindClosestSolidObstacle(chestCenter, fromChest / chestDist, chestDist, _wallCollisionRadius * 0.9f, out float chestWallDist))
+            {
+                float safeChestDist = Mathf.Clamp(chestWallDist - _wallCollisionPadding, _minWallPullDistance, desiredDist);
+                desiredDist = Mathf.Min(desiredDist, safeChestDist);
+            }
+
+            // 2. Check ground height at desired camera point & midpoint so slopes or low pitches never push camera underground
+            Vector3 farCamPos = pivotPos + backDir * desiredDist;
+            Vector3 midCamPos = pivotPos + backDir * (desiredDist * 0.5f);
             float groundY = Mathf.Max(
                 CinemachineGroundClampExtension.SampleTerrainHeight(farCamPos),
                 CinemachineGroundClampExtension.SampleTerrainHeight(midCamPos));
@@ -251,10 +331,10 @@ namespace FarmASU.Player
             if (farCamPos.y < minCamY && backDir.y < -0.005f)
             {
                 float safeDist = (minCamY - pivotPos.y) / backDir.y;
-                desiredDist = Mathf.Clamp(safeDist, 0.85f, _savedTpDistance);
+                desiredDist = Mathf.Min(desiredDist, Mathf.Clamp(safeDist, 0.85f, _savedTpDistance));
             }
 
-            // Pull in immediately to avoid even a single underground frame; ease back smoothly when looking down again
+            // Pull in immediately to avoid even a single frame inside a wall or underground; ease back smoothly once clear
             if (desiredDist < _currentDynamicTpDistance)
             {
                 _currentDynamicTpDistance = desiredDist;
@@ -321,12 +401,20 @@ namespace FarmASU.Player
 
     /// <summary>
     /// Final-stage Cinemachine extension that guarantees the rendered camera position
-    /// NEVER drops beneath the terrain surface (even during damping, rapid pitch changes, or hills).
+    /// NEVER clips inside building walls or drops beneath the terrain surface
+    /// (even during damping, rapid yaw/pitch flicks, or standing against barns/fences).
     /// </summary>
     [DisallowMultipleComponent]
     public class CinemachineGroundClampExtension : CinemachineExtension
     {
         public float MinGroundClearance = 0.42f;
+        public float WallProbeRadius = 0.24f;
+        public float WallPadding = 0.16f;
+        public Transform PlayerRoot;
+        public Vector3 TargetChestWorldPos;
+        public bool IsFirstPerson;
+
+        private readonly RaycastHit[] _hitBuffer = new RaycastHit[24];
 
         protected override void PostPipelineStageCallback(
             CinemachineVirtualCameraBase vcam,
@@ -337,6 +425,55 @@ namespace FarmASU.Player
             if (stage != CinemachineCore.Stage.Finalize) return;
 
             Vector3 camPos = state.GetCorrectedPosition();
+
+            // 1. Final wall anti-clip guard from player chest to final rendered camera position
+            if (!IsFirstPerson && PlayerRoot != null)
+            {
+                Vector3 origin = TargetChestWorldPos.sqrMagnitude > 0.001f
+                    ? TargetChestWorldPos
+                    : (PlayerRoot.position + Vector3.up * 1.4f);
+                Vector3 toCam = camPos - origin;
+                float dist = toCam.magnitude;
+
+                if (dist > 0.25f)
+                {
+                    Vector3 dir = toCam / dist;
+                    int count = Physics.SphereCastNonAlloc(
+                        origin,
+                        WallProbeRadius,
+                        dir,
+                        _hitBuffer,
+                        dist,
+                        Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore);
+
+                    float closest = dist;
+                    bool blocked = false;
+                    for (int i = 0; i < count; i++)
+                    {
+                        Collider col = _hitBuffer[i].collider;
+                        if (col == null || col.isTrigger) continue;
+                        if (col.transform == PlayerRoot || col.transform.IsChildOf(PlayerRoot)) continue;
+                        if (col is CharacterController) continue;
+
+                        if (_hitBuffer[i].distance < closest)
+                        {
+                            closest = _hitBuffer[i].distance;
+                            blocked = true;
+                        }
+                    }
+
+                    if (blocked)
+                    {
+                        float safeDist = Mathf.Max(0.35f, closest - WallPadding);
+                        Vector3 clampedCamPos = origin + dir * safeDist;
+                        state.PositionCorrection += (clampedCamPos - camPos);
+                        camPos = clampedCamPos;
+                    }
+                }
+            }
+
+            // 2. Final terrain ground clearance guard
             float groundY = SampleTerrainHeight(camPos);
             float minY = groundY + MinGroundClearance;
 
