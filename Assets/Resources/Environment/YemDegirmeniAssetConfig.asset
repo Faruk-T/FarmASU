@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08648a07df68f154db6a410a87af73ee, type: 3}
+  m_Name: YemDegirmeniAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.ProductionBuildingAssetConfig
+  BuildingPrefab: {fileID: 4911780396543342667, guid: fb83224fe48ab1c488b0571edff2ced6, type: 3}
+  BuildingIcon: {fileID: -4951432912236174203, guid: 443a30389299fc3458f0867ec8d59bce, type: 3}
+  WorldSize: {x: 10.26039, y: 6.63, z: 9.492842}
