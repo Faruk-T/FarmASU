@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Production;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -29,7 +30,7 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/SekerDegirmeniAssetConfig.asset";
 
-        private const int PrefabVersion = 1;
+        private const int PrefabVersion = 2;
         private const string VersionPrefKey = "FarmASU_NewSekerDegirmeniPrefabVersion";
 
         private static readonly string[] SolidPropMeshNames =
@@ -94,6 +95,7 @@ namespace FarmASU.Editor
             EnsureFolder(PrefabFolder);
             EnsureFolder(ConfigFolder);
 
+            ConfigureModelImporterReadable(FbxAssetPath);
             ConfigureAtlasImporter(AlbedoAssetPath, 2048);
             ConfigureIconImporter(IconAssetPath, 512);
 
@@ -208,6 +210,13 @@ namespace FarmASU.Editor
                 for (int i = 0; i < SolidPropMeshNames.Length; i++)
                 {
                     AddBoundBoxColliderFromMesh(root, visual.transform, SolidPropMeshNames[i], $"PropCol_{i}", minHeight: 0.45f, padXZ: 0.02f);
+                }
+
+                // Attach smooth wheel rotation animator to the large paddle wheel (Buyuk_Degirmen_Carki)
+                Transform wheelTf = FindDeepChild(visual.transform, SugarMillWheelAnimator.WheelMeshObjectName);
+                if (wheelTf != null && wheelTf.GetComponent<SugarMillWheelAnimator>() == null)
+                {
+                    wheelTf.gameObject.AddComponent<SugarMillWheelAnimator>();
                 }
 
                 // Smooth HingedDoorInteractable animation on On_Sol_Kapi_Kanadi & On_Sag_Kapi_Kanadi
@@ -452,6 +461,17 @@ namespace FarmASU.Editor
             mat.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(mat);
             return mat;
+        }
+
+        private static void ConfigureModelImporterReadable(string assetPath)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(assetPath) as ModelImporter;
+            if (importer == null) return;
+            if (!importer.isReadable)
+            {
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+            }
         }
 
         private static void ConfigureAtlasImporter(string assetPath, int maxSize)

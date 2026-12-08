@@ -137,9 +137,9 @@ namespace FarmASU.Editor
 
                 PickaxeIcon = BuildPickaxeIcon($"{IconsDir}/Item_Pickaxe.png", 64),
                 WateringCanIcon = BuildWateringCanIcon($"{IconsDir}/Item_WateringCan.png", 64),
-                HoeIcon = BuildHoeIcon($"{IconsDir}/Item_Hoe.png", 64),
-                AxeIcon = BuildAxeIcon($"{IconsDir}/Item_Axe.png", 64),
-                ScytheIcon = BuildScytheIcon($"{IconsDir}/Item_Scythe.png", 64),
+                HoeIcon = LoadOrImportExistingSprite($"{IconsDir}/Item_Hoe.png") ?? BuildHoeIcon($"{IconsDir}/Item_Hoe.png", 64),
+                AxeIcon = LoadOrImportExistingSprite($"{IconsDir}/Item_Axe.png") ?? BuildAxeIcon($"{IconsDir}/Item_Axe.png", 64),
+                ScytheIcon = LoadOrImportExistingSprite($"{IconsDir}/Item_Scythe.png") ?? BuildScytheIcon($"{IconsDir}/Item_Scythe.png", 64),
                 SeedBagIcon = BuildSeedBagIcon($"{IconsDir}/Item_SeedBag.png", 64),
                 LooseSeedsIcon = BuildLooseSeedsIcon($"{IconsDir}/Item_SeedsLoose.png", 64),
                 SproutSeedIcon = BuildSproutSeedIcon($"{IconsDir}/Item_SproutSeed.png", 64),

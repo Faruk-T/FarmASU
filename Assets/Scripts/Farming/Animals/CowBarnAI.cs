@@ -228,6 +228,62 @@ namespace FarmASU.Farming.Animals
             }
         }
 
+        public void TriggerFeedOnly()
+        {
+            if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
+            if (_milkPen == null)
+            {
+                ToastNotificationUI.Show("Bu inekte besleme bileşeni bağlı değil.", ToastType.Info);
+                return;
+            }
+
+            if (_milkPen.HungryCount > 0)
+            {
+                var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
+                var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
+                int fed = _milkPen.FeedAllHungry(inv, storage);
+                if (fed == 0 && Application.isPlaying)
+                {
+                    ToastNotificationUI.Show("Yeterli İnek Yemi yok! Yem Değirmeni'nde üret.", ToastType.Warning);
+                }
+            }
+            else if (_milkPen.ReadyCount > 0)
+            {
+                ToastNotificationUI.Show("İnek zaten süt vermeye hazır! Önce Sağ butonuna bas.", ToastType.Info);
+            }
+            else
+            {
+                string rem = FarmSoilPlot.FormatRemainingTime(_milkPen.GetShortestRemainingSeconds());
+                ToastNotificationUI.Show($"İnek zaten tok ve süt üretiyor ({rem} kaldı).", ToastType.Info);
+            }
+        }
+
+        public void TriggerMilkOnly()
+        {
+            if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
+            if (_milkPen == null)
+            {
+                ToastNotificationUI.Show("Bu inekte sağım bileşeni bağlı değil.", ToastType.Info);
+                return;
+            }
+
+            if (_milkPen.ReadyCount > 0)
+            {
+                var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
+                var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
+                _milkPen.CollectAllReady(inv, storage);
+            }
+            else if (_milkPen.HungryCount > 0)
+            {
+                ToastNotificationUI.Show("Sağmak için önce ineği İnek Yemi ile beslemelisin!", ToastType.Warning);
+            }
+            else
+            {
+                string rem = FarmSoilPlot.FormatRemainingTime(_milkPen.GetShortestRemainingSeconds());
+                ToastNotificationUI.Show($"Süt henüz hazır değil ({rem} kaldı).", ToastType.Info);
+            }
+        }
+
         private void Update()
         {
             if (!Application.isPlaying) return;

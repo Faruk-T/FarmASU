@@ -106,6 +106,7 @@ namespace FarmASU.Production
             _recipes = recipes ?? Array.Empty<ProductionRecipeDefinition>();
             _unlockedSlots = Mathf.Max(1, initialSlots);
             _maxSlots = Mathf.Max(_unlockedSlots, maxSlots);
+            if (Application.isPlaying) SugarMillWheelAnimator.AttachIfSugarMill(this);
         }
 
         private void OnEnable()
@@ -118,6 +119,7 @@ namespace FarmASU.Production
         {
             SubscribeTick();
             UpdateReadyVisual();
+            SugarMillWheelAnimator.AttachIfSugarMill(this);
         }
 
         private void OnDisable()

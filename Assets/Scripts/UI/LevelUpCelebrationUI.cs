@@ -255,7 +255,7 @@ namespace FarmASU.UI
                 row.transform.SetParent(_unlocksListContainer, false);
 
                 HorizontalLayoutGroup hlg = row.GetComponent<HorizontalLayoutGroup>();
-                hlg.spacing = 10f;
+                hlg.spacing = 12f;
                 hlg.childAlignment = TextAnchor.MiddleLeft;
                 hlg.childControlWidth = true;
                 hlg.childControlHeight = true;
@@ -266,31 +266,35 @@ namespace FarmASU.UI
                 GameObject iconGo = new GameObject("KnotBullet", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
                 iconGo.transform.SetParent(row.transform, false);
                 LayoutElement iconLe = iconGo.GetComponent<LayoutElement>();
-                iconLe.preferredWidth = 17f;
-                iconLe.preferredHeight = 17f;
-                iconLe.minWidth = 17f;
-                iconLe.minHeight = 17f;
+                iconLe.preferredWidth = 19f;
+                iconLe.preferredHeight = 19f;
+                iconLe.minWidth = 19f;
+                iconLe.minHeight = 19f;
                 Image iconImg = iconGo.GetComponent<Image>();
                 iconImg.sprite = s_knotBulletSprite;
                 iconImg.preserveAspect = true;
                 iconImg.raycastTarget = false;
 
-                // Unlock description text
+                // Unlock description text (larger & noticeably bolder weight)
+                Color32 deepInk = new Color32(34, 15, 4, 255);
                 TextMeshProUGUI txt = CreateText(
                     row.transform,
                     "UnlockLabel",
                     _sharedFont,
-                    15.0f,
+                    17.5f,
                     FontStyles.Bold,
-                    InkEspresso,
+                    deepInk,
                     TextAlignmentOptions.MidlineLeft,
-                    0.13f);
+                    0.32f);
                 txt.text = unlocks[i];
+                txt.lineSpacing = 3f;
+                txt.outlineWidth = 0.06f;
+                txt.outlineColor = deepInk;
                 txt.textWrappingMode = TextWrappingModes.Normal;
                 LayoutElement txtLe = txt.gameObject.AddComponent<LayoutElement>();
                 txtLe.flexibleWidth = 1f;
-                Vector2 pref = txt.GetPreferredValues(unlocks[i], 506f, 0f);
-                float rowH = Mathf.Max(22f, pref.y + 4f);
+                Vector2 pref = txt.GetPreferredValues(unlocks[i], 494f, 0f);
+                float rowH = Mathf.Max(26f, pref.y + 4f);
                 txtLe.preferredHeight = rowH;
 
                 LayoutElement rowLe = row.AddComponent<LayoutElement>();
@@ -323,7 +327,7 @@ namespace FarmASU.UI
             _cardRect.anchorMin = new Vector2(0.5f, 0.5f);
             _cardRect.anchorMax = new Vector2(0.5f, 0.5f);
             _cardRect.pivot = new Vector2(0.5f, 0.5f);
-            _cardRect.sizeDelta = new Vector2(676f, 594f);
+            _cardRect.sizeDelta = new Vector2(676f, 646f);
 
             // Soft outer drop shadow
             GameObject shadowGo = new GameObject("CardDropShadow", typeof(RectTransform), typeof(Image));
@@ -431,7 +435,7 @@ namespace FarmASU.UI
             gaRt.offsetMin = new Vector2(68f, -4f);
             gaRt.offsetMax = new Vector2(-14f, -8f);
 
-            TextMeshProUGUI goldSub = CreateText(goldPill.transform, "GoldSubtitle", _sharedFont, 15.5f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center, 0.14f);
+            TextMeshProUGUI goldSub = CreateText(goldPill.transform, "GoldSubtitle", _sharedFont, 15.5f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center, 0.19f);
             goldSub.text = "ALTIN ÖDÜLÜ";
             RectTransform gsRt = goldSub.rectTransform;
             gsRt.anchorMin = new Vector2(0f, 0f);
@@ -449,7 +453,7 @@ namespace FarmASU.UI
             saRt.offsetMin = new Vector2(76f, -4f);
             saRt.offsetMax = new Vector2(-12f, -8f);
 
-            _soilRangeText = CreateText(soilPill.transform, "SoilSubtitle", _sharedFont, 15.5f, FontStyles.Bold, InkGreenDark, TextAlignmentOptions.Center, 0.14f);
+            _soilRangeText = CreateText(soilPill.transform, "SoilSubtitle", _sharedFont, 15.5f, FontStyles.Bold, InkGreenDark, TextAlignmentOptions.Center, 0.19f);
             RectTransform srRt = _soilRangeText.rectTransform;
             srRt.anchorMin = new Vector2(0f, 0f);
             srRt.anchorMax = new Vector2(1f, 0.5f);
@@ -478,7 +482,7 @@ namespace FarmASU.UI
 
             CreateFlourishOrnament(secRow.transform, "LeftFlourish", s_flourishLeftSprite);
 
-            TextMeshProUGUI secLbl = CreateText(secRow.transform, "SectionTitle", _sharedFont, 18f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center, 0.18f);
+            TextMeshProUGUI secLbl = CreateText(secRow.transform, "SectionTitle", _sharedFont, 18.5f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center, 0.22f);
             secLbl.text = "YENİ AÇILANLAR & ARTILAR";
             secLbl.textWrappingMode = TextWrappingModes.NoWrap;
 
@@ -494,7 +498,7 @@ namespace FarmASU.UI
             lbRt.anchorMax = new Vector2(0.5f, 1f);
             lbRt.pivot = new Vector2(0.5f, 1f);
             lbRt.anchoredPosition = new Vector2(0f, -142f);
-            lbRt.sizeDelta = new Vector2(580f, 212f);
+            lbRt.sizeDelta = new Vector2(580f, 262f);
             Image lbImg = listBox.GetComponent<Image>();
             lbImg.sprite = s_unlocksBoxSprite;
             lbImg.type = Image.Type.Simple;
@@ -503,9 +507,9 @@ namespace FarmASU.UI
             GameObject listContentGo = new GameObject("UnlocksListRows", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(RectMask2D));
             listContentGo.transform.SetParent(listBox.transform, false);
             _unlocksListContainer = listContentGo.GetComponent<RectTransform>();
-            Stretch(_unlocksListContainer, 22f, 12f, 20f, 12f);
+            Stretch(_unlocksListContainer, 28f, 22f, 26f, 24f);
             VerticalLayoutGroup listVlg = listContentGo.GetComponent<VerticalLayoutGroup>();
-            listVlg.spacing = 5f;
+            listVlg.spacing = 10f;
             listVlg.childAlignment = TextAnchor.UpperLeft;
             listVlg.childControlWidth = true;
             listVlg.childControlHeight = true;
@@ -695,9 +699,9 @@ namespace FarmASU.UI
         {
             if (s_woodFrameSprite != null) return;
 
-            s_woodFrameSprite = CreateMiteredWoodFrameSprite(676, 526, 24, 5);
+            s_woodFrameSprite = CreateMiteredWoodFrameSprite(676, 646, 24, 5);
             s_darkHeaderSprite = CreateDarkWoodHeaderSprite(640, 120);
-            s_parchmentSprite = CreateAgedParchmentSprite(640, 420);
+            s_parchmentSprite = CreateAgedParchmentSprite(640, 490);
             s_goldStarSprite = CreateFivePointStarSprite(48, 48);
             s_goldPillSprite = CreateFramedPillSprite(320, 92,
                 new Color(0.96f, 0.77f, 0.35f, 1f),
@@ -711,7 +715,7 @@ namespace FarmASU.UI
             s_soilPlotSprite = CreateIsometricSoilPlotSprite(80, 64);
             s_flourishLeftSprite = CreateScrollFlourishSprite(160, 24, flipHorizontal: false);
             s_flourishRightSprite = CreateScrollFlourishSprite(160, 24, flipHorizontal: true);
-            s_unlocksBoxSprite = CreateFramedScrollBoxSprite(580, 152);
+            s_unlocksBoxSprite = CreateFramedScrollBoxSprite(580, 262);
             s_knotBulletSprite = CreateKnotBulletSprite(32, 32);
             s_continueBtnSprite = CreatePointedGreenButtonSprite(360, 68);
         }
