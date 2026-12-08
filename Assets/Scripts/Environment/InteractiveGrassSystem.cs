@@ -38,11 +38,16 @@ namespace FarmASU.Environment
         private static readonly int ShaderCutoffId = Shader.PropertyToID("_Cutoff");
 
         [Header("Meadow Density & Streaming")]
-        [SerializeField] private float _streamingRadius = 38.0f;
-        [SerializeField] private float _fadeStartRadius = 28.0f;
-        [SerializeField] private float _cellStep = 0.84f;
-        [SerializeField] private float _rebuildMoveThreshold = 2.4f;
-        [SerializeField] private float _obstacleRefreshInterval = 0.65f;
+        [SerializeField] private float _streamingRadius = 46.0f;
+        [SerializeField] private float _fadeStartRadius = 38.0f;
+        [SerializeField] private float _cellStep = 0.86f;
+        [SerializeField] private float _farStreamingRadius = 118.0f;
+        [SerializeField] private float _farFadeStartRadius = 92.0f;
+        [SerializeField] private float _farCellStep = 2.05f;
+        [SerializeField] private float _farWidthScale = 2.10f;
+        [SerializeField] private float _farHeightScale = 1.15f;
+        [SerializeField] private float _rebuildMoveThreshold = 3.6f;
+        [SerializeField] private float _obstacleRefreshInterval = 2.2f;
 
         [Header("Cozy Farm Proportions")]
         [SerializeField] private float _targetGrassHeight = 0.44f;
@@ -136,8 +141,8 @@ namespace FarmASU.Environment
         private readonly List<Matrix4x4[]> _accentBatches = new List<Matrix4x4[]>(4);
         private readonly List<int> _accentBatchCounts = new List<int>(4);
 
-        private readonly List<Matrix4x4> _tempBaseMatrices = new List<Matrix4x4>(4096);
-        private readonly List<Matrix4x4> _tempAccentMatrices = new List<Matrix4x4>(2048);
+        private readonly List<Matrix4x4> _tempBaseMatrices = new List<Matrix4x4>(12288);
+        private readonly List<Matrix4x4> _tempAccentMatrices = new List<Matrix4x4>(6144);
 
         public int ActiveBasePatchCount { get; private set; }
         public int ActiveAccentPatchCount { get; private set; }
@@ -499,7 +504,8 @@ namespace FarmASU.Environment
             _exclRects.Clear();
             _exclCircles.Clear();
 
-            float queryDistSq = (_streamingRadius + 14f) * (_streamingRadius + 14f);
+            float effectiveMaxR = Mathf.Max(_streamingRadius, _farStreamingRadius);
+            float queryDistSq = (effectiveMaxR + 14f) * (effectiveMaxR + 14f);
 
             // 1. All Soil Plots (keep dirt plots crisp & completely grass-free)
             FarmSoilPlot[] plots = FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
@@ -724,6 +730,80 @@ namespace FarmASU.Environment
                 }
             }
 
+            // Ring 2 (LOD Far Valley Carpet): wider instanced tufts extending grass smoothly to 118m
+            // so distant trees, pastures, and lower foothills never look bare!
+            float farMaxR = Mathf.Max(maxR + 8f, _farStreamingRadius);
+            float farFadeR = Mathf.Clamp(_farFadeStartRadius, fadeR + 4f, farMaxR - 2f);
+            float farStep = Mathf.Max(1.2f, _farCellStep);
+            float farInnerR = Mathf.Max(4f, fadeR - 2f);
+            float farInnerRSq = farInnerR * farInnerR;
+            float farMaxRSq = farMaxR * farMaxR;
+
+            int fMinGX = Mathf.FloorToInt((center.x - farMaxR) / farStep);
+            int fMaxGX = Mathf.CeilToInt((center.x + farMaxR) / farStep);
+            int fMinGZ = Mathf.FloorToInt((center.z - farMaxR) / farStep);
+            int fMaxGZ = Mathf.CeilToInt((center.z + farMaxR) / farStep);
+
+            Vector3 terrainPos = hasTerrain ? terrain.transform.position : Vector3.zero;
+            Vector3 terrainSize = hasTerrain ? terrain.terrainData.size : Vector3.one;
+
+            for (int gz = fMinGZ; gz <= fMaxGZ; gz++)
+            {
+                for (int gx = fMinGX; gx <= fMaxGX; gx++)
+                {
+                    uint h = HashGrid(gx + 104729, gz - 7919);
+                    float jx = ((h & 0xFFu) / 255f - 0.5f) * (farStep * 0.88f);
+                    float jz = (((h >> 8) & 0xFFu) / 255f - 0.5f) * (farStep * 0.88f);
+
+                    float wx = gx * farStep + jx;
+                    float wz = gz * farStep + jz;
+
+                    float dx = wx - center.x;
+                    float dz = wz - center.z;
+                    float distSq = dx * dx + dz * dz;
+                    if (distSq < farInnerRSq || distSq > farMaxRSq) continue;
+
+                    if (IsExcludedXZ(wx, wz)) continue;
+
+                    float dist = Mathf.Sqrt(distSq);
+                    float fadeIn = dist >= maxR ? 1f : Mathf.SmoothStep(0f, 1f, (dist - farInnerR) / Mathf.Max(1f, maxR - farInnerR));
+                    float fadeOut = dist <= farFadeR ? 1f : 1f - Mathf.SmoothStep(0f, 1f, (dist - farFadeR) / Mathf.Max(1f, farMaxR - farFadeR));
+                    float fadeScale = fadeIn * fadeOut;
+                    if (fadeScale <= 0.08f) continue;
+
+                    float wy = 0f;
+                    if (hasTerrain)
+                    {
+                        float normX = (wx - terrainPos.x) / Mathf.Max(1f, terrainSize.x);
+                        float normZ = (wz - terrainPos.z) / Mathf.Max(1f, terrainSize.z);
+                        if (normX < 0.01f || normX > 0.99f || normZ < 0.01f || normZ > 0.99f) continue;
+                        Vector3 normal = terrain.terrainData.GetInterpolatedNormal(normX, normZ);
+                        if (normal.y < 0.70f) continue; // Keep steep mountain cliffs bare rock/hillside
+                        wy = terrain.SampleHeight(new Vector3(wx, 0f, wz)) + terrainOriginY;
+                    }
+
+                    float patchNoise = Mathf.PerlinNoise(wx * 0.065f + 17.3f, wz * 0.065f + 41.7f);
+                    float skipRoll = ((h >> 16) & 0xFFu) / 255f;
+
+                    float yaw = (((h >> 24) & 0xFFu) / 255f) * 360f;
+                    float heightRand = Mathf.Lerp(0.85f, 1.25f, ((h * 2654435761u >> 24) & 0xFFu) / 255f);
+                    float widthRand = Mathf.Lerp(0.90f, 1.25f, ((h * 2246822519u >> 24) & 0xFFu) / 255f);
+
+                    bool isAccent = patchNoise > 0.60f && skipRoll > 0.35f;
+
+                    float sx = _meshBaseScaleXZ * _farWidthScale * widthRand * fadeScale;
+                    float sy = _meshBaseScaleY * _farHeightScale * heightRand * fadeScale;
+                    float sz = sx;
+
+                    Vector3 pos = new Vector3(wx, wy - (_meshMinY * sy) - _rootSinkOffset, wz);
+                    Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+                    Matrix4x4 mtx = Matrix4x4.TRS(pos, rot, new Vector3(sx, sy, sz));
+
+                    if (isAccent) _tempAccentMatrices.Add(mtx);
+                    else _tempBaseMatrices.Add(mtx);
+                }
+            }
+
             PackIntoBatches(_tempBaseMatrices, _baseBatches, _baseBatchCounts);
             PackIntoBatches(_tempAccentMatrices, _accentBatches, _accentBatchCounts);
             ActiveBasePatchCount = _tempBaseMatrices.Count;
@@ -756,7 +836,8 @@ namespace FarmASU.Environment
 
         private void RenderAllBatches(Vector3 center)
         {
-            Bounds worldBounds = new Bounds(center, new Vector3(_streamingRadius * 2.2f, 90f, _streamingRadius * 2.2f));
+            float maxBoundRadius = Mathf.Max(_streamingRadius, _farStreamingRadius);
+            Bounds worldBounds = new Bounds(center, new Vector3(maxBoundRadius * 2.2f, 140f, maxBoundRadius * 2.2f));
             _baseRenderParams.worldBounds = worldBounds;
             _accentRenderParams.worldBounds = worldBounds;
 
