@@ -69,8 +69,22 @@ namespace FarmASU.Player
         private bool _savedDeoccluderEnabled = true;
         private float _currentDynamicTpDistance = 4.5f;
         private Renderer[] _characterRenderers;
+        private Transform _ignoredVehicleRoot;
+        private float _vehicleCameraDistanceOverride;
 
         public bool IsFirstPerson => _isFirstPerson;
+
+        public void SetVehicleCameraMode(Transform vehicleRoot, float distance = 6.2f)
+        {
+            _ignoredVehicleRoot = vehicleRoot;
+            _vehicleCameraDistanceOverride = vehicleRoot != null ? Mathf.Max(4.2f, distance) : 0f;
+            if (vehicleRoot != null)
+            {
+                _yaw = vehicleRoot.eulerAngles.y;
+                _pitch = Mathf.Clamp(16f, _minPitch, _maxPitch);
+                UpdateRotation();
+            }
+        }
 
         public void ToggleFirstPerson()
         {
@@ -224,10 +238,23 @@ namespace FarmASU.Player
                 }
             }
 
-            // Maintain stable height & wall-safe over-the-shoulder right offset in 3rd-person
-            float height = _isFirstPerson ? _firstPersonEyeHeight : _targetHeight;
-            Vector3 chestCenter = _targetToFollow.position + Vector3.up * height;
-            Vector3 desiredShoulder = _isFirstPerson
+            // Maintain stable height & wall-safe over-the-shoulder right offset in 3rd-person (centered on truck when driving in 3rd-person)
+            bool inVehicle = _ignoredVehicleRoot != null;
+            Vector3 chestCenter;
+            if (inVehicle && !_isFirstPerson)
+            {
+                chestCenter = _ignoredVehicleRoot.position + Vector3.up * 1.55f;
+            }
+            else if (inVehicle && _isFirstPerson)
+            {
+                chestCenter = _targetToFollow.position + Vector3.up * 1.38f;
+            }
+            else
+            {
+                float height = _isFirstPerson ? _firstPersonEyeHeight : _targetHeight;
+                chestCenter = _targetToFollow.position + Vector3.up * height;
+            }
+            Vector3 desiredShoulder = (_isFirstPerson || inVehicle)
                 ? Vector3.zero
                 : (Quaternion.Euler(0f, _yaw, 0f) * Vector3.right * _thirdPersonShoulderOffsetX);
 
@@ -247,6 +274,7 @@ namespace FarmASU.Player
             if (_groundClamp != null)
             {
                 _groundClamp.PlayerRoot = _targetToFollow;
+                _groundClamp.IgnoredVehicleRoot = _ignoredVehicleRoot;
                 _groundClamp.TargetChestWorldPos = chestCenter;
                 _groundClamp.IsFirstPerson = _isFirstPerson;
             }
@@ -279,6 +307,7 @@ namespace FarmASU.Player
                 Collider col = h.collider;
                 if (col == null || col.isTrigger) continue;
                 if (_targetToFollow != null && (col.transform == _targetToFollow || col.transform.IsChildOf(_targetToFollow))) continue;
+                if (_ignoredVehicleRoot != null && (col.transform == _ignoredVehicleRoot || col.transform.IsChildOf(_ignoredVehicleRoot))) continue;
                 if (col is CharacterController) continue;
 
                 // If SphereCast starts intersecting an adjacent wall, h.distance is 0 — still treat as immediate wall block
@@ -301,12 +330,13 @@ namespace FarmASU.Player
 
             Vector3 pivotPos = transform.position + Vector3.up * _savedTpArmLength;
             Vector3 backDir = -(transform.rotation * Vector3.forward);
-            float desiredDist = _savedTpDistance;
+            float baseMaxDist = _vehicleCameraDistanceOverride > 0.1f ? _vehicleCameraDistanceOverride : _savedTpDistance;
+            float desiredDist = baseMaxDist;
 
             // 1. Solid building / wall / fence / tree collision check from BOTH chest center & shoulder pivot
-            if (TryFindClosestSolidObstacle(pivotPos, backDir, _savedTpDistance, _wallCollisionRadius, out float wallDist))
+            if (TryFindClosestSolidObstacle(pivotPos, backDir, baseMaxDist, _wallCollisionRadius, out float wallDist))
             {
-                float safeWallDist = Mathf.Clamp(wallDist - _wallCollisionPadding, _minWallPullDistance, _savedTpDistance);
+                float safeWallDist = Mathf.Clamp(wallDist - _wallCollisionPadding, _minWallPullDistance, baseMaxDist);
                 desiredDist = Mathf.Min(desiredDist, safeWallDist);
             }
 
@@ -411,6 +441,7 @@ namespace FarmASU.Player
         public float WallProbeRadius = 0.24f;
         public float WallPadding = 0.16f;
         public Transform PlayerRoot;
+        public Transform IgnoredVehicleRoot;
         public Vector3 TargetChestWorldPos;
         public bool IsFirstPerson;
 
@@ -454,6 +485,7 @@ namespace FarmASU.Player
                         Collider col = _hitBuffer[i].collider;
                         if (col == null || col.isTrigger) continue;
                         if (col.transform == PlayerRoot || col.transform.IsChildOf(PlayerRoot)) continue;
+                        if (IgnoredVehicleRoot != null && (col.transform == IgnoredVehicleRoot || col.transform.IsChildOf(IgnoredVehicleRoot))) continue;
                         if (col is CharacterController) continue;
 
                         if (_hitBuffer[i].distance < closest)

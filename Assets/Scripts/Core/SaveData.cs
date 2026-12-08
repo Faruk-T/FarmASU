@@ -134,6 +134,10 @@ namespace FarmASU.Core
         public LivestockShelterSaveData[] LivestockShelters = Array.Empty<LivestockShelterSaveData>();
         public string[] UnlockedExpansionZones = Array.Empty<string>();
         public string[] ClearedNatureIds = Array.Empty<string>();
+        public bool RuinedCarRepaired = false;
+        public bool RepairedCarHasSavedPose = false;
+        public Vector3 RepairedCarPosition;
+        public float RepairedCarRotationY;
     }
 
     [Serializable]

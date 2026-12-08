@@ -18,6 +18,20 @@ namespace FarmASU.Player
 
         private GameObject _currentHeldInstance;
         private string _currentHeldItemId;
+        private bool _hiddenForVehicle;
+
+        public void SetHeldVisualVisible(bool visible)
+        {
+            _hiddenForVehicle = !visible;
+            if (_handMount != null)
+            {
+                _handMount.gameObject.SetActive(visible);
+            }
+            if (_currentHeldInstance != null)
+            {
+                _currentHeldInstance.SetActive(visible);
+            }
+        }
 
         private void Start()
         {
