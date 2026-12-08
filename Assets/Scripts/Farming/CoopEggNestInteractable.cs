@@ -135,6 +135,7 @@ namespace FarmASU.Farming
 
             coop.CollectPendingEggs(collected);
             FarmProgressionManager.EnsureInstance()?.AddXP(collected * 2);
+            StarterQuestManager.Instance?.NotifyAnimalProductCollected(EggItemId);
             ToastNotificationUI.Show($"Folluktan +{collected} {eggDef.DisplayName} toplandı!", ToastType.Success, eggDef.Icon);
         }
 

@@ -240,10 +240,10 @@ namespace FarmASU.Production
                 return false;
             }
 
-            FarmProgressionManager prog = FarmProgressionManager.Instance;
-            if (!GameTestMode.UnlimitedResources && prog != null && !prog.IsLevelUnlocked(recipe.UnlockLevel))
+            int reqLvl = recipe.EffectiveUnlockLevel;
+            if (!FarmStoryProgression.IsUnlocked(reqLvl))
             {
-                reason = $"{recipe.DisplayName} için Seviye {recipe.UnlockLevel} gerekli!";
+                reason = FarmStoryProgression.FormatLockedToast(recipe.DisplayName, reqLvl);
                 return false;
             }
 
@@ -318,6 +318,7 @@ namespace FarmASU.Production
                 {
                     totalCollectedUnits += collectedNow;
                     totalXp += output.XP;
+                    StarterQuestManager.Instance?.NotifyProductionCollected(_machineId, output.Item.Id);
                 }
 
                 if (remaining <= 0)
