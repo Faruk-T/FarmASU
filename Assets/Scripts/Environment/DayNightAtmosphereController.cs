@@ -238,6 +238,18 @@ namespace FarmASU.Environment
             RenderSettings.fogStartDistance = weather == WeatherKind.Rainy ? 75f : 135f;
             RenderSettings.fogEndDistance = weather == WeatherKind.Rainy ? 310f : 560f;
             RenderSettings.fogColor = fogCol;
+
+            if (Application.isPlaying)
+            {
+                DynamicSkyCloudController skyClouds = DynamicSkyCloudController.EnsureInstance();
+                if (skyClouds != null)
+                {
+                    Vector3 sunToSky = _sunLight != null
+                        ? -_sunLight.transform.forward
+                        : -(Quaternion.Euler(pitch, yaw, 0f) * Vector3.forward);
+                    skyClouds.ApplySkyAndClouds(hourF, weather, sunToSky, sunCol, fogCol, Time.deltaTime);
+                }
+            }
         }
 
         private void RefreshPlacedLanternLights()

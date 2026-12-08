@@ -1,0 +1,19 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3af8b121b24525844b6f99ad6ecfdf84, type: 3}
+  m_Name: DynamicSkyCloudAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.DynamicSkyCloudAssetConfig
+  SkyCloudShader: {fileID: 4800000, guid: d893194f141b77c4dbe62cc0fdea60d4, type: 3}
+  CloudsTextureA: {fileID: 2800000, guid: 6221a9b414a97254b8822d4b4d7667db, type: 3}
+  CloudsTextureB: {fileID: 2800000, guid: 52a1031aeb1c462478514e9b8d047f9d, type: 3}
+  StarfieldTexture: {fileID: 2800000, guid: b2601fc8bfd261c4cabb80a8839b8f33, type: 3}
+  MoonTexture: {fileID: 2800000, guid: 1ac62c3237e1f3d4cbede38438a0edda, type: 3}

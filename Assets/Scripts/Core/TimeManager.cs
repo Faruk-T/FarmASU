@@ -250,6 +250,26 @@ namespace FarmASU.Core
         }
 
         /// <summary>
+        /// Sets calendar time directly and immediately dispatches clock/HUD/atmosphere events
+        /// (used by Unity Editor Time & Sky Control Window).
+        /// </summary>
+        public void SetTimeAndNotify(int day, int hour, int minute)
+        {
+            int safeDay = Mathf.Max(1, day);
+            int safeHour = Mathf.Clamp(hour, 0, 23);
+            int safeMin = Mathf.Clamp(minute, 0, 59);
+            bool dayChanged = _currentState == null || _currentState.Day != safeDay;
+            bool hourChanged = _currentState == null || _currentState.Hour != safeHour;
+
+            _currentState = new GameTimeState(safeDay, safeHour, safeMin);
+            _fractionalMinuteAccumulator = 0.0f;
+
+            if (dayChanged) OnDayChanged?.Invoke(safeDay);
+            if (hourChanged) OnHourChanged?.Invoke(safeHour, safeDay);
+            OnMinuteChanged?.Invoke(safeMin, safeHour);
+        }
+
+        /// <summary>
         /// Sets the configuration asset at runtime if needed.
         /// </summary>
         public void SetConfig(GameTimeConfig config)
