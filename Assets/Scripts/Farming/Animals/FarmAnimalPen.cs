@@ -279,6 +279,7 @@ namespace FarmASU.Farming.Animals
                 {
                     FarmProgressionManager.EnsureInstance()?.AddXP(xp);
                 }
+                StarterQuestManager.Instance?.NotifyAnimalProductCollected(prod.Id);
 
                 if (Application.isPlaying)
                 {

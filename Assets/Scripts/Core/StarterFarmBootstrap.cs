@@ -1,6 +1,7 @@
 using FarmASU.Economy;
 using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
@@ -44,6 +45,8 @@ namespace FarmASU.Core
             VillageVisitorManager.EnsureInstance();
             VillageVisitorOfferUI.EnsureCreated();
             FruitTreeCatalog.EnsureFruitItemsRegistered();
+            LivestockCatalog.EnsureLivestockItemsRegistered();
+            LivestockShelterUI.EnsureCreated();
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();
             EnsureWorldOrderBoardSpawned();
@@ -190,7 +193,8 @@ namespace FarmASU.Core
 
         /// <summary>
         /// Spawns the physical 3D rustic wooden Order Board ("Sipariş Panosu") near the farm entrance
-        /// if one is not already present in the scene.
+        /// using the shared OrderBoard prefab (Assets/Prefabs/Buildings/order_board.prefab via OrderBoardAssetConfig),
+        /// with a clean primitive fallback if the prefab asset has not been synced yet.
         /// </summary>
         public static GameObject EnsureWorldOrderBoardSpawned()
         {
@@ -201,10 +205,45 @@ namespace FarmASU.Core
 
             Vector3 boardPos = new Vector3(3.4f, 0f, 1.8f);
             SoilPlotPlacer.SampleGroundPointAndNormal(boardPos, out Vector3 grounded, out _);
+            Quaternion boardRot = Quaternion.Euler(0f, -150f, 0f); // Faces toward player spawn (0, 0, 0)
+
+            OrderBoardAssetConfig cfg = Resources.Load<OrderBoardAssetConfig>("Environment/OrderBoardAssetConfig");
+            if (cfg != null && cfg.OrderBoardPrefab != null)
+            {
+                GameObject instance = Object.Instantiate(cfg.OrderBoardPrefab, grounded, boardRot);
+                instance.name = "OrderBoard_3D";
+
+                // Guarantee flush grounding against terrain
+                Renderer[] renderers = instance.GetComponentsInChildren<Renderer>(true);
+                if (renderers != null && renderers.Length > 0)
+                {
+                    float minY = float.MaxValue;
+                    for (int i = 0; i < renderers.Length; i++)
+                    {
+                        if (renderers[i] != null) minY = Mathf.Min(minY, renderers[i].bounds.min.y);
+                    }
+                    if (minY < float.MaxValue)
+                    {
+                        float delta = grounded.y - minY;
+                        if (Mathf.Abs(delta) > 0.005f)
+                        {
+                            instance.transform.position += new Vector3(0f, delta, 0f);
+                        }
+                    }
+                }
+
+                WorldStationInteractable existingStation = instance.GetComponent<WorldStationInteractable>();
+                if (existingStation == null)
+                {
+                    existingStation = instance.AddComponent<WorldStationInteractable>();
+                }
+                existingStation.Configure(WorldStationKind.OrderBoard);
+                return instance;
+            }
 
             GameObject root = new GameObject("OrderBoard_3D");
             root.transform.position = grounded;
-            root.transform.rotation = Quaternion.Euler(0f, -150f, 0f); // Faces toward player spawn (0, 0, 0)
+            root.transform.rotation = boardRot;
 
             Material darkWood = CreateSimpleLitMat(new Color32(92, 58, 30, 255));
             Material corkMat = CreateSimpleLitMat(new Color32(158, 114, 68, 255));
@@ -299,6 +338,14 @@ namespace FarmASU.Core
                 if (st.StationKind == WorldStationKind.SleepHouse)
                 {
                     st.gameObject.SetActive(false);
+                    continue;
+                }
+
+                if (st.StationKind == WorldStationKind.CraftingTable)
+                {
+                    // Legacy crafting bench retired in favor of dedicated Production Machines (Bakery, Dairy, Sugar Mill, Feed Mill).
+                    // Disable only the station component so the wooden garden table & pottery remain as cozy yard decor.
+                    st.enabled = false;
                     continue;
                 }
 

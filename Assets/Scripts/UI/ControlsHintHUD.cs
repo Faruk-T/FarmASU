@@ -210,21 +210,22 @@ namespace FarmASU.UI
 
         public void ToggleCraftingAction()
         {
-            if (_craftingUI == null)
-            {
-                _craftingUI = FindAnyObjectByType<CraftingUI>(FindObjectsInactive.Include);
-            }
+            // [C] / bottom-left journal shortcut opens the active Farm Journal & Achievements modal
+            // (replacing the legacy CraftingUI whose ingredients were superseded by Production Machines).
+            FarmJournalUI journal = FarmJournalUI.Instance != null
+                ? FarmJournalUI.Instance
+                : FarmJournalUI.EnsureCreated();
 
-            if (_craftingUI == null) return;
+            if (journal == null) return;
 
             if (UIManager.Instance != null)
             {
-                UIManager.Instance.ToggleModal(_craftingUI);
+                UIManager.Instance.ToggleModal(journal);
             }
             else
             {
-                if (_craftingUI.IsOpen) _craftingUI.Close();
-                else _craftingUI.Open();
+                if (journal.IsOpen) journal.Close();
+                else journal.Open();
             }
         }
 

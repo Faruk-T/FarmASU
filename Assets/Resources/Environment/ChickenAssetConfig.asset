@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d823391edd3a5a94b99f52dd431a5a61, type: 3}
+  m_Name: ChickenAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.ChickenAssetConfig
+  ChickenPrefab: {fileID: 5405975818368696711, guid: e6ec477aa68f970489f8f69bfed17fbb, type: 3}
+  ChickenIcon: {fileID: -9202528305092685571, guid: 247851113bd6f5c4f9c2b4c310927fdc, type: 3}
+  ChickenDefinition: {fileID: 11400000, guid: 430ba4e9714ab4c40a11b71540917f31, type: 2}
+  WorldSize: {x: 0.38280135, y: 0.60607564, z: 0.5858202}

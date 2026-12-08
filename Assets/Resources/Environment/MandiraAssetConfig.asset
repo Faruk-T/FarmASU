@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08648a07df68f154db6a410a87af73ee, type: 3}
+  m_Name: MandiraAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.ProductionBuildingAssetConfig
+  BuildingPrefab: {fileID: 5869620003472195902, guid: a87a8eecb717c6346966201c7df2c06b, type: 3}
+  BuildingIcon: {fileID: 4389614060911210836, guid: 7843f2f2b85d3214cab32a56446c41c2, type: 3}
+  WorldSize: {x: 8.8913765, y: 6.276621, z: 9.359011}

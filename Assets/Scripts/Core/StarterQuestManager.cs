@@ -6,28 +6,64 @@ namespace FarmASU.Core
 {
     public enum StarterQuestStep
     {
+        // Chapter 1 (Sv.1): Miras Çiftlik
         PlantFirstWheat = 0,
         WaterFirstCrop = 1,
         HarvestFirstCrop = 2,
         PlaceFencesOrGate = 3,
         VisitMerchant = 4,
         CompleteFirstOrder = 5,
+
+        // Chapter 2 (Sv.2): Köy Fırını & Balta
         BuildProductionMachine = 6,
-        AllCompleted = 7
+        BakeFirstBread = 7,
+        ExpandOrCompost = 8,
+
+        // Chapter 3 (Sv.3): Kümes & Yem Değirmeni
+        BuildFeedMill = 9,
+        BuildChickenCoop = 10,
+        PlaceFirstChicken = 11,
+        CollectFirstEgg = 12,
+
+        // Chapter 4 (Sv.4): Büyük Ahır & Süt
+        BuildAnimalBarn = 13,
+        PlaceFirstCow = 14,
+        SprinklerOrMilk = 15,
+
+        // Chapter 5 (Sv.5): Mandıra & Şeker Değirmeni
+        BuildDairy = 16,
+        BuildSugarMill = 17,
+
+        AllCompleted = 18
     }
 
     public readonly struct StarterQuestInfo
     {
         public readonly StarterQuestStep Step;
+        public readonly int ChapterNumber;
+        public readonly string ChapterTitle;
+        public readonly int RequiredLevel;
         public readonly string Title;
         public readonly string Description;
         public readonly int TargetCount;
         public readonly int RewardGold;
         public readonly int RewardXP;
 
-        public StarterQuestInfo(StarterQuestStep step, string title, string description, int targetCount, int rewardGold, int rewardXP)
+        public StarterQuestInfo(
+            StarterQuestStep step,
+            int chapterNumber,
+            string chapterTitle,
+            int requiredLevel,
+            string title,
+            string description,
+            int targetCount,
+            int rewardGold,
+            int rewardXP)
         {
             Step = step;
+            ChapterNumber = Mathf.Max(1, chapterNumber);
+            ChapterTitle = chapterTitle ?? "Miras Çiftlik";
+            RequiredLevel = Mathf.Max(1, requiredLevel);
             Title = title;
             Description = description;
             TargetCount = Mathf.Max(1, targetCount);
@@ -37,9 +73,13 @@ namespace FarmASU.Core
     }
 
     /// <summary>
-    /// Tracks the Day-1 cozy onboarding guide ("İlk Adımlar / Çiftçi Rehberi"):
-    /// Plant → Water → Harvest → Place 2 Fences/Gate → Trade at Merchant → Build 1st Production Machine.
-    /// Grants Gold + XP on each step completion and persists cleanly through SaveManager.
+    /// Tracks FarmASU's 18-step, 5-chapter sequential story guide ("Miras Kalan Vadi"):
+    /// - Chapter 1 (Sv.1): Plant -> Water -> Harvest -> Fences -> Merchant -> Order Board
+    /// - Chapter 2 (Sv.2): Bakery -> Bake Bread -> Land Expansion / Chop Tree / Compost Barrel
+    /// - Chapter 3 (Sv.3): Feed Mill -> Chicken Coop -> Place Chicken -> Collect Egg
+    /// - Chapter 4 (Sv.4): Animal Barn -> Place Holstein Cow -> Sprinkler or Milk Cow
+    /// - Chapter 5 (Sv.5): Dairy -> Sugar Mill -> Master of the Valley!
+    /// Persists cleanly through SaveManager (backwards-compatible with v1..v2 step indices 0..6).
     /// </summary>
     public class StarterQuestManager : MonoBehaviour
     {
@@ -47,13 +87,33 @@ namespace FarmASU.Core
 
         private static readonly StarterQuestInfo[] Steps =
         {
-            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        "İlk Ekim",         "Çapa ile çapala, Buğday Tohumu ek",             1,  15, 10),
-            new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         "Can Suyu",         "Sulama Matarası [2] ile ektiğin buğdayı sula",  1,  15, 10),
-            new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       "İlk Hasat",        "Olgunlaşan buğdayı Orak [3] ile hasat et",      1,  30, 15),
-            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      "Tarlanı Çevir",    "[B] menüsünden 2 Bahçe Çiti veya Çit Kapısı koy", 2, 40, 15),
-            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          "Tüccar Ziyareti",  "Tüccarda [E] tohum satın al veya mahsul sat",    1,  50, 20),
-            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     "İlk Sipariş",      "Sipariş Panosundan [E] 1 sipariş teslim et",     1,  75, 25),
-            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, "Üretime Geç",      "[B] menüsünden Fırın veya Yem Değirmeni kur",    1, 100, 35)
+            // Chapter 1 (Sv.1 — Miras Çiftlik)
+            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        1, "MİRAS ÇİFTLİK",  1, "İlk Ekim",            "Çapa [1] ile çapala, Buğday Tohumu [4] ek",            1,  15,  8),
+            new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         1, "MİRAS ÇİFTLİK",  1, "Can Suyu",            "Sulama Matarası [2] ile buğdayını sula",               1,  15,  8),
+            new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       1, "MİRAS ÇİFTLİK",  1, "İlk Hasat",           "Olgunlaşan buğdayı Orak [3] ile biç",                  1,  30, 12),
+            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] menüsünden 2 Bahçe Çiti veya Kapı koy",            2,  40, 12),
+            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Tüccar Ziyareti",     "Tüccarda [E] tohum/balta al veya mahsul sat",          1,  50, 14),
+            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Sipariş Panosundan [E] 1 sipariş teslim et",           1,  75, 16),
+
+            // Chapter 2 (Sv.2 — Köy Fırını & Balta)
+            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] Yapılar'dan Fırın inşa et",                        1, 110, 22),
+            new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırında [E] Ekmek pişir ve hazır olunca topla",        1,  85, 22),
+            new StarterQuestInfo(StarterQuestStep.ExpandOrCompost,        2, "KÖY FIRINI",     2, "Arazi & Doğa",        "Satılık Arazi aç, ağaç kes veya Gübre Varili kur",     1, 110, 26),
+
+            // Chapter 3 (Sv.3 — Kümes & Yem Değirmeni)
+            new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni",       "[B] Yapılar'dan Yem Değirmeni inşa et",                1, 130, 28),
+            new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi",        "[B] Hayvanlar'dan Tavuk Kümesi inşa et",               1, 150, 30),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] Hayvanlar'dan 1 Tavuk yerleştir",                  1,  90, 26),
+            new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Kümes yem/suyunu doldur, Folluktan [E] Yumurta al",    1, 120, 34),
+
+            // Chapter 4 (Sv.4 — Büyük Ahır & Süt)
+            new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "[B] Hayvanlar'dan 6 bölmeli Hayvan Ahırı kur",         1, 220, 45),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] Hayvanlar'dan 1 İnek yerleştir ([E] Ahıra Gönder)",1, 160, 45),
+            new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "[B] Tarla'dan Fıskiye kur veya İnek sütü sağ",         1, 180, 50),
+
+            // Chapter 5 (Sv.5 — Mandıra & Şeker Değirmeni)
+            new StarterQuestInfo(StarterQuestStep.BuildDairy,             5, "MANDIRA & ŞEKER",5, "Mandıra İnşa Et",     "[B] Yapılar'dan Mandıra kur (Krema & Tereyağı)",       1, 240, 65),
+            new StarterQuestInfo(StarterQuestStep.BuildSugarMill,         5, "MANDIRA & ŞEKER",5, "Şeker Değirmeni",     "[B] Yapılar'dan Şeker Değirmeni kur (Vadi Ustası!)",   1, 350, 95)
         };
 
         private int _currentStepIndex = 0;
@@ -159,10 +219,46 @@ namespace FarmASU.Core
             {
                 AdvanceIfActive(StarterQuestStep.PlaceFencesOrGate, 1);
             }
-            else if (structureId == "bakery" || structureId == "feed_mill" ||
-                     structureId == "dairy" || structureId == "sugar_mill")
+            else if (structureId == "bakery")
             {
                 AdvanceIfActive(StarterQuestStep.BuildProductionMachine, 1);
+            }
+            else if (structureId == "compost_barrel")
+            {
+                AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+            }
+            else if (structureId == "feed_mill")
+            {
+                AdvanceIfActive(StarterQuestStep.BuildProductionMachine, 1);
+                AdvanceIfActive(StarterQuestStep.BuildFeedMill, 1);
+            }
+            else if (structureId == "chicken_coop_custom")
+            {
+                AdvanceIfActive(StarterQuestStep.BuildChickenCoop, 1);
+            }
+            else if (structureId == "farm_chicken")
+            {
+                AdvanceIfActive(StarterQuestStep.PlaceFirstChicken, 1);
+            }
+            else if (structureId == "animal_barn_custom")
+            {
+                AdvanceIfActive(StarterQuestStep.BuildAnimalBarn, 1);
+            }
+            else if (structureId == "farm_cow")
+            {
+                AdvanceIfActive(StarterQuestStep.PlaceFirstCow, 1);
+            }
+            else if (structureId == "sprinkler_basic")
+            {
+                AdvanceIfActive(StarterQuestStep.SprinklerOrMilk, 1);
+            }
+            else if (structureId == "dairy")
+            {
+                AdvanceIfActive(StarterQuestStep.BuildDairy, 1);
+            }
+            else if (structureId == "sugar_mill")
+            {
+                AdvanceIfActive(StarterQuestStep.BuildSugarMill, 1);
             }
         }
 
@@ -174,6 +270,36 @@ namespace FarmASU.Core
         public void NotifyOrderCompleted()
         {
             AdvanceIfActive(StarterQuestStep.CompleteFirstOrder, 1);
+        }
+
+        public void NotifyProductionCollected(string machineId, string outputItemId)
+        {
+            if (machineId == "bakery" || string.Equals(outputItemId, "bread", StringComparison.OrdinalIgnoreCase))
+            {
+                AdvanceIfActive(StarterQuestStep.BakeFirstBread, 1);
+            }
+        }
+
+        public void NotifyLandExpanded()
+        {
+            AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+        }
+
+        public void NotifyNatureCleared(bool isTree)
+        {
+            AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+        }
+
+        public void NotifyAnimalProductCollected(string productItemId)
+        {
+            if (string.Equals(productItemId, "egg", StringComparison.OrdinalIgnoreCase))
+            {
+                AdvanceIfActive(StarterQuestStep.CollectFirstEgg, 1);
+            }
+            else if (string.Equals(productItemId, "cow_milk", StringComparison.OrdinalIgnoreCase))
+            {
+                AdvanceIfActive(StarterQuestStep.SprinklerOrMilk, 1);
+            }
         }
 
         private void AdvanceIfActive(StarterQuestStep expectedStep, int delta)
@@ -196,6 +322,7 @@ namespace FarmASU.Core
 
         private void CompleteCurrentQuest(StarterQuestInfo completed)
         {
+            int prevChapter = completed.ChapterNumber;
             _currentStepIndex++;
             _currentProgress = 0;
 
@@ -214,14 +341,24 @@ namespace FarmASU.Core
             if (IsAllCompleted)
             {
                 ToastNotificationUI.Show(
-                    $"Tebrikler! Tüm başlangıç görevleri tamamlandı! (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                    $"Tebrikler! Vadinin Ustası oldun — tüm hikaye görevleri tamamlandı! (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
                     ToastType.Success);
             }
             else
             {
-                ToastNotificationUI.Show(
-                    $"Görev Tamamlandı: {completed.Title} (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
-                    ToastType.Success);
+                StarterQuestInfo next = Steps[_currentStepIndex];
+                if (next.ChapterNumber > prevChapter)
+                {
+                    ToastNotificationUI.Show(
+                        $"Bölüm {next.ChapterNumber} Başladı: {next.ChapterTitle}! (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                        ToastType.Success);
+                }
+                else
+                {
+                    ToastNotificationUI.Show(
+                        $"Görev Tamamlandı: {completed.Title} (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                        ToastType.Success);
+                }
             }
 
             OnQuestStateChanged?.Invoke();

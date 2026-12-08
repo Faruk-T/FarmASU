@@ -1,4 +1,5 @@
 using System;
+using FarmASU.Core;
 using FarmASU.Inventory;
 using UnityEngine;
 
@@ -46,6 +47,7 @@ namespace FarmASU.Production
         public string RecipeId => _recipeId;
         public string DisplayName => string.IsNullOrEmpty(_displayName) ? _recipeId : _displayName;
         public int UnlockLevel => Mathf.Max(1, _unlockLevel);
+        public int EffectiveUnlockLevel => FarmStoryProgression.GetRecipeUnlockLevel(_recipeId, _unlockLevel);
         public RecipeIngredient[] Ingredients => _ingredients ?? Array.Empty<RecipeIngredient>();
         public ItemDefinition OutputItem => _outputItem;
         public int OutputQuantity => Mathf.Max(1, _outputQuantity);

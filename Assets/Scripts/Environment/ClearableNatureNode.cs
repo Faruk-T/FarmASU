@@ -208,6 +208,7 @@ namespace FarmASU.Environment
             ToastNotificationUI.Show($"{verb}!{rewardMsg}", ToastType.Success);
 
             LivingWorldNatureSpawner.Instance?.MarkNodeCleared(_nodeId);
+            StarterQuestManager.Instance?.NotifyNatureCleared(_kind == NatureNodeKind.Tree);
             InteractiveGrassSystem.NotifyObstaclesChanged();
 
             if (Application.isPlaying) Destroy(gameObject);

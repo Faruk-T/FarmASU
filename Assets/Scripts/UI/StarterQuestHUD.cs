@@ -106,6 +106,11 @@ namespace FarmASU.UI
             {
                 _questManager.OnQuestStateChanged -= RefreshDisplay;
             }
+
+            if (FarmProgressionManager.Instance != null)
+            {
+                FarmProgressionManager.Instance.OnLevelUp -= HandleLevelUp;
+            }
         }
 
         private void BindQuestManager()
@@ -116,6 +121,18 @@ namespace FarmASU.UI
             {
                 _questManager.OnQuestStateChanged += RefreshDisplay;
             }
+
+            FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+            if (prog != null)
+            {
+                prog.OnLevelUp -= HandleLevelUp;
+                prog.OnLevelUp += HandleLevelUp;
+            }
+        }
+
+        private void HandleLevelUp(int newLevel, int newMaxPlots)
+        {
+            RefreshDisplay();
         }
 
         private void BuildCardUI()
@@ -422,20 +439,24 @@ namespace FarmASU.UI
 
             if (_headerText != null)
             {
-                _headerText.text = $"İLK ADIMLAR • GÖREV {stepNumber}/{total}";
+                _headerText.text = $"BÖLÜM {info.ChapterNumber} • GÖREV {stepNumber}/{total}";
             }
 
+            bool levelLocked = !FarmStoryProgression.IsUnlocked(info.RequiredLevel);
             if (_titleText != null)
             {
-                _titleText.text = info.Title;
+                _titleText.text = levelLocked ? $"{info.Title} (Sv.{info.RequiredLevel})" : info.Title;
             }
 
             string countSuffix = info.TargetCount > 1 ? $" ({prog}/{info.TargetCount})" : string.Empty;
-            int rowCount = RebuildInlineDescriptionWithKeycaps(info.Description + countSuffix);
+            string descBody = levelLocked
+                ? $"Önce Sv.{info.RequiredLevel} ol · {info.Description}"
+                : info.Description + countSuffix;
+            int rowCount = RebuildInlineDescriptionWithKeycaps(descBody);
 
             if (_rootRect != null)
             {
-                float cardHeight = rowCount > 1 ? 276f : 248f;
+                float cardHeight = 248f + Mathf.Max(0, rowCount - 1) * 28f;
                 _rootRect.sizeDelta = new Vector2(444f, cardHeight);
             }
 

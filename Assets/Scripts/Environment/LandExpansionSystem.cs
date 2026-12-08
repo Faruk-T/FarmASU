@@ -234,7 +234,7 @@ namespace FarmASU.Environment
                     {
                         displayName = "Doğu Meyve Bahçesi";
                         description = "Güneş alan bereketli doğu parseli. Açıldığında +5 tarla kapasitesi ve 1 ücretsiz Elma Ağacı fidanı kazandırır!";
-                        reqLevel = 1;
+                        reqLevel = 2;
                         goldCost = 120;
                         bonusPlots = 5;
                         bonusTree = FruitTreeCatalog.AppleTreeId;
@@ -243,8 +243,8 @@ namespace FarmASU.Environment
                     {
                         displayName = "Kuzey Kiraz Bahçesi";
                         description = "Dağ manzaralı verimli kuzey yamacı. +6 tarla kapasitesi ve 1 ücretsiz Kiraz Ağacı fidanı kazandırır!";
-                        reqLevel = 2;
-                        goldCost = 180;
+                        reqLevel = 4;
+                        goldCost = 220;
                         bonusPlots = 6;
                         bonusTree = FruitTreeCatalog.CherryTreeId;
                     }
@@ -255,28 +255,28 @@ namespace FarmASU.Environment
                             case 1:
                                 displayName = $"{dirName} Parseli";
                                 description = "Köyün hemen bitişiğinde verimli genişleme alanı. Açtıktan sonra ağaç ve kayaları Balta/Kazma ile temizleyebilirsin.";
-                                reqLevel = isCorner ? 2 : 1;
+                                reqLevel = isCorner ? 3 : 2;
                                 goldCost = isCorner ? 180 : 140;
                                 bonusPlots = 5;
                                 break;
                             case 2:
                                 displayName = $"Orta {dirName} Ormanı";
                                 description = "İkinci halka ormanlık arazi. Açıldığında arkasındaki 3. halka parseller de görünür olur!";
-                                reqLevel = isCorner ? 3 : 2;
+                                reqLevel = 4;
                                 goldCost = isCorner ? 300 : 240;
                                 bonusPlots = 6;
                                 break;
                             case 3:
                                 displayName = $"Geniş {dirName} Korusu";
                                 description = "Üçüncü halka büyük vadi korusu. Açıldığında dağ eteklerindeki 4. halka parseller açılır!";
-                                reqLevel = isCorner ? 4 : 3;
+                                reqLevel = 5;
                                 goldCost = isCorner ? 440 : 360;
                                 bonusPlots = 7;
                                 break;
                             default: // Ring 4
                                 displayName = $"Dağ Eteği {dirName} Ovası";
                                 description = "Vadi dağlarının hemen dibindeki en geniş uç parsel! Büyük meyve bahçeleri ve çiftlik yapıları için ideal.";
-                                reqLevel = isCorner ? 5 : 4;
+                                reqLevel = 6;
                                 goldCost = isCorner ? 600 : 500;
                                 bonusPlots = 8;
                                 if (gx == 5 && gz == 0) bonusTree = FruitTreeCatalog.AppleTreeId;
@@ -534,6 +534,7 @@ namespace FarmASU.Environment
                 $"{def.DisplayName} açıldı! +{def.BonusSoilPlots} Tarla Parseli kapasitesi{treeBonusText}",
                 ToastType.Success);
 
+            StarterQuestManager.Instance?.NotifyLandExpanded();
             OnZoneUnlocked?.Invoke(def.ZoneId);
             return true;
         }

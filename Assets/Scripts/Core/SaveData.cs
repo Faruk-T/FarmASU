@@ -1,5 +1,6 @@
 using System;
 using FarmASU.Economy;
+using FarmASU.Farming.Animals;
 using UnityEngine;
 
 namespace FarmASU.Core
@@ -129,6 +130,8 @@ namespace FarmASU.Core
         public FarmLifetimeStats LifetimeStats = new FarmLifetimeStats();
         public string[] UnlockedAchievements = Array.Empty<string>();
         public FruitTreeSaveData[] FruitTrees = Array.Empty<FruitTreeSaveData>();
+        public ProductionMachineSaveData[] ProductionMachines = Array.Empty<ProductionMachineSaveData>();
+        public LivestockShelterSaveData[] LivestockShelters = Array.Empty<LivestockShelterSaveData>();
         public string[] UnlockedExpansionZones = Array.Empty<string>();
         public string[] ClearedNatureIds = Array.Empty<string>();
     }
@@ -195,6 +198,41 @@ namespace FarmASU.Core
             State = state;
             PlantedCropId = plantedCropId ?? string.Empty;
             ElapsedGrowthSeconds = Mathf.Max(0f, elapsedGrowthSeconds);
+        }
+    }
+
+    [Serializable]
+    public class ProductionMachineSaveData
+    {
+        public string MachineId;
+        public Vector3 Position;
+        public float RotationY;
+        public int UnlockedSlots;
+        public string[] QueuedRecipeIds = Array.Empty<string>();
+        public float ActiveElapsedSeconds;
+        public string[] ReadyItemIds = Array.Empty<string>();
+        public int[] ReadyQuantities = Array.Empty<int>();
+        public int[] ReadyXps = Array.Empty<int>();
+
+        public ProductionMachineSaveData() { }
+    }
+
+    [Serializable]
+    public class LivestockShelterSaveData
+    {
+        public string StructureId;
+        public Vector3 Position;
+        public float RotationY;
+        public LivestockSlotData[] Animals = Array.Empty<LivestockSlotData>();
+
+        public LivestockShelterSaveData() { }
+
+        public LivestockShelterSaveData(string structureId, Vector3 position, float rotationY, LivestockSlotData[] animals)
+        {
+            StructureId = structureId ?? string.Empty;
+            Position = position;
+            RotationY = rotationY;
+            Animals = animals ?? Array.Empty<LivestockSlotData>();
         }
     }
 }

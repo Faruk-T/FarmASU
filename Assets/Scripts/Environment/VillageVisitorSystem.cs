@@ -728,31 +728,42 @@ namespace FarmASU.Environment
         {
             List<(string, string, int, int, int)> pool = new List<(string, string, int, int, int)>
             {
-                ("wheat", "Buğday", 14, 2, 4),
-                ("barley", "Arpa", 16, 2, 3)
+                ("wheat", "Buğday", 14, 2, 4)
             };
 
             if (level >= 2)
             {
+                pool.Add(("barley", "Arpa", 16, 2, 3));
                 pool.Add(("corn", "Mısır", 22, 2, 3));
-                pool.Add(("egg", "Yumurta", 24, 2, 3));
                 pool.Add(("bread", "Ekmek", 34, 1, 2));
-                pool.Add(("apple", "Elma", 22, 2, 3));
-                pool.Add(("apple_pie", "Elmalı Turta", 118, 1, 1));
             }
             if (level >= 3)
             {
-                pool.Add(("tomato", "Domates", 28, 2, 3));
-                pool.Add(("cow_milk", "İnek Sütü", 38, 1, 2));
-                pool.Add(("cream", "Krema", 60, 1, 2));
-                pool.Add(("cherry", "Kiraz", 30, 2, 3));
-                pool.Add(("cherry_jam", "Kiraz Reçeli", 150, 1, 1));
+                pool.Add(("egg", "Yumurta", 24, 2, 3));
+                pool.Add(("apple", "Elma", 22, 2, 3));
+                pool.Add(("cornbread", "Mısır Ekmeği", 72, 1, 2));
+                pool.Add(("apple_pie", "Elmalı Turta", 118, 1, 1));
             }
             if (level >= 4)
             {
-                pool.Add(("cheese", "Peynir", 148, 1, 1));
+                pool.Add(("tomato", "Domates", 28, 2, 3));
+                pool.Add(("sugarcane", "Şeker Kamışı", 24, 2, 3));
+                pool.Add(("cow_milk", "İnek Sütü", 38, 1, 2));
+            }
+            if (level >= 5)
+            {
+                pool.Add(("cream", "Krema", 60, 1, 2));
                 pool.Add(("butter", "Tereyağı", 102, 1, 2));
+                pool.Add(("brown_sugar", "Esmer Şeker", 42, 1, 2));
+                pool.Add(("white_sugar", "Beyaz Şeker", 75, 1, 2));
+                pool.Add(("cherry", "Kiraz", 30, 2, 3));
                 pool.Add(("cookie", "Kurabiye", 105, 1, 2));
+            }
+            if (level >= 6)
+            {
+                pool.Add(("cheese", "Peynir", 148, 1, 1));
+                pool.Add(("cherry_jam", "Kiraz Reçeli", 150, 1, 1));
+                pool.Add(("syrup", "Şurup", 122, 1, 1));
             }
 
             return pool[UnityEngine.Random.Range(0, pool.Count)];
@@ -760,25 +771,59 @@ namespace FarmASU.Environment
     }
 
     /// <summary>
-    /// Compact Cozy Rustic offer dialog when pressing [E] on a waiting Village Visitor NPC.
+    /// Carved medieval wood & aged parchment offer dialog when pressing [E] on a waiting Village Visitor NPC:
+    /// - Mitered rustic wood outer frame with 4 stepped-out L-brackets, diagonal seams & brass rivets
+    /// - Dark walnut header bar with carved corner scrollwork reliefs & centered golden villager name
+    /// - Weathered aged-parchment body with centered italic quote, structured item+icon row,
+    ///   green/red stock counter, golden coin + 4-point XP star offer line,
+    ///   ornate arrow-tipped center-filigree divider, and beveled action buttons.
     /// </summary>
     public class VillageVisitorOfferUI : MonoBehaviour, IModalUI
     {
         public static VillageVisitorOfferUI Instance { get; private set; }
 
+        private static readonly Color32 InkEspresso = new Color32(44, 21, 8, 255);
+        private static readonly Color32 InkQuote = new Color32(42, 20, 8, 255);
+        private static readonly Color32 StockReadyGreen = new Color32(34, 112, 38, 255);
+        private static readonly Color32 StockMissingRed = new Color32(150, 36, 24, 255);
+        private static readonly Color32 HeaderGold = new Color32(252, 214, 140, 255);
+
         private GameObject _modalRoot;
         private TextMeshProUGUI _nameText;
         private TextMeshProUGUI _greetingText;
-        private TextMeshProUGUI _offerText;
+        private Image _wantedItemIcon;
+        private TextMeshProUGUI _wantedItemNameText;
+        private TextMeshProUGUI _stockText;
+        private TextMeshProUGUI _offerGoldText;
+        private TextMeshProUGUI _offerXpText;
         private Button _sellButton;
         private Image _sellBg;
         private TextMeshProUGUI _sellLabel;
+        private TMP_FontAsset _sharedFont;
 
         private VillageVisitorNPC _activeVisitor;
         private bool _isOpen;
 
         public string WindowId => "VillageVisitorOfferUI";
         public bool IsOpen => _isOpen;
+
+        // Cached SDF bold materials
+        private static readonly Dictionary<(TMP_FontAsset, int), Material> s_boldMaterials = new Dictionary<(TMP_FontAsset, int), Material>();
+
+        // Cached procedural sprites
+        private static Sprite s_woodFrameSprite;
+        private static Sprite s_ornateHeaderSprite;
+        private static Sprite s_parchmentSprite;
+        private static Sprite s_goldCoinSprite;
+        private static Sprite s_xpStarSprite;
+        private static Sprite s_arrowDividerSprite;
+        private static Sprite s_btnGreenSprite;
+        private static Sprite s_btnTaupeGraySprite;
+        private static Sprite s_btnRedSprite;
+        private static Sprite s_fallbackPieSprite;
+        private static Sprite s_fallbackWheatSprite;
+        private static Sprite s_fallbackProduceSprite;
+        private static ItemDatabase s_cachedItemDatabase;
 
         public static VillageVisitorOfferUI EnsureCreated()
         {
@@ -854,96 +899,364 @@ namespace FarmASU.Environment
             bool canSell = _activeVisitor.CanPlayerFulfill();
 
             if (_nameText != null) _nameText.text = _activeVisitor.VillagerName;
-            if (_greetingText != null) _greetingText.text = $"\"{_activeVisitor.GreetingLine}\"";
-            if (_offerText != null)
+            if (_greetingText != null) _greetingText.text = $"“{_activeVisitor.GreetingLine}”";
+
+            if (_wantedItemIcon != null)
             {
-                string stockHex = canSell ? "#2C6B2F" : "#9E2A22";
-                _offerText.text =
-                    $"İstediği Ürün:  <b>{_activeVisitor.WantedQuantity}× {_activeVisitor.WantedDisplayName}</b>\n" +
-                    $"<color={stockHex}>Elindeki Toplam Stok: {owned}/{_activeVisitor.WantedQuantity}</color>\n\n" +
-                    $"<b>Teklif:  +{_activeVisitor.OfferGold}g   •   +{_activeVisitor.OfferXP} XP</b>";
+                _wantedItemIcon.sprite = ResolveWantedItemSprite(_activeVisitor.WantedItemId);
+            }
+
+            if (_wantedItemNameText != null)
+            {
+                _wantedItemNameText.text = $"{_activeVisitor.WantedQuantity}× {_activeVisitor.WantedDisplayName}";
+            }
+
+            if (_stockText != null)
+            {
+                _stockText.text = $"Elindeki Toplam Stok: {owned}/{_activeVisitor.WantedQuantity}";
+                _stockText.color = canSell ? StockReadyGreen : StockMissingRed;
+            }
+
+            if (_offerGoldText != null)
+            {
+                _offerGoldText.text = $"+{_activeVisitor.OfferGold}g";
+            }
+
+            if (_offerXpText != null)
+            {
+                _offerXpText.text = $"+{_activeVisitor.OfferXP} XP";
             }
 
             if (_sellButton != null) _sellButton.interactable = canSell;
-            if (_sellBg != null) _sellBg.color = canSell ? new Color32(62, 138, 58, 255) : new Color32(138, 126, 108, 235);
-            if (_sellLabel != null) _sellLabel.text = canSell ? $"VER GİTSİN (+{_activeVisitor.OfferGold}g)" : "ELDE YOK Kİ";
+            if (_sellBg != null)
+            {
+                _sellBg.sprite = canSell ? s_btnGreenSprite : s_btnTaupeGraySprite;
+                _sellBg.color = Color.white;
+            }
+            if (_sellLabel != null)
+            {
+                _sellLabel.text = canSell ? $"VER GİTSİN (+{_activeVisitor.OfferGold}g)" : "ELDE YOK Kİ";
+                _sellLabel.color = canSell
+                    ? new Color32(252, 242, 212, 255)
+                    : new Color32(248, 240, 224, 245);
+            }
+        }
+
+        private static Sprite ResolveWantedItemSprite(string itemId)
+        {
+            if (!string.IsNullOrEmpty(itemId))
+            {
+                if (s_cachedItemDatabase == null)
+                {
+                    ItemDatabase[] dbs = Resources.FindObjectsOfTypeAll<ItemDatabase>();
+                    if (dbs != null && dbs.Length > 0) s_cachedItemDatabase = dbs[0];
+                }
+
+                if (s_cachedItemDatabase != null)
+                {
+                    ItemDefinition def = s_cachedItemDatabase.GetItem(itemId);
+                    if (def != null && def.Icon != null) return def.Icon;
+                }
+
+                string lower = itemId.ToLowerInvariant();
+                if (lower.Contains("pie") || lower.Contains("bread") || lower.Contains("cookie") || lower.Contains("cake"))
+                    return s_fallbackPieSprite;
+                if (lower.Contains("wheat") || lower.Contains("barley") || lower.Contains("corn"))
+                    return s_fallbackWheatSprite;
+            }
+
+            return s_fallbackProduceSprite;
         }
 
         private void BuildUI()
         {
-            RectTransform rootRt = GetComponent<RectTransform>();
-            rootRt.anchorMin = Vector2.zero;
-            rootRt.anchorMax = Vector2.one;
-            rootRt.offsetMin = Vector2.zero;
-            rootRt.offsetMax = Vector2.zero;
-
+            EnsureSpritesBuilt();
             TextMeshProUGUI refTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
-            TMP_FontAsset font = refTmp != null ? refTmp.font : TMP_Settings.defaultFontAsset;
+            _sharedFont = refTmp != null ? refTmp.font : TMP_Settings.defaultFontAsset;
 
+            RectTransform rootRt = GetComponent<RectTransform>();
+            Stretch(rootRt, 0f, 0f, 0f, 0f);
+
+            // Dim fullscreen backdrop
             _modalRoot = new GameObject("VisitorOfferModalRoot", typeof(RectTransform), typeof(Image));
             _modalRoot.transform.SetParent(transform, false);
-            RectTransform bgRt = _modalRoot.GetComponent<RectTransform>();
-            bgRt.anchorMin = Vector2.zero;
-            bgRt.anchorMax = Vector2.one;
-            bgRt.offsetMin = Vector2.zero;
-            bgRt.offsetMax = Vector2.zero;
-            _modalRoot.GetComponent<Image>().color = new Color32(14, 10, 7, 168);
+            Stretch(_modalRoot.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+            _modalRoot.GetComponent<Image>().color = new Color32(14, 11, 8, 198);
 
-            GameObject card = new GameObject("OfferCard", typeof(RectTransform), typeof(Image), typeof(Outline));
+            // Main Carved Wood & Parchment Card (matches reference ~1.40:1 aspect ratio)
+            GameObject card = new GameObject("OfferCard", typeof(RectTransform));
             card.transform.SetParent(_modalRoot.transform, false);
             RectTransform cRt = card.GetComponent<RectTransform>();
             cRt.anchorMin = new Vector2(0.5f, 0.5f);
             cRt.anchorMax = new Vector2(0.5f, 0.5f);
             cRt.pivot = new Vector2(0.5f, 0.5f);
-            cRt.sizeDelta = new Vector2(510f, 338f);
-            card.GetComponent<Image>().color = new Color32(248, 236, 206, 255);
-            Outline outline = card.GetComponent<Outline>();
-            outline.effectColor = new Color32(232, 184, 82, 255);
-            outline.effectDistance = new Vector2(3f, -3f);
+            cRt.sizeDelta = new Vector2(620f, 444f);
 
-            // Header bar
-            GameObject header = new GameObject("Header", typeof(RectTransform), typeof(Image));
-            header.transform.SetParent(card.transform, false);
+            // Soft outer drop shadow
+            GameObject shadowGo = new GameObject("CardDropShadow", typeof(RectTransform), typeof(Image));
+            shadowGo.transform.SetParent(card.transform, false);
+            RectTransform shadRt = shadowGo.GetComponent<RectTransform>();
+            shadRt.anchorMin = Vector2.zero;
+            shadRt.anchorMax = Vector2.one;
+            shadRt.offsetMin = new Vector2(10f, -12f);
+            shadRt.offsetMax = new Vector2(10f, -6f);
+            Image shadImg = shadowGo.GetComponent<Image>();
+            shadImg.color = new Color32(6, 4, 2, 165);
+            shadImg.raycastTarget = false;
+
+            // Interior clipped inside the carved wooden frame
+            GameObject interior = new GameObject("CardInterior", typeof(RectTransform));
+            interior.transform.SetParent(card.transform, false);
+            Stretch(interior.GetComponent<RectTransform>(), 22f, 22f, 22f, 22f);
+
+            // Weathered Aged Parchment Body
+            GameObject parchmentGo = new GameObject("ParchmentBody", typeof(RectTransform), typeof(Image));
+            parchmentGo.transform.SetParent(interior.transform, false);
+            Stretch(parchmentGo.GetComponent<RectTransform>(), 0f, 0f, 0f, 60f);
+            Image parchImg = parchmentGo.GetComponent<Image>();
+            parchImg.sprite = s_parchmentSprite;
+            parchImg.type = Image.Type.Simple;
+            parchImg.raycastTarget = false;
+
+            // Dark Walnut Wood Header Bar with carved corner scrollwork reliefs
+            GameObject header = new GameObject("OrnateWoodHeader", typeof(RectTransform), typeof(Image));
+            header.transform.SetParent(interior.transform, false);
             RectTransform hRt = header.GetComponent<RectTransform>();
             hRt.anchorMin = new Vector2(0f, 1f);
             hRt.anchorMax = new Vector2(1f, 1f);
             hRt.pivot = new Vector2(0.5f, 1f);
             hRt.anchoredPosition = Vector2.zero;
-            hRt.sizeDelta = new Vector2(0f, 44f);
-            header.GetComponent<Image>().color = new Color32(84, 52, 26, 255);
+            hRt.sizeDelta = new Vector2(0f, 64f);
+            Image hdrImg = header.GetComponent<Image>();
+            hdrImg.sprite = s_ornateHeaderSprite;
+            hdrImg.type = Image.Type.Simple;
+            hdrImg.raycastTarget = false;
 
-            _nameText = MakeText(header.transform, "Name", font, 20f, FontStyles.Bold, new Color32(252, 224, 134, 255), TextAlignmentOptions.Center);
-            Stretch(_nameText.rectTransform, 10f, 0f, 10f, 0f);
+            _nameText = MakeText(
+                header.transform,
+                "VillagerName",
+                _sharedFont,
+                28f,
+                FontStyles.Bold,
+                HeaderGold,
+                TextAlignmentOptions.Center,
+                0.18f);
+            _nameText.outlineWidth = 0.22f;
+            _nameText.outlineColor = new Color32(26, 12, 4, 255);
+            Stretch(_nameText.rectTransform, 44f, 6f, 44f, 2f);
 
-            _greetingText = MakeText(card.transform, "Greeting", font, 15f, FontStyles.Italic, new Color32(96, 64, 34, 255), TextAlignmentOptions.Center);
+            // Centered Italic Dialogue Quote
+            _greetingText = MakeText(
+                parchmentGo.transform,
+                "GreetingQuote",
+                _sharedFont,
+                19f,
+                FontStyles.Italic | FontStyles.Bold,
+                InkQuote,
+                TextAlignmentOptions.Center,
+                0.10f);
             _greetingText.textWrappingMode = TextWrappingModes.Normal;
             _greetingText.enableAutoSizing = true;
-            _greetingText.fontSizeMin = 12f;
-            _greetingText.fontSizeMax = 15.5f;
+            _greetingText.fontSizeMin = 15f;
+            _greetingText.fontSizeMax = 19.5f;
+            _greetingText.lineSpacing = 4f;
             RectTransform gRt = _greetingText.rectTransform;
             gRt.anchorMin = new Vector2(0f, 1f);
             gRt.anchorMax = new Vector2(1f, 1f);
             gRt.pivot = new Vector2(0.5f, 1f);
-            gRt.anchoredPosition = new Vector2(0f, -54f);
-            gRt.sizeDelta = new Vector2(-38f, 76f);
+            gRt.anchoredPosition = new Vector2(0f, -20f);
+            gRt.sizeDelta = new Vector2(-56f, 80f);
 
-            _offerText = MakeText(card.transform, "OfferDetails", font, 16f, FontStyles.Normal, new Color32(52, 32, 16, 255), TextAlignmentOptions.Center);
-            _offerText.textWrappingMode = TextWrappingModes.Normal;
-            RectTransform oRt = _offerText.rectTransform;
-            oRt.anchorMin = new Vector2(0f, 1f);
-            oRt.anchorMax = new Vector2(1f, 1f);
-            oRt.pivot = new Vector2(0.5f, 1f);
-            oRt.anchoredPosition = new Vector2(0f, -140f);
-            oRt.sizeDelta = new Vector2(-36f, 112f);
+            // Row 1: "İstediği Ürün:" + [Item Icon] + "1× Elmalı Turta"
+            GameObject wantedRow = new GameObject("WantedItemRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            wantedRow.transform.SetParent(parchmentGo.transform, false);
+            RectTransform wrRt = wantedRow.GetComponent<RectTransform>();
+            wrRt.anchorMin = new Vector2(0f, 1f);
+            wrRt.anchorMax = new Vector2(1f, 1f);
+            wrRt.pivot = new Vector2(0.5f, 1f);
+            wrRt.anchoredPosition = new Vector2(0f, -120f);
+            wrRt.sizeDelta = new Vector2(-40f, 30f);
 
-            // Buttons row
-            _sellButton = MakeBtn(card.transform, "SellBtn", "SAT", font, 15.5f, new Color32(62, 138, 58, 255), out _sellBg, out _sellLabel);
+            HorizontalLayoutGroup wrHlg = wantedRow.GetComponent<HorizontalLayoutGroup>();
+            wrHlg.spacing = 7f;
+            wrHlg.childAlignment = TextAnchor.MiddleCenter;
+            wrHlg.childControlWidth = true;
+            wrHlg.childControlHeight = true;
+            wrHlg.childForceExpandWidth = false;
+            wrHlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI wantedPrefix = MakeText(
+                wantedRow.transform,
+                "WantedPrefix",
+                _sharedFont,
+                18.5f,
+                FontStyles.Normal,
+                InkEspresso,
+                TextAlignmentOptions.MidlineRight,
+                0.08f);
+            wantedPrefix.text = "İstediği Ürün:";
+            wantedPrefix.textWrappingMode = TextWrappingModes.NoWrap;
+
+            GameObject itemIconGo = new GameObject("WantedItemIcon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            itemIconGo.transform.SetParent(wantedRow.transform, false);
+            LayoutElement iconLe = itemIconGo.GetComponent<LayoutElement>();
+            iconLe.preferredWidth = 28f;
+            iconLe.preferredHeight = 28f;
+            iconLe.minWidth = 28f;
+            iconLe.minHeight = 28f;
+            _wantedItemIcon = itemIconGo.GetComponent<Image>();
+            _wantedItemIcon.sprite = s_fallbackPieSprite;
+            _wantedItemIcon.preserveAspect = true;
+            _wantedItemIcon.raycastTarget = false;
+
+            _wantedItemNameText = MakeText(
+                wantedRow.transform,
+                "WantedItemName",
+                _sharedFont,
+                19f,
+                FontStyles.Bold,
+                InkEspresso,
+                TextAlignmentOptions.MidlineLeft,
+                0.20f);
+            _wantedItemNameText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            // Row 2: "Elindeki Toplam Stok: 0/1"
+            _stockText = MakeText(
+                parchmentGo.transform,
+                "StockStatusText",
+                _sharedFont,
+                18f,
+                FontStyles.Bold,
+                StockMissingRed,
+                TextAlignmentOptions.Center,
+                0.12f);
+            RectTransform stRt = _stockText.rectTransform;
+            stRt.anchorMin = new Vector2(0f, 1f);
+            stRt.anchorMax = new Vector2(1f, 1f);
+            stRt.pivot = new Vector2(0.5f, 1f);
+            stRt.anchoredPosition = new Vector2(0f, -152f);
+            stRt.sizeDelta = new Vector2(-40f, 26f);
+
+            // Row 3: "Teklif:" + [Gold Coin] + "+165g" + "•" + [4-point XP Star] + "+22 XP"
+            GameObject offerRow = new GameObject("OfferRewardRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            offerRow.transform.SetParent(parchmentGo.transform, false);
+            RectTransform orRt = offerRow.GetComponent<RectTransform>();
+            orRt.anchorMin = new Vector2(0f, 1f);
+            orRt.anchorMax = new Vector2(1f, 1f);
+            orRt.pivot = new Vector2(0.5f, 1f);
+            orRt.anchoredPosition = new Vector2(0f, -196f);
+            orRt.sizeDelta = new Vector2(-40f, 30f);
+
+            HorizontalLayoutGroup orHlg = offerRow.GetComponent<HorizontalLayoutGroup>();
+            orHlg.spacing = 7f;
+            orHlg.childAlignment = TextAnchor.MiddleCenter;
+            orHlg.childControlWidth = true;
+            orHlg.childControlHeight = true;
+            orHlg.childForceExpandWidth = false;
+            orHlg.childForceExpandHeight = false;
+
+            TextMeshProUGUI offerPrefix = MakeText(
+                offerRow.transform,
+                "OfferPrefix",
+                _sharedFont,
+                18.5f,
+                FontStyles.Normal,
+                InkEspresso,
+                TextAlignmentOptions.MidlineRight,
+                0.09f);
+            offerPrefix.text = "Teklif:";
+            offerPrefix.textWrappingMode = TextWrappingModes.NoWrap;
+
+            GameObject coinGo = new GameObject("OfferCoinIcon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            coinGo.transform.SetParent(offerRow.transform, false);
+            LayoutElement coinLe = coinGo.GetComponent<LayoutElement>();
+            coinLe.preferredWidth = 25f;
+            coinLe.preferredHeight = 25f;
+            coinLe.minWidth = 25f;
+            coinLe.minHeight = 25f;
+            Image coinImg = coinGo.GetComponent<Image>();
+            coinImg.sprite = s_goldCoinSprite;
+            coinImg.preserveAspect = true;
+            coinImg.raycastTarget = false;
+
+            _offerGoldText = MakeText(
+                offerRow.transform,
+                "OfferGoldText",
+                _sharedFont,
+                19f,
+                FontStyles.Bold,
+                InkEspresso,
+                TextAlignmentOptions.MidlineLeft,
+                0.18f);
+            _offerGoldText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            TextMeshProUGUI dotTmp = MakeText(
+                offerRow.transform,
+                "OfferDot",
+                _sharedFont,
+                19f,
+                FontStyles.Bold,
+                InkEspresso,
+                TextAlignmentOptions.Center,
+                0.18f);
+            dotTmp.text = "•";
+            dotTmp.textWrappingMode = TextWrappingModes.NoWrap;
+            LayoutElement dotLe = dotTmp.gameObject.AddComponent<LayoutElement>();
+            dotLe.preferredWidth = 14f;
+
+            GameObject starGo = new GameObject("OfferXpStarIcon", typeof(RectTransform), typeof(Image), typeof(LayoutElement));
+            starGo.transform.SetParent(offerRow.transform, false);
+            LayoutElement starLe = starGo.GetComponent<LayoutElement>();
+            starLe.preferredWidth = 24f;
+            starLe.preferredHeight = 24f;
+            starLe.minWidth = 24f;
+            starLe.minHeight = 24f;
+            Image starImg = starGo.GetComponent<Image>();
+            starImg.sprite = s_xpStarSprite;
+            starImg.preserveAspect = true;
+            starImg.raycastTarget = false;
+
+            _offerXpText = MakeText(
+                offerRow.transform,
+                "OfferXpText",
+                _sharedFont,
+                19f,
+                FontStyles.Bold,
+                InkEspresso,
+                TextAlignmentOptions.MidlineLeft,
+                0.18f);
+            _offerXpText.textWrappingMode = TextWrappingModes.NoWrap;
+
+            // Ornate Arrow-Tipped Center-Filigree Divider above Buttons
+            GameObject divGo = new GameObject("OrnateArrowDivider", typeof(RectTransform), typeof(Image));
+            divGo.transform.SetParent(parchmentGo.transform, false);
+            RectTransform divRt = divGo.GetComponent<RectTransform>();
+            divRt.anchorMin = new Vector2(0.5f, 0f);
+            divRt.anchorMax = new Vector2(0.5f, 0f);
+            divRt.pivot = new Vector2(0.5f, 0f);
+            divRt.anchoredPosition = new Vector2(0f, 80f);
+            divRt.sizeDelta = new Vector2(526f, 20f);
+            Image divImg = divGo.GetComponent<Image>();
+            divImg.sprite = s_arrowDividerSprite;
+            divImg.type = Image.Type.Simple;
+            divImg.raycastTarget = false;
+
+            // Bottom Action Buttons Row (equal split: Left Sell/Unavailable, Right Decline)
+            _sellButton = MakeStyledBtn(
+                parchmentGo.transform,
+                "SellBtn",
+                "ELDE YOK Kİ",
+                _sharedFont,
+                17.5f,
+                s_btnTaupeGraySprite,
+                out _sellBg,
+                out _sellLabel);
             RectTransform sRt = _sellButton.GetComponent<RectTransform>();
             sRt.anchorMin = new Vector2(0f, 0f);
-            sRt.anchorMax = new Vector2(0.52f, 0f);
+            sRt.anchorMax = new Vector2(0.50f, 0f);
             sRt.pivot = new Vector2(0f, 0f);
-            sRt.anchoredPosition = new Vector2(18f, 18f);
-            sRt.sizeDelta = new Vector2(-24f, 44f);
+            sRt.anchoredPosition = new Vector2(22f, 20f);
+            sRt.sizeDelta = new Vector2(-30f, 52f);
             _sellButton.onClick.AddListener(() =>
             {
                 if (_activeVisitor != null && _activeVisitor.TryAcceptSale())
@@ -953,36 +1266,84 @@ namespace FarmASU.Environment
                 }
             });
 
-            Button declineBtn = MakeBtn(card.transform, "DeclineBtn", "YOK VALLA, SONRA GEL", font, 13.5f, new Color32(156, 62, 46, 255), out _, out _);
+            Button declineBtn = MakeStyledBtn(
+                parchmentGo.transform,
+                "DeclineBtn",
+                "YOK VALLA, SONRA GEL",
+                _sharedFont,
+                16.5f,
+                s_btnRedSprite,
+                out _,
+                out _);
             RectTransform dRt = declineBtn.GetComponent<RectTransform>();
-            dRt.anchorMin = new Vector2(0.52f, 0f);
+            dRt.anchorMin = new Vector2(0.50f, 0f);
             dRt.anchorMax = new Vector2(1f, 0f);
             dRt.pivot = new Vector2(0f, 0f);
-            dRt.anchoredPosition = new Vector2(6f, 18f);
-            dRt.sizeDelta = new Vector2(-24f, 44f);
+            dRt.anchoredPosition = new Vector2(8f, 20f);
+            dRt.sizeDelta = new Vector2(-30f, 52f);
             declineBtn.onClick.AddListener(() =>
             {
                 _activeVisitor?.DeclineOffer();
                 if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
                 else Close();
             });
+
+            // Outer Carved Mitered Wood Frame Overlay (drawn on top with 4 stepped corner brackets & brass rivets)
+            GameObject frameGo = new GameObject("CarvedWoodFrameOverlay", typeof(RectTransform), typeof(Image));
+            frameGo.transform.SetParent(card.transform, false);
+            Stretch(frameGo.GetComponent<RectTransform>(), 0f, 0f, 0f, 0f);
+            Image frameImg = frameGo.GetComponent<Image>();
+            frameImg.sprite = s_woodFrameSprite;
+            frameImg.type = Image.Type.Simple;
+            frameImg.raycastTarget = false;
         }
 
-        private static Button MakeBtn(Transform parent, string name, string label, TMP_FontAsset font, float size, Color bgColor, out Image bgImg, out TextMeshProUGUI tmp)
+        private static Button MakeStyledBtn(
+            Transform parent,
+            string name,
+            string label,
+            TMP_FontAsset font,
+            float size,
+            Sprite bgSprite,
+            out Image bgImg,
+            out TextMeshProUGUI tmp)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
             bgImg = go.GetComponent<Image>();
-            bgImg.color = bgColor;
+            bgImg.sprite = bgSprite;
+            bgImg.type = Image.Type.Simple;
+            bgImg.color = Color.white;
+
             Button btn = go.GetComponent<Button>();
             btn.targetGraphic = bgImg;
-            tmp = MakeText(go.transform, "Label", font, size, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            Stretch(tmp.rectTransform, 6f, 2f, 6f, 2f);
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color(1.07f, 1.07f, 1.04f, 1f);
+            cb.pressedColor = new Color(0.86f, 0.86f, 0.86f, 1f);
+            cb.disabledColor = new Color(0.96f, 0.96f, 0.96f, 1f);
+            btn.colors = cb;
+
+            tmp = MakeText(go.transform, "Label", font, size, FontStyles.Bold, new Color32(252, 240, 212, 255), TextAlignmentOptions.Center, 0.14f);
+            tmp.outlineWidth = 0.20f;
+            tmp.outlineColor = new Color32(34, 18, 8, 240);
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 12.5f;
+            tmp.fontSizeMax = size;
+            Stretch(tmp.rectTransform, 10f, 4f, 10f, 4f);
             tmp.text = label;
             return btn;
         }
 
-        private static TextMeshProUGUI MakeText(Transform parent, string name, TMP_FontAsset font, float size, FontStyles style, Color col, TextAlignmentOptions align)
+        private static TextMeshProUGUI MakeText(
+            Transform parent,
+            string name,
+            TMP_FontAsset font,
+            float size,
+            FontStyles style,
+            Color col,
+            TextAlignmentOptions align,
+            float faceDilate = 0f)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI));
             go.transform.SetParent(parent, false);
@@ -993,7 +1354,35 @@ namespace FarmASU.Environment
             tmp.color = col;
             tmp.alignment = align;
             tmp.raycastTarget = false;
+
+            if (faceDilate > 0.001f && tmp.font != null && tmp.font.material != null)
+            {
+                Material boldMat = GetOrCreateBoldMaterial(tmp.font, faceDilate);
+                if (boldMat != null)
+                {
+                    tmp.fontSharedMaterial = boldMat;
+                }
+            }
             return tmp;
+        }
+
+        private static Material GetOrCreateBoldMaterial(TMP_FontAsset font, float faceDilate)
+        {
+            int bucket = Mathf.RoundToInt(faceDilate * 100f);
+            var key = (font, bucket);
+            if (s_boldMaterials.TryGetValue(key, out Material cached) && cached != null)
+            {
+                return cached;
+            }
+
+            Material mat = new Material(font.material);
+            mat.name = $"{font.name}_VisitorOfferBold_{bucket}";
+            if (mat.HasProperty(ShaderUtilities.ID_FaceDilate))
+            {
+                mat.SetFloat(ShaderUtilities.ID_FaceDilate, faceDilate);
+            }
+            s_boldMaterials[key] = mat;
+            return mat;
         }
 
         private static void Stretch(RectTransform rt, float l, float b, float r, float t)
@@ -1002,6 +1391,605 @@ namespace FarmASU.Environment
             rt.anchorMax = Vector2.one;
             rt.offsetMin = new Vector2(l, b);
             rt.offsetMax = new Vector2(-r, -t);
+        }
+
+        // =========================================================================
+        // PROCEDURAL ART SPRITES (Faithful to Villager Dialogue Reference)
+        // =========================================================================
+
+        private static void EnsureSpritesBuilt()
+        {
+            if (s_woodFrameSprite != null) return;
+
+            s_woodFrameSprite = CreateMiteredWoodFrameSprite(620, 444, 22, 4);
+            s_ornateHeaderSprite = CreateOrnateDarkHeaderSprite(576, 68);
+            s_parchmentSprite = CreateWeatheredParchmentSprite(576, 360);
+            s_goldCoinSprite = CreateGoldCoinSprite(48, 48);
+            s_xpStarSprite = CreateFourPointXpStarSprite(48, 48);
+            s_arrowDividerSprite = CreateOrnateArrowDividerSprite(540, 22);
+            s_btnGreenSprite = CreateBeveledButtonSprite(270, 56,
+                new Color(0.36f, 0.58f, 0.25f, 1f),
+                new Color(0.21f, 0.40f, 0.14f, 1f),
+                new Color(0.58f, 0.80f, 0.44f, 1f));
+            s_btnTaupeGraySprite = CreateBeveledButtonSprite(270, 56,
+                new Color(0.64f, 0.59f, 0.50f, 1f),
+                new Color(0.46f, 0.42f, 0.35f, 1f),
+                new Color(0.80f, 0.76f, 0.67f, 1f));
+            s_btnRedSprite = CreateBeveledButtonSprite(270, 56,
+                new Color(0.66f, 0.25f, 0.16f, 1f),
+                new Color(0.44f, 0.14f, 0.09f, 1f),
+                new Color(0.86f, 0.44f, 0.32f, 1f));
+            s_fallbackPieSprite = CreateApplePieIconSprite(48, 48);
+            s_fallbackWheatSprite = CreateMiniWheatSprite(48, 48);
+            s_fallbackProduceSprite = CreateProduceBasketSprite(48, 48);
+        }
+
+        private static Sprite CreateMiteredWoodFrameSprite(int w, int h, int rail, int protrude)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+
+            Color32 darkOutline = new Color32(28, 14, 6, 255);
+            Color32 woodBase = new Color32(116, 68, 37, 255);
+            Color32 woodLight = new Color32(168, 114, 68, 255);
+            Color32 woodDark = new Color32(60, 31, 14, 255);
+            Color32 bracketBase = new Color32(128, 78, 43, 255);
+            Color32 bracketLight = new Color32(182, 126, 76, 255);
+
+            int innerEdge = protrude + rail;
+            int armH = innerEdge + 40;
+            int armV = innerEdge + 36;
+
+            float rivetX = protrude + rail * 0.44f;
+            float rivetY = innerEdge + 14f;
+            Vector2[] rivets =
+            {
+                new Vector2(rivetX, rivetY),
+                new Vector2(w - 1 - rivetX, rivetY),
+                new Vector2(rivetX, h - 1 - rivetY),
+                new Vector2(w - 1 - rivetX, h - 1 - rivetY)
+            };
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    int dxL = x;
+                    int dxR = w - 1 - x;
+                    int dyB = y;
+                    int dyT = h - 1 - y;
+                    int minX = Mathf.Min(dxL, dxR);
+                    int minY = Mathf.Min(dyB, dyT);
+
+                    if (minX + minY < 4)
+                    {
+                        px[y * w + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    bool inCornerHoriz = minY < innerEdge && minX < armH;
+                    bool inCornerVert = minX < innerEdge && minY < armV;
+                    bool inCorner = inCornerHoriz || inCornerVert;
+
+                    bool inMainRail =
+                        (minX >= protrude && minX < innerEdge && minY >= protrude) ||
+                        (minY >= protrude && minY < innerEdge && minX >= protrude);
+
+                    if (!inCorner && !inMainRail)
+                    {
+                        if (minX >= innerEdge && minY >= innerEdge)
+                        {
+                            int sDist = Mathf.Min(minX - innerEdge, minY - innerEdge);
+                            if (sDist < 9)
+                            {
+                                byte a = (byte)Mathf.RoundToInt((1f - sDist / 9f) * 95f);
+                                px[y * w + x] = new Color32(20, 10, 4, a);
+                                continue;
+                            }
+                        }
+                        px[y * w + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    bool onContour;
+                    if (inCorner)
+                    {
+                        bool outerE = minX < 3 || minY < 3 || (minX + minY < 7);
+                        bool innerE = (minX >= innerEdge - 3 && minY >= innerEdge - 3)
+                            || (inCornerHoriz && minY >= innerEdge - 3 && minX >= innerEdge - 3)
+                            || (inCornerVert && minX >= innerEdge - 3 && minY >= innerEdge - 3);
+                        bool armSeam = (inCornerHoriz && minX >= armH - 3 && minY < innerEdge)
+                            || (inCornerVert && minY >= armV - 3 && minX < innerEdge);
+                        bool miter = minX < innerEdge && minY < innerEdge && Mathf.Abs(minX - minY) <= 1;
+                        onContour = outerE || innerE || armSeam || miter;
+                    }
+                    else
+                    {
+                        bool outerRailE = (minX < innerEdge && minX < protrude + 3) || (minY < innerEdge && minY < protrude + 3);
+                        bool openSideE = (minX >= innerEdge - 3 && minX < innerEdge && minY >= innerEdge)
+                            || (minY >= innerEdge - 3 && minY < innerEdge && minX >= innerEdge);
+                        onContour = outerRailE || openSideE;
+                    }
+
+                    if (onContour)
+                    {
+                        px[y * w + x] = darkOutline;
+                        continue;
+                    }
+
+                    bool horizontal = minY < minX;
+                    float gCoord = horizontal
+                        ? (y * 0.42f + Mathf.Sin(x * 0.03f) * 2.2f)
+                        : (x * 0.42f + Mathf.Sin(y * 0.03f) * 2.2f);
+                    float grain = Mathf.Sin(gCoord) * 9.5f + Mathf.Sin(gCoord * 2.3f) * 4f;
+
+                    Color32 baseC = inCorner ? bracketBase : woodBase;
+                    Color32 lightC = inCorner ? bracketLight : woodLight;
+
+                    float span = inCorner ? innerEdge : rail;
+                    float off = inCorner ? 0f : protrude;
+                    float bevel;
+                    if (horizontal)
+                    {
+                        float p = (dyT < dyB) ? Mathf.Clamp01((dyT - off) / span) : Mathf.Clamp01((dyB - off) / span);
+                        bevel = (dyT < dyB)
+                            ? (p < 0.28f ? 0.56f : (p > 0.72f ? -0.45f : 0f))
+                            : (p < 0.28f ? -0.45f : (p > 0.72f ? 0.45f : 0f));
+                    }
+                    else
+                    {
+                        float p = (dxL < dxR) ? Mathf.Clamp01((dxL - off) / span) : Mathf.Clamp01((dxR - off) / span);
+                        bevel = (dxL < dxR)
+                            ? (p < 0.28f ? 0.48f : (p > 0.72f ? -0.40f : 0f))
+                            : (p < 0.28f ? -0.45f : (p > 0.72f ? 0.36f : 0f));
+                    }
+
+                    Color col = baseC;
+                    if (bevel > 0f) col = Color.Lerp(col, lightC, bevel);
+                    else if (bevel < 0f) col = Color.Lerp(col, woodDark, -bevel);
+
+                    if (!inCorner)
+                    {
+                        int nH = minX - armH;
+                        int nV = minY - armV;
+                        if ((minY < innerEdge && nH >= 0 && nH < 7) || (minX < innerEdge && nV >= 0 && nV < 7))
+                        {
+                            col = Color.Lerp(col, woodDark, 0.35f);
+                        }
+                    }
+
+                    float gD = grain / 255f;
+                    col.r = Mathf.Clamp01(col.r + gD);
+                    col.g = Mathf.Clamp01(col.g + gD * 0.75f);
+                    col.b = Mathf.Clamp01(col.b + gD * 0.5f);
+                    col.a = 1f;
+                    px[y * w + x] = col;
+                }
+            }
+
+            for (int r = 0; r < rivets.Length; r++)
+            {
+                DrawRivet(px, w, h, rivets[r].x, rivets[r].y, 4.0f);
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateOrnateDarkHeaderSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                for (int x = 0; x < w; x++)
+                {
+                    if (y < 2) { px[y * w + x] = new Color32(24, 11, 5, 255); continue; }
+                    if (y < 6) { px[y * w + x] = new Color32(84, 48, 24, 255); continue; }
+                    if (y < 9) { px[y * w + x] = new Color32(128, 78, 42, 255); continue; }
+                    if (y < 12) { px[y * w + x] = new Color32(30, 14, 6, 255); continue; }
+
+                    float g = Mathf.Sin(y * 0.62f + Mathf.Sin(x * 0.02f) * 2.4f) * 0.028f;
+                    float shade = Mathf.Lerp(0.84f, 1.08f, ny);
+                    if (y > h - 6) shade *= 0.70f;
+
+                    Color col = new Color(
+                        Mathf.Clamp01(0.28f * shade + g),
+                        Mathf.Clamp01(0.15f * shade + g * 0.7f),
+                        Mathf.Clamp01(0.08f * shade + g * 0.5f),
+                        1f);
+
+                    // Carved triangular corner scroll reliefs on left and right ends of header bar
+                    int mx = Mathf.Min(x, w - 1 - x);
+                    int myTop = h - 1 - y;
+                    int myBot = y - 12;
+                    if (mx >= 3 && mx < 40 && myBot >= 2 && myTop >= 3)
+                    {
+                        float dCornerTop = mx * 0.85f + myTop * 1.15f;
+                        float dCornerBot = mx * 0.85f + myBot * 1.15f;
+                        bool inRelief = dCornerTop < 30f || dCornerBot < 22f;
+                        if (inRelief)
+                        {
+                            bool onRidge = Mathf.Abs(dCornerTop - 26f) < 2.2f || Mathf.Abs(dCornerBot - 18f) < 2.2f
+                                || Mathf.Abs(mx - 6f) < 1.8f;
+                            bool onSwirl = Mathf.Abs(Vector2.Distance(new Vector2(mx, myTop), new Vector2(14f, 12f)) - 5.2f) < 1.6f;
+                            if (onRidge || onSwirl)
+                                col = Color.Lerp(col, new Color(0.54f, 0.34f, 0.18f, 1f), 0.70f);
+                            else
+                                col = Color.Lerp(col, new Color(0.16f, 0.08f, 0.04f, 1f), 0.35f);
+                        }
+                    }
+
+                    px[y * w + x] = col;
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateWeatheredParchmentSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            Color centerCol = new Color(0.95f, 0.85f, 0.65f, 1f);
+            Color edgeCol = new Color(0.77f, 0.58f, 0.34f, 1f);
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / (h - 1);
+                float edgeY = Mathf.Min(ny, 1f - ny) * 2f;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / (w - 1);
+                    float edgeX = Mathf.Min(nx, 1f - nx) * 2f;
+                    float vig = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Min(edgeX, edgeY) / 0.24f));
+
+                    float mottle = (Mathf.Sin(x * 0.038f + y * 0.028f) * Mathf.Cos(y * 0.048f - x * 0.02f)) * 0.017f;
+                    Color c = Color.Lerp(edgeCol, centerCol, vig);
+
+                    if (y > h - 16)
+                    {
+                        float t = (float)(y - (h - 16)) / 16f;
+                        c = Color.Lerp(c, new Color(0.42f, 0.25f, 0.12f, 1f), t * 0.40f);
+                    }
+
+                    c.r = Mathf.Clamp01(c.r + mottle);
+                    c.g = Mathf.Clamp01(c.g + mottle * 0.85f);
+                    c.b = Mathf.Clamp01(c.b + mottle * 0.60f);
+                    c.a = 1f;
+                    px[y * w + x] = c;
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateOrnateArrowDividerSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
+
+            int midX = w / 2;
+            int midY = h / 2;
+            Color32 ink = new Color32(126, 80, 38, 225);
+            Color32 light = new Color32(248, 226, 178, 150);
+
+            // Main crisp horizontal rule with subtle highlight below
+            for (int x = 10; x < w - 10; x++)
+            {
+                int dm = Mathf.Abs(x - midX);
+                if (dm < 18) continue;
+                px[midY * w + x] = ink;
+                if (midY - 1 >= 0) px[(midY - 1) * w + x] = light;
+            }
+
+            // Left & right tiny arrowheads (< and >)
+            for (int d = 0; d <= 7; d++)
+            {
+                int dy = Mathf.RoundToInt(d * 0.65f);
+                if (midY + dy < h) { px[(midY + dy) * w + (8 + d)] = ink; px[(midY + dy) * w + (w - 9 - d)] = ink; }
+                if (midY - dy >= 0) { px[(midY - dy) * w + (8 + d)] = ink; px[(midY - dy) * w + (w - 9 - d)] = ink; }
+            }
+
+            // Center filigree diamond + symmetric leaf wings
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = midX - 24; x <= midX + 24; x++)
+                {
+                    if (x < 0 || x >= w) continue;
+                    float dx = Mathf.Abs(x - midX);
+                    float dy = Mathf.Abs(y - midY);
+                    float diamond = dx * 0.72f + dy * 1.1f;
+                    bool onCenterDiamond = diamond <= 6.5f && diamond >= 3.2f;
+                    bool onWing = dx >= 7f && dx <= 21f && Mathf.Abs((y - midY) - Mathf.Sin((dx - 7f) * 0.30f) * 3.8f) < 1.3f;
+                    if (onCenterDiamond || onWing || (dx <= 1.5f && dy <= 1.5f))
+                    {
+                        px[y * w + x] = ink;
+                    }
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateBeveledButtonSprite(int w, int h, Color topCol, Color botCol, Color rimLight)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            float cx = w * 0.5f;
+            float cy = h * 0.5f + 1.5f;
+            float halfW = w * 0.5f - 3f;
+            float halfH = h * 0.5f - 4f;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = Mathf.Clamp01((float)y / (h - 1));
+                for (int x = 0; x < w; x++)
+                {
+                    float sd = SignedDistRoundedBox(x - cx, y - cy, halfW, halfH, 8f);
+                    if (sd > 0f)
+                    {
+                        float sdShad = SignedDistRoundedBox(x - cx, y - (cy - 3f), halfW, halfH, 8f);
+                        if (sdShad < 3f)
+                        {
+                            byte a = (byte)Mathf.RoundToInt(Mathf.Clamp01(1f - (sdShad + 0.5f) / 3.5f) * 100f);
+                            px[y * w + x] = new Color32(28, 14, 6, a);
+                        }
+                        else px[y * w + x] = new Color32(0, 0, 0, 0);
+                        continue;
+                    }
+
+                    if (sd > -2.6f)
+                    {
+                        px[y * w + x] = new Color32(34, 17, 8, 255);
+                    }
+                    else if (sd > -5.5f)
+                    {
+                        px[y * w + x] = (y > cy) ? rimLight : Color.Lerp(botCol, Color.black, 0.35f);
+                    }
+                    else
+                    {
+                        px[y * w + x] = Color.Lerp(botCol, topCol, ny);
+                    }
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateGoldCoinSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float r = w * 0.42f;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = x - cx;
+                    float dy = y - cy;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d > r + 1.5f) { px[y * w + x] = new Color32(0, 0, 0, 0); continue; }
+                    if (d > r - 1.2f) { px[y * w + x] = new Color32(92, 50, 10, 255); continue; }
+                    if (d > r - 4.4f)
+                    {
+                        float t = Mathf.Clamp01(0.5f + (dy - dx * 0.35f) / (2f * r));
+                        px[y * w + x] = Color.Lerp(new Color(0.84f, 0.52f, 0.08f, 1f), new Color(1.00f, 0.93f, 0.58f, 1f), t);
+                        continue;
+                    }
+                    if (d > r - 5.8f) { px[y * w + x] = new Color32(150, 92, 16, 255); continue; }
+                    float grad = Mathf.Clamp01((dy + r) / (2f * r));
+                    px[y * w + x] = Color.Lerp(new Color(0.92f, 0.64f, 0.14f, 1f), new Color(1.00f, 0.89f, 0.42f, 1f), grad);
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateFourPointXpStarSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            float cx = w * 0.5f;
+            float cy = h * 0.5f;
+            float outerR = w * 0.44f;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float dx = (x - cx) / outerR;
+                    float dy = (y - cy) / outerR;
+                    float metric = Mathf.Pow(Mathf.Abs(dx), 0.62f) + Mathf.Pow(Mathf.Abs(dy), 0.62f);
+                    if (metric > 1.12f) { px[y * w + x] = new Color32(0, 0, 0, 0); continue; }
+                    if (metric > 0.90f) { px[y * w + x] = new Color32(84, 44, 14, 255); continue; }
+
+                    Color facet;
+                    if (dx <= 0f && dy >= 0f) facet = new Color(1.00f, 0.95f, 0.56f, 1f);
+                    else if (dx > 0f && dy >= 0f) facet = new Color(0.99f, 0.84f, 0.34f, 1f);
+                    else if (dx <= 0f && dy < 0f) facet = new Color(0.96f, 0.78f, 0.28f, 1f);
+                    else facet = new Color(0.88f, 0.60f, 0.16f, 1f);
+
+                    float glow = Mathf.Clamp01(1f - metric * 1.15f);
+                    px[y * w + x] = Color.Lerp(facet, new Color(1f, 0.98f, 0.78f, 1f), glow * 0.45f);
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateApplePieIconSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            float cx = w * 0.5f;
+            float cy = h * 0.52f;
+            float rx = w * 0.43f;
+            float ry = h * 0.28f;
+
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (x - cx) / rx;
+                    float nyTop = (y - cy) / ry;
+                    float dTop = nx * nx + nyTop * nyTop;
+
+                    float nyPan = (y - (cy - 5f)) / (ry * 1.05f);
+                    float dPan = (nx * 1.08f) * (nx * 1.08f) + nyPan * nyPan;
+
+                    if (dTop <= 1.15f)
+                    {
+                        if (dTop > 0.92f) px[y * w + x] = new Color32(62, 30, 10, 255);
+                        else if (dTop > 0.64f)
+                        {
+                            // Scalloped golden crust rim
+                            float crimp = Mathf.Sin(Mathf.Atan2(nyTop, nx) * 14f) * 0.12f;
+                            px[y * w + x] = Color.Lerp(new Color(0.82f, 0.50f, 0.16f, 1f), new Color(0.98f, 0.76f, 0.36f, 1f), 0.55f + crimp);
+                        }
+                        else
+                        {
+                            // Lattice crust over warm cinnamon apple filling
+                            float g1 = Mathf.Abs(Mathf.Sin((x + y) * 0.55f));
+                            float g2 = Mathf.Abs(Mathf.Sin((x - y) * 0.55f));
+                            bool lattice = g1 > 0.68f || g2 > 0.68f;
+                            px[y * w + x] = lattice ? new Color32(236, 174, 78, 255) : new Color32(158, 72, 22, 255);
+                        }
+                    }
+                    else if (y < cy && dPan <= 1.05f)
+                    {
+                        px[y * w + x] = dPan > 0.86f ? new Color32(48, 26, 12, 255) : new Color32(146, 106, 72, 255);
+                    }
+                    else
+                    {
+                        px[y * w + x] = new Color32(0, 0, 0, 0);
+                    }
+                }
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateMiniWheatSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
+
+            Color32 outline = new Color32(58, 30, 10, 255);
+            Color32 gold = new Color32(244, 194, 86, 255);
+
+            for (float t = 0f; t <= 1f; t += 0.02f)
+            {
+                float sx = Mathf.Lerp(8f, 38f, t);
+                float sy = Mathf.Lerp(8f, 38f, t);
+                DrawFilledDisc(px, w, h, sx, sy, 1.8f, outline);
+            }
+            for (int k = 0; k < 4; k++)
+            {
+                float t = 0.28f + k * 0.18f;
+                float bx = Mathf.Lerp(8f, 38f, t);
+                float by = Mathf.Lerp(8f, 38f, t);
+                DrawFilledDisc(px, w, h, bx - 3.5f, by + 4.0f, 3.6f, outline);
+                DrawFilledDisc(px, w, h, bx - 3.5f, by + 4.0f, 2.4f, gold);
+                DrawFilledDisc(px, w, h, bx + 4.0f, by - 3.5f, 3.6f, outline);
+                DrawFilledDisc(px, w, h, bx + 4.0f, by - 3.5f, 2.4f, gold);
+            }
+
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static Sprite CreateProduceBasketSprite(int w, int h)
+        {
+            Texture2D tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] px = new Color32[w * h];
+            for (int i = 0; i < px.Length; i++) px[i] = new Color32(0, 0, 0, 0);
+            DrawFilledDisc(px, w, h, 24f, 24f, 16f, new Color32(62, 30, 10, 255));
+            DrawFilledDisc(px, w, h, 24f, 24f, 13.5f, new Color32(216, 154, 62, 255));
+            DrawFilledDisc(px, w, h, 20f, 28f, 5.5f, new Color32(216, 62, 46, 255));
+            DrawFilledDisc(px, w, h, 29f, 26f, 5.5f, new Color32(104, 174, 64, 255));
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private static void DrawFilledDisc(Color32[] px, int w, int h, float cx, float cy, float r, Color32 col)
+        {
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(cx - r - 1));
+            int x1 = Mathf.Min(w - 1, Mathf.CeilToInt(cx + r + 1));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(cy - r - 1));
+            int y1 = Mathf.Min(h - 1, Mathf.CeilToInt(cy + r + 1));
+            float r2 = r * r;
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x - cx;
+                    float dy = y - cy;
+                    if (dx * dx + dy * dy <= r2) px[y * w + x] = col;
+                }
+            }
+        }
+
+        private static void DrawRivet(Color32[] px, int w, int h, float cx, float cy, float radius)
+        {
+            int x0 = Mathf.Max(0, Mathf.FloorToInt(cx - radius - 2));
+            int x1 = Mathf.Min(w - 1, Mathf.CeilToInt(cx + radius + 2));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt(cy - radius - 2));
+            int y1 = Mathf.Min(h - 1, Mathf.CeilToInt(cy + radius + 2));
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = x - cx;
+                    float dy = y - cy;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d <= radius + 1.1f)
+                    {
+                        if (d > radius - 0.6f)
+                        {
+                            px[y * w + x] = new Color32(28, 14, 6, 255);
+                        }
+                        else
+                        {
+                            float spec = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(dx, dy), new Vector2(-1.1f, 1.1f)) / (radius * 1.4f));
+                            px[y * w + x] = Color.Lerp(new Color(0.46f, 0.30f, 0.16f, 1f), new Color(0.92f, 0.80f, 0.56f, 1f), spec);
+                        }
+                    }
+                }
+            }
+        }
+
+        private static float SignedDistRoundedBox(float px, float py, float bx, float by, float r)
+        {
+            float qx = Mathf.Abs(px) - (bx - r);
+            float qy = Mathf.Abs(py) - (by - r);
+            float outDist = Mathf.Sqrt(Mathf.Max(qx, 0f) * Mathf.Max(qx, 0f) + Mathf.Max(qy, 0f) * Mathf.Max(qy, 0f));
+            float inDist = Mathf.Min(Mathf.Max(qx, qy), 0f);
+            return outDist + inDist - r;
         }
     }
 }

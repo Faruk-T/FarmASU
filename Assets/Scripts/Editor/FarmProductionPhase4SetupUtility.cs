@@ -115,7 +115,16 @@ namespace FarmASU.Editor
             root.transform.position = grounded;
             root.transform.rotation = Quaternion.Euler(0f, 15f, 0f);
 
-            ProductionMachine machine = root.AddComponent<ProductionMachine>();
+            GameObject machineTarget = root;
+            string zoneName = ProductionMachineCatalog.GetInteriorInteractionZoneName(machineId);
+            if (!string.IsNullOrEmpty(zoneName))
+            {
+                Transform interiorZone = root.transform.Find(zoneName);
+                if (interiorZone != null) machineTarget = interiorZone.gameObject;
+            }
+
+            ProductionMachine machine = machineTarget.GetComponent<ProductionMachine>();
+            if (machine == null) machine = machineTarget.AddComponent<ProductionMachine>();
             machine.Configure(machineId, displayName, recipes, initialSlots: 2, maxSlots: 6);
         }
 

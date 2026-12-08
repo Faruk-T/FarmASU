@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08648a07df68f154db6a410a87af73ee, type: 3}
+  m_Name: FirinAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.ProductionBuildingAssetConfig
+  BuildingPrefab: {fileID: 2683805763894502007, guid: 58c5b19d3892d6a49bbdb791eba78d3b, type: 3}
+  BuildingIcon: {fileID: -7262758186994165533, guid: 37ea0c695a9a64b46a23d8fdaec54a0b, type: 3}
+  WorldSize: {x: 3.4000897, y: 2.6865063, z: 2.2378635}

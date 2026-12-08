@@ -39,9 +39,8 @@ namespace FarmASU.Farming
                         string suffix = wc != null ? $" ({wc.CurrentWater}/{wc.MaxWater})" : "";
                         return $"Matarayı Doldur{suffix}";
                     case WorldStationKind.SleepHouse:
-                        return string.Empty;
                     case WorldStationKind.CraftingTable:
-                        return "Üretim Tezgahı";
+                        return string.Empty;
                     case WorldStationKind.FarmSilo:
                         FarmStorageManager siloMgr = FarmStorageManager.Instance;
                         string siloStat = siloMgr != null ? $" ({siloMgr.GetUsedCapacity(FarmStorageKind.Silo)}/{siloMgr.SiloCapacity})" : "";
@@ -65,7 +64,8 @@ namespace FarmASU.Farming
 
         public bool CanInteract(GameObject interactor)
         {
-            return _stationKind != WorldStationKind.SleepHouse;
+            return _stationKind != WorldStationKind.SleepHouse &&
+                   _stationKind != WorldStationKind.CraftingTable;
         }
 
         public void Interact(GameObject interactor)
@@ -106,14 +106,7 @@ namespace FarmASU.Farming
                     break;
 
                 case WorldStationKind.SleepHouse:
-                    break;
-
                 case WorldStationKind.CraftingTable:
-                    CraftingUI craft = FindAnyObjectByType<CraftingUI>(FindObjectsInactive.Include);
-                    if (craft != null && UIManager.Instance != null)
-                    {
-                        UIManager.Instance.OpenModal(craft);
-                    }
                     break;
 
                 case WorldStationKind.FarmSilo:

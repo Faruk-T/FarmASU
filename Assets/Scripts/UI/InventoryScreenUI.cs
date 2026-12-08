@@ -271,6 +271,7 @@ namespace FarmASU.UI
         public void Open()
         {
             InitializeIfNeeded();
+            if (ItemHoverTooltip.Instance != null) ItemHoverTooltip.Instance.Hide();
 
             if (_windowRoot != null)
             {
@@ -292,6 +293,7 @@ namespace FarmASU.UI
         public void Close()
         {
             CancelActiveDrag();
+            if (ItemHoverTooltip.Instance != null) ItemHoverTooltip.Instance.Hide();
             SetWorldHotbarVisible(true);
 
             if (_windowRoot != null)

@@ -88,7 +88,7 @@ Material:
     - Vector1_298a8adeeafa4765807912f3f222cb52: 0
     - Vector1_2f50a0630c94441fb682cddfa70cadaf: 0
     - Vector1_48307e745e604cb49641bf5f2a3ed14c: 20
-    - Vector1_682f99ec21134f4fae0c96f53991898e: 0.54
+    - Vector1_682f99ec21134f4fae0c96f53991898e: 1
     - Vector1_6e7442fb55b047f0a20d788f2277d98a: 0.454
     - Vector1_7c4b0ab460c949e098609f36717c4248: 0.518
     - Vector1_8d87f1b556494ef5b148c9192e41b037: 0
@@ -172,7 +172,7 @@ Material:
     - Color5: {r: 0, g: 0, b: 0, a: 0}
     - Color6: {r: 0, g: 0, b: 0, a: 0}
     - Color7: {r: 0, g: 0, b: 0, a: 0}
-    - Color_0f54143eb8ff472192a294b030d8887d: {r: 0, g: 0, b: 0, a: 0}
+    - Color_0f54143eb8ff472192a294b030d8887d: {r: 0.045, g: 0.072, b: 0.022, a: 1}
     - Color_1151403abe3d4c3886a934276b2674d2: {r: 1, g: 1, b: 1, a: 0}
     - Color_118e71b9c10c4eed91eea60a3ba568b1: {r: 1, g: 1, b: 1, a: 0}
     - Color_1bed982ca42745abb45870f27ac78d2b: {r: 0.9716981, g: 0, b: 0, a: 0}

@@ -280,7 +280,7 @@ namespace FarmASU.UI
                     row.transform,
                     "UnlockLabel",
                     _sharedFont,
-                    16.5f,
+                    15.0f,
                     FontStyles.Bold,
                     InkEspresso,
                     TextAlignmentOptions.MidlineLeft,
@@ -289,8 +289,8 @@ namespace FarmASU.UI
                 txt.textWrappingMode = TextWrappingModes.Normal;
                 LayoutElement txtLe = txt.gameObject.AddComponent<LayoutElement>();
                 txtLe.flexibleWidth = 1f;
-                Vector2 pref = txt.GetPreferredValues(unlocks[i], 490f, 0f);
-                float rowH = Mathf.Max(23f, pref.y + 2f);
+                Vector2 pref = txt.GetPreferredValues(unlocks[i], 506f, 0f);
+                float rowH = Mathf.Max(22f, pref.y + 4f);
                 txtLe.preferredHeight = rowH;
 
                 LayoutElement rowLe = row.AddComponent<LayoutElement>();
@@ -323,7 +323,7 @@ namespace FarmASU.UI
             _cardRect.anchorMin = new Vector2(0.5f, 0.5f);
             _cardRect.anchorMax = new Vector2(0.5f, 0.5f);
             _cardRect.pivot = new Vector2(0.5f, 0.5f);
-            _cardRect.sizeDelta = new Vector2(676f, 526f);
+            _cardRect.sizeDelta = new Vector2(676f, 594f);
 
             // Soft outer drop shadow
             GameObject shadowGo = new GameObject("CardDropShadow", typeof(RectTransform), typeof(Image));
@@ -494,18 +494,18 @@ namespace FarmASU.UI
             lbRt.anchorMax = new Vector2(0.5f, 1f);
             lbRt.pivot = new Vector2(0.5f, 1f);
             lbRt.anchoredPosition = new Vector2(0f, -142f);
-            lbRt.sizeDelta = new Vector2(564f, 144f);
+            lbRt.sizeDelta = new Vector2(580f, 212f);
             Image lbImg = listBox.GetComponent<Image>();
             lbImg.sprite = s_unlocksBoxSprite;
             lbImg.type = Image.Type.Simple;
             lbImg.raycastTarget = false;
 
-            GameObject listContentGo = new GameObject("UnlocksListRows", typeof(RectTransform), typeof(VerticalLayoutGroup));
+            GameObject listContentGo = new GameObject("UnlocksListRows", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(RectMask2D));
             listContentGo.transform.SetParent(listBox.transform, false);
             _unlocksListContainer = listContentGo.GetComponent<RectTransform>();
-            Stretch(_unlocksListContainer, 24f, 14f, 22f, 14f);
+            Stretch(_unlocksListContainer, 22f, 12f, 20f, 12f);
             VerticalLayoutGroup listVlg = listContentGo.GetComponent<VerticalLayoutGroup>();
-            listVlg.spacing = 6f;
+            listVlg.spacing = 5f;
             listVlg.childAlignment = TextAnchor.UpperLeft;
             listVlg.childControlWidth = true;
             listVlg.childControlHeight = true;

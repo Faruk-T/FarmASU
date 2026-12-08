@@ -74,34 +74,38 @@ namespace FarmASU.Economy
 
         private static readonly PoolItem[] OrderItemPool =
         {
-            // Level 1: Immediately fulfillable on Day 1!
+            // Chapter 1 (Sv.1): 100% fulfillable on Day 1 with starter wheat!
             new PoolItem("wheat",       "Buğday",        1, 14, 2, 5),
-            new PoolItem("barley",      "Arpa",          1, 16, 2, 4),
 
-            // Level 2: Corn, Eggs, Bakery Bread, Sugarcane, Brown Sugar, Orchard Apple & Apple Pie
+            // Chapter 2 (Sv.2): Barley, Corn & Village Bakery Bread
+            new PoolItem("barley",      "Arpa",          2, 16, 2, 4),
             new PoolItem("corn",        "Mısır",         2, 22, 2, 4),
-            new PoolItem("egg",         "Yumurta",       2, 24, 2, 4),
             new PoolItem("bread",       "Ekmek",         2, 34, 1, 3),
-            new PoolItem("sugarcane",   "Şeker Kamışı",  2, 24, 2, 4),
-            new PoolItem("brown_sugar", "Esmer Şeker",   2, 42, 1, 2),
-            new PoolItem("apple",       "Elma",          2, 22, 2, 4),
-            new PoolItem("apple_pie",   "Elmalı Turta",  2, 118, 1, 2),
 
-            // Level 3: Tomato, Milk, Cornbread, Cream, White Sugar, Cherry & Cherry Jam
-            new PoolItem("tomato",      "Domates",       3, 28, 2, 4),
-            new PoolItem("cow_milk",    "İnek Sütü",     3, 38, 1, 3),
+            // Chapter 3 (Sv.3): Chicken Coop Eggs, Apple Orchard, Cornbread & Apple Pie
+            new PoolItem("egg",         "Yumurta",       3, 24, 2, 4),
+            new PoolItem("apple",       "Elma",          3, 22, 2, 4),
             new PoolItem("cornbread",   "Mısır Ekmeği",  3, 72, 1, 2),
-            new PoolItem("cream",       "Krema",         3, 60, 1, 2),
-            new PoolItem("white_sugar", "Beyaz Şeker",   3, 75, 1, 2),
-            new PoolItem("cherry",      "Kiraz",         3, 30, 2, 4),
-            new PoolItem("cherry_jam",  "Kiraz Reçeli",  3, 150, 1, 2),
+            new PoolItem("apple_pie",   "Elmalı Turta",  3, 118, 1, 2),
 
-            // Level 4+: Wool, Butter, Cheese, Cookie, Syrup
-            new PoolItem("wool",        "Yün",           4, 90, 1, 2),
-            new PoolItem("butter",      "Tereyağı",      4, 102, 1, 2),
-            new PoolItem("cheese",      "Peynir",        4, 148, 1, 2),
-            new PoolItem("cookie",      "Kurabiye",      4, 105, 1, 2),
-            new PoolItem("syrup",       "Şurup",         4, 122, 1, 2)
+            // Chapter 4 (Sv.4): Tomato, Sugarcane & Animal Barn Holstein Cow Milk
+            new PoolItem("tomato",      "Domates",       4, 28, 2, 4),
+            new PoolItem("sugarcane",   "Şeker Kamışı",  4, 24, 2, 4),
+            new PoolItem("cow_milk",    "İnek Sütü",     4, 38, 1, 3),
+
+            // Chapter 5 (Sv.5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
+            new PoolItem("cream",       "Krema",         5, 60, 1, 2),
+            new PoolItem("butter",      "Tereyağı",      5, 102, 1, 2),
+            new PoolItem("brown_sugar", "Esmer Şeker",   5, 42, 1, 2),
+            new PoolItem("white_sugar", "Beyaz Şeker",   5, 75, 1, 2),
+            new PoolItem("cherry",      "Kiraz",         5, 30, 2, 4),
+            new PoolItem("cookie",      "Kurabiye",      5, 105, 1, 2),
+
+            // Chapter 6 (Sv.6+): Master Gourmet Tier
+            new PoolItem("cheese",      "Peynir",        6, 148, 1, 2),
+            new PoolItem("cherry_jam",  "Kiraz Reçeli",  6, 150, 1, 2),
+            new PoolItem("syrup",       "Şurup",         6, 122, 1, 2),
+            new PoolItem("wool",        "Yün",           6, 90, 1, 2)
         };
 
         private static readonly (string Name, string Note)[] VillageCustomers =

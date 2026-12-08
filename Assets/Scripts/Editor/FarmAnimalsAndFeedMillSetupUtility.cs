@@ -26,6 +26,8 @@ namespace FarmASU.Editor
         private const string CustomCoopPrefabPath = "Assets/Prefabs/Buildings/chicken_coop_custom.prefab";
         private const string LegacyCoopPrefabPath = "Assets/Aletheia/Prefabs/coop.prefab";
         private const string CustomAnimalBarnPrefabPath = "Assets/Prefabs/Buildings/animal_barn_custom.prefab";
+        private const string CustomCowPrefabPath = "Assets/Prefabs/Animals/cow_custom.prefab";
+        private const string CustomChickenPrefabPath = "Assets/Prefabs/Animals/chicken_custom.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
@@ -277,16 +279,43 @@ namespace FarmASU.Editor
                 FarmAnimalPen pen = feedStation.AddComponent<FarmAnimalPen>();
                 pen.Configure(def, count);
 
-                // Spawn roaming 3D animals inside the building / yard
+                // Spawn roaming 3D animals cleanly on the interior wooden floor (inside stalls for Cow Barn!)
+                Vector3[] cowStallSlots =
+                {
+                    new Vector3(-2.15f, 0.58f, -2.60f),
+                    new Vector3( 2.15f, 0.58f, -2.60f),
+                    new Vector3(-2.15f, 0.58f,  0.00f),
+                    new Vector3( 2.15f, 0.58f,  0.00f),
+                    new Vector3(-2.15f, 0.58f,  2.60f),
+                    new Vector3( 2.15f, 0.58f,  2.60f)
+                };
+
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = (i / (float)count) * Mathf.PI * 2f;
-                    Vector3 localPos = new Vector3(Mathf.Cos(angle) * 1.3f, 0.16f, Mathf.Sin(angle) * 1.3f);
+                    Vector3 localPos;
+                    if (kind == AnimalVisualKind.Cow)
+                    {
+                        localPos = cowStallSlots[i % cowStallSlots.Length];
+                    }
+                    else
+                    {
+                        float angle = (i / (float)count) * Mathf.PI * 2f;
+                        localPos = new Vector3(Mathf.Cos(angle) * 1.1f, 0.16f, Mathf.Sin(angle) * 1.1f);
+                    }
+
                     GameObject animal = BuildStylizedAnimal(kind, $"{def.DisplayName}_{i + 1}");
                     animal.transform.SetParent(root.transform, false);
                     animal.transform.localPosition = localPos;
                     FarmAnimalWanderer wander = animal.AddComponent<FarmAnimalWanderer>();
-                    wander.Configure(1.2f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
+                    wander.Configure(kind == AnimalVisualKind.Cow ? 0.65f : 1.1f, kind == AnimalVisualKind.Chicken ? 0.75f : 0.45f);
+                    if (kind == AnimalVisualKind.Chicken && animal.GetComponent<ChickenCoopAI>() == null)
+                    {
+                        animal.AddComponent<ChickenCoopAI>();
+                    }
+                    else if (kind == AnimalVisualKind.Cow && animal.GetComponent<CowBarnAI>() == null)
+                    {
+                        animal.AddComponent<CowBarnAI>();
+                    }
                 }
 
                 return;
@@ -406,6 +435,15 @@ namespace FarmASU.Editor
 
             if (kind == AnimalVisualKind.Chicken)
             {
+                GameObject chickenPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CustomChickenPrefabPath);
+                if (chickenPrefab != null)
+                {
+                    Object.DestroyImmediate(go);
+                    GameObject chickenInst = (GameObject)PrefabUtility.InstantiatePrefab(chickenPrefab);
+                    chickenInst.name = name;
+                    return chickenInst;
+                }
+
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.28f, 0f), new Vector3(0.36f, 0.32f, 0.44f), new Color32(246, 240, 224, 255));
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.46f, 0.22f), new Vector3(0.20f, 0.20f, 0.20f), new Color32(246, 240, 224, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.56f, 0.22f), new Vector3(0.06f, 0.08f, 0.12f), new Color32(204, 48, 38, 255));
@@ -413,6 +451,15 @@ namespace FarmASU.Editor
             }
             else if (kind == AnimalVisualKind.Cow)
             {
+                GameObject cowPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CustomCowPrefabPath);
+                if (cowPrefab != null)
+                {
+                    Object.DestroyImmediate(go);
+                    GameObject cowInst = (GameObject)PrefabUtility.InstantiatePrefab(cowPrefab);
+                    cowInst.name = name;
+                    return cowInst;
+                }
+
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.72f, 0f), new Vector3(0.75f, 0.65f, 1.35f), new Color32(242, 238, 230, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0.20f, 0.78f, 0.15f), new Vector3(0.42f, 0.36f, 0.52f), new Color32(52, 46, 42, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(0f, 0.88f, 0.82f), new Vector3(0.46f, 0.44f, 0.48f), new Color32(236, 230, 220, 255));

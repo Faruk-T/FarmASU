@@ -1,6 +1,7 @@
 using FarmASU.Core;
 using FarmASU.Farming;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace FarmASU.Environment
 {
@@ -225,6 +226,12 @@ namespace FarmASU.Environment
                 _sunLight.intensity = sunIntensity;
             }
 
+            RenderSettings.ambientMode = AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = ambCol * 1.12f;
+            RenderSettings.ambientEquatorColor = ambCol * 0.96f;
+            RenderSettings.ambientGroundColor = isNight
+                ? ambCol * 0.65f
+                : Color.Lerp(ambCol * 0.80f, new Color(0.46f, 0.54f, 0.32f), 0.35f);
             RenderSettings.ambientLight = ambCol;
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.Linear;

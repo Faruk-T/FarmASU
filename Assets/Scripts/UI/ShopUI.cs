@@ -323,20 +323,47 @@ namespace FarmASU.UI
             if (_emptySellMessage != null) _emptySellMessage.SetActive(false);
             if (_rowPool == null) return;
 
-            int count = _buyCatalog != null ? _buyCatalog.Length : 0;
+            List<ShopCatalogItem> sorted = new List<ShopCatalogItem>();
+            if (_buyCatalog != null)
+            {
+                for (int i = 0; i < _buyCatalog.Length; i++)
+                {
+                    if (_buyCatalog[i] != null && _buyCatalog[i].Item != null)
+                    {
+                        sorted.Add(_buyCatalog[i]);
+                    }
+                }
+            }
+
+            // Story progression order: unlocked essentials first, then upcoming locked seeds/tools sorted by UnlockLevel
+            sorted.Sort((a, b) =>
+            {
+                int aLvl = FarmStoryProgression.GetShopItemUnlockLevel(a.Item.Id);
+                int bLvl = FarmStoryProgression.GetShopItemUnlockLevel(b.Item.Id);
+                bool aLocked = !FarmStoryProgression.IsUnlocked(aLvl);
+                bool bLocked = !FarmStoryProgression.IsUnlocked(bLvl);
+                int lockCmp = aLocked.CompareTo(bLocked);
+                if (lockCmp != 0) return lockCmp;
+                return aLvl.CompareTo(bLvl);
+            });
+
+            int count = sorted.Count;
             for (int i = 0; i < _rowPool.Length; i++)
             {
                 ShopRowRefs row = _rowPool[i];
                 if (row == null || row.Root == null) continue;
 
-                if (i >= count || _buyCatalog[i] == null || _buyCatalog[i].Item == null)
+                if (i >= count)
                 {
                     row.Root.SetActive(false);
                     continue;
                 }
 
-                ShopCatalogItem entry = _buyCatalog[i];
-                BindRow(row, entry.Item, Mathf.Max(1, entry.BuyPrice), maxQty: 999, actionLabel: "SATIN AL");
+                ShopCatalogItem entry = sorted[i];
+                int reqLvl = FarmStoryProgression.GetShopItemUnlockLevel(entry.Item.Id);
+                bool unlocked = FarmStoryProgression.IsUnlocked(reqLvl);
+                string label = unlocked ? "SATIN AL" : $"KİLİTLİ · Sv.{reqLvl}";
+                BindRow(row, entry.Item, Mathf.Max(1, entry.BuyPrice), maxQty: 999, actionLabel: label, isLocked: !unlocked, requiredLevel: reqLvl);
             }
         }
 
@@ -394,7 +421,7 @@ namespace FarmASU.UI
             return result;
         }
 
-        private static void BindRow(ShopRowRefs row, ItemDefinition item, int unitPrice, int maxQty, string actionLabel)
+        private static void BindRow(ShopRowRefs row, ItemDefinition item, int unitPrice, int maxQty, string actionLabel, bool isLocked = false, int requiredLevel = 1)
         {
             row.Root.SetActive(true);
             row.BoundItem = item;
@@ -406,9 +433,13 @@ namespace FarmASU.UI
             {
                 row.ItemIcon.enabled = item.Icon != null;
                 row.ItemIcon.sprite = item.Icon;
+                row.ItemIcon.color = isLocked ? new Color32(138, 132, 124, 190) : Color.white;
             }
 
-            if (row.ItemNameText != null) row.ItemNameText.text = item.DisplayName;
+            if (row.ItemNameText != null)
+            {
+                row.ItemNameText.text = isLocked ? $"{item.DisplayName} (Sv.{requiredLevel})" : item.DisplayName;
+            }
             if (row.UnitPriceText != null) row.UnitPriceText.text = $"{unitPrice}g";
             if (row.MaxQtyText != null) row.MaxQtyText.text = row.MaxQty.ToString();
             if (row.ActionButtonText != null) row.ActionButtonText.text = actionLabel;
@@ -417,8 +448,11 @@ namespace FarmASU.UI
             {
                 row.QuantitySlider.minValue = 1;
                 row.QuantitySlider.maxValue = row.MaxQty;
+                row.QuantitySlider.interactable = !isLocked;
                 row.QuantitySlider.SetValueWithoutNotify(row.SelectedQty);
             }
+            if (row.DecrementButton != null) row.DecrementButton.interactable = !isLocked;
+            if (row.IncrementButton != null) row.IncrementButton.interactable = !isLocked;
 
             UpdateRowQuantityUi(row);
         }
@@ -505,6 +539,13 @@ namespace FarmASU.UI
 
             if (_activeTab == ShopTab.Buy)
             {
+                int reqLvl = FarmStoryProgression.GetShopItemUnlockLevel(row.BoundItem.Id);
+                if (!FarmStoryProgression.IsUnlocked(reqLvl))
+                {
+                    ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(row.BoundItem.DisplayName, reqLvl), ToastType.Warning);
+                    return;
+                }
+
                 int playerGold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
                 if (!GameTestMode.UnlimitedResources && playerGold < total)
                 {

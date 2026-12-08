@@ -350,16 +350,55 @@ namespace FarmASU.Farming
                 return;
             }
 
+            // 3.5. Fertilizer action ("fertilizer" from Compost Barrel) -> boosts crop growth by +50%!
+            if (string.Equals(heldId, CompostBarrelInteractable.FertilizerItemId, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_plantedCrop == null)
+                {
+                    ToastNotificationUI.Show("Gübre kullanmak için önce bu parsele tohum ekmelisin!", ToastType.Warning);
+                    return;
+                }
+
+                if (IsMature)
+                {
+                    ToastNotificationUI.Show($"{_plantedCrop.DisplayName} zaten hasada hazır!", ToastType.Info);
+                    return;
+                }
+
+                if (!GameTestMode.UnlimitedResources && (_inventory == null || !_inventory.RemoveItem(heldId, 1)))
+                {
+                    ToastNotificationUI.Show("Elinde Gübre kalmadı!", ToastType.Warning);
+                    return;
+                }
+
+                if (_state == SoilPlotState.TilledDry)
+                {
+                    _state = SoilPlotState.TilledWet;
+                    ApplySoilVisualState();
+                }
+
+                float totalDur = Mathf.Max(1f, TotalGrowthSeconds);
+                AdvanceGrowth(totalDur * 0.5f);
+                TriggerPlayerActionAnim();
+                FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
+
+                string statusMsg = IsMature
+                    ? $"Gübre uygulandı! {_plantedCrop.DisplayName} hemen hasada hazır oldu!"
+                    : $"Gübre uygulandı! {_plantedCrop.DisplayName} büyümesi %50 hızlandı ({FormattedRemainingTime}).";
+                ToastNotificationUI.Show(statusMsg, ToastType.Success);
+                return;
+            }
+
             // 4. Planting seed action (only on tilled soil: TilledDry or TilledWet)
             if (_plantedCrop == null)
             {
                 CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
                 if (seedCrop != null)
                 {
-                    FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
-                    if (!GameTestMode.UnlimitedResources && prog != null && !prog.IsLevelUnlocked(seedCrop.UnlockLevel))
+                    int reqCropLvl = FarmStoryProgression.GetCropUnlockLevel(seedCrop.CropId, seedCrop.UnlockLevel);
+                    if (!FarmStoryProgression.IsUnlocked(reqCropLvl))
                     {
-                        ToastNotificationUI.Show($"{seedCrop.DisplayName} için Seviye {seedCrop.UnlockLevel} gerekli!", ToastType.Warning);
+                        ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(seedCrop.DisplayName, reqCropLvl), ToastType.Warning);
                         return;
                     }
 
