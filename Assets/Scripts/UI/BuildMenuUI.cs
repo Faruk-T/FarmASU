@@ -1601,6 +1601,7 @@ namespace FarmASU.UI
                 : Quaternion.Euler(0f, finalYaw, 0f);
 
             int carvedFenceCount = 0;
+            GameObject newlyPlacedObj = null;
             if (_selectedBuildItem.StructurePrefab != null)
             {
                 GameObject placedPrefab = Instantiate(_selectedBuildItem.StructurePrefab, spawnPos, spawnRot);
@@ -1610,6 +1611,7 @@ namespace FarmASU.UI
                 GroundStructureBottomAndEnsureCollider(placedPrefab, spawnPos, skipTerrainSkirt);
                 AttachStructureInteractionIfApplicable(placedPrefab, _selectedBuildItem.Id);
                 AttachRemovableMetadata(placedPrefab, _selectedBuildItem);
+                newlyPlacedObj = placedPrefab;
 
                 if (IsModularFenceGateItem(_selectedBuildItem.Id))
                 {
@@ -1638,6 +1640,7 @@ namespace FarmASU.UI
 
                 AttachStructureInteractionIfApplicable(placed, _selectedBuildItem.Id);
                 AttachRemovableMetadata(placed, _selectedBuildItem);
+                newlyPlacedObj = placed;
 
                 if (IsModularFenceGateItem(_selectedBuildItem.Id))
                 {
@@ -1647,6 +1650,19 @@ namespace FarmASU.UI
                         carvedFenceCount = FenceSegmentEndpoints.CarveOpeningForGate(gateSeg);
                     }
                 }
+            }
+
+            // Ensure no wild tree or wide canopy overlaps a newly built structure
+            if (newlyPlacedObj != null &&
+                !alignToSlope &&
+                _selectedBuildItem.Id != "farm_cow" &&
+                _selectedBuildItem.Id != "farm_chicken" &&
+                !IsModularFenceItem(_selectedBuildItem.Id) &&
+                !IsPanelFenceItem(_selectedBuildItem.Id) &&
+                !IsModularFenceGateItem(_selectedBuildItem.Id) &&
+                !IsModularPathItem(_selectedBuildItem.Id))
+            {
+                LivingWorldNatureSpawner.Instance?.ClearOverlappingNatureNearObject(newlyPlacedObj);
             }
 
             FarmAudioAndVfxFeedback.PlayBuildFeedback(spawnPos);

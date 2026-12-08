@@ -28,7 +28,7 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/AnimalBarnAssetConfig.asset";
 
-        private const int PrefabVersion = 3;
+        private const int PrefabVersion = 4;
         private const string VersionPrefKey = "FarmASU_NewAnimalBarnPrefabVersion";
 
         private static readonly string[] LanternMeshNames =
@@ -45,18 +45,32 @@ namespace FarmASU.Editor
         [InitializeOnLoadMethod]
         private static void AutoSyncOnEditorLoad()
         {
-            EditorApplication.delayCall += () =>
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+
+            EditorApplication.delayCall += EnsureSyncedIfNeeded;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.ExitingEditMode || state == PlayModeStateChange.EnteredEditMode)
             {
-                if (Application.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                bool needsVersionRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
-                if (needsVersionRebuild ||
-                    AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
-                    AssetDatabase.LoadAssetAtPath<AnimalBarnAssetConfig>(ConfigAssetPath) == null)
-                {
-                    BuildAll(logAlways: true);
-                    EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
-                }
-            };
+                EnsureSyncedIfNeeded();
+            }
+        }
+
+        private static void EnsureSyncedIfNeeded()
+        {
+            if (Application.isPlaying) return;
+            bool needsVersionRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
+            if (needsVersionRebuild ||
+                AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
+                AssetDatabase.LoadAssetAtPath<AnimalBarnAssetConfig>(ConfigAssetPath) == null)
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(FbxAssetPath) == null) return;
+                BuildAll(logAlways: true);
+                EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
+            }
         }
 
         [MenuItem("FarmASU/Setup New Animal Barn Prefab")]
@@ -202,18 +216,16 @@ namespace FarmASU.Editor
                     l.shadows = LightShadows.None;
                 }
 
-                // Walkable interior wooden floor, perimeter walls with clear front & back doorways, and entrance ramp
+                // Walkable interior wooden floor, perimeter walls with clear front doorway and fully sealed solid back wall
                 AddBoxCol(root, "FloorCol", new Vector3(0f, 0.28f, 0f), new Vector3(6.20f, 0.56f, 9.06f), isTrigger: false);
                 AddBoxCol(root, "LeftWallCol", new Vector3(-3.20f, 2.75f, 0f), new Vector3(0.26f, 5.50f, 8.90f), isTrigger: false);
                 AddBoxCol(root, "RightWallCol", new Vector3(3.20f, 2.75f, 0f), new Vector3(0.26f, 5.50f, 8.90f), isTrigger: false);
                 AddBoxCol(root, "FrontWallLeftCol", new Vector3(-2.28f, 2.75f, 4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
                 AddBoxCol(root, "FrontWallRightCol", new Vector3(2.28f, 2.75f, 4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
-                AddBoxCol(root, "BackWallLeftCol", new Vector3(-2.28f, 2.75f, -4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
-                AddBoxCol(root, "BackWallRightCol", new Vector3(2.28f, 2.75f, -4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
+                AddBoxCol(root, "BackWallCol", new Vector3(0f, 2.75f, -4.43f), new Vector3(6.56f, 5.50f, 0.28f), isTrigger: false);
 
-                // Built-in sloped entrance ramp (front +Z) & smooth back exit ramp (-Z)
+                // Built-in sloped entrance ramp (front +Z only; back door permanently sealed)
                 AddSlopedRampCollider(root, "EntranceRampCol", width: 2.60f, yTop: 0.56f, zTop: 4.43f, zBottom: 6.18f);
-                AddSlopedRampCollider(root, "BackExitRampCol", width: 2.55f, yTop: 0.56f, zTop: -4.43f, zBottom: -5.35f);
 
                 // Outdoor paddock wooden fence colliders derived directly from aligned mesh bounds
                 Transform padoTf = FindDeepChild(visual.transform, "Dis_Pado_Ahsap_Citi");
@@ -252,24 +264,7 @@ namespace FarmASU.Editor
                     frontDoorCtrl.Configure("Ahır Kapısını Aç", "Ahır Kapısını Kapat", frontLeaves.ToArray(), new Collider[] { frontBlocker }, startOpen: false);
                 }
 
-                // Wire smooth HingedDoorInteractable on Back Double Doors (dedicated child) -> swings outward 115 deg
-                var backLeaves = new List<HingedDoorInteractable.DoorLeaf>();
-                TryBuildClosedDoorLeafHinge(root.transform, visual.transform, "Arka_Sol_Surme_Kapi", "Hinge_BackDoorLeft", 115f, backLeaves);
-                TryBuildClosedDoorLeafHinge(root.transform, visual.transform, "Arka_Sag_Surme_Kapi", "Hinge_BackDoorRight", 115f, backLeaves);
-
-                if (backLeaves.Count > 0)
-                {
-                    GameObject backDoorZone = new GameObject("BackDoorInteract");
-                    backDoorZone.transform.SetParent(root.transform, false);
-                    backDoorZone.transform.localPosition = new Vector3(0f, 1.70f, -4.85f);
-                    BoxCollider backTrigger = backDoorZone.AddComponent<BoxCollider>();
-                    backTrigger.isTrigger = true;
-                    backTrigger.size = new Vector3(2.85f, 2.75f, 1.95f);
-
-                    BoxCollider backBlocker = AddBoxCol(root, "BackDoorBlocker", new Vector3(0f, 1.85f, -4.48f), new Vector3(2.58f, 2.60f, 0.28f), isTrigger: false);
-                    HingedDoorInteractable backDoorCtrl = backDoorZone.AddComponent<HingedDoorInteractable>();
-                    backDoorCtrl.Configure("Arka Ahır Kapısını Aç", "Arka Ahır Kapısını Kapat", backLeaves.ToArray(), new Collider[] { backBlocker }, startOpen: false);
-                }
+                // Back double doors are permanently sealed shut (visual leaves stay closed inside BackWallCol; no interaction)
 
                 // Wire all 6 interior animal stall gates (Sol_Bolme_Kapi_1..3 & Sag_Bolme_Kapi_1..3) + stall divider walls
                 int stallGateCount = 0;
@@ -308,7 +303,7 @@ namespace FarmASU.Editor
                 EditorUtility.SetDirty(cfg);
                 AssetDatabase.SaveAssets();
 
-                Debug.Log($"[AnimalBarnPrefabSync] Built upright baked {PrefabAssetPath} (bounds={cfg.WorldSize}, rot={visual.transform.localEulerAngles}, frontDoors={frontLeaves.Count}, backDoors={backLeaves.Count}, stallGates={stallGateCount}) and wired {ConfigAssetPath}.");
+                Debug.Log($"[AnimalBarnPrefabSync] Built upright baked {PrefabAssetPath} (bounds={cfg.WorldSize}, rot={visual.transform.localEulerAngles}, frontDoors={frontLeaves.Count}, backDoors=disabled, stallGates={stallGateCount}) and wired {ConfigAssetPath}.");
             }
             finally
             {

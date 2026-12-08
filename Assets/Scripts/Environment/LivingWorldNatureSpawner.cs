@@ -1,5 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
+using FarmASU.Production;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -33,6 +36,7 @@ namespace FarmASU.Environment
         private GameObject[] _valleyTreePrefabs;
         private GameObject[] _heroTreePrefabs;
         private GameObject[] _slopeTreePrefabs;
+        private GameObject[] _customBlenderTreePrefabs;
         private bool _treePrefabsLoaded;
         private readonly Dictionary<GameObject, (float height, float minY)> _prefabBoundsCache =
             new Dictionary<GameObject, (float height, float minY)>();
@@ -76,7 +80,14 @@ namespace FarmASU.Environment
                 SpawnPerimeterNatureRing();
                 CreateAmbientLifeParticles();
                 InteractiveGrassSystem.EnsureInstance();
+                StartCoroutine(EnsureNoStructureOverlapDeferred());
             }
+        }
+
+        private IEnumerator EnsureNoStructureOverlapDeferred()
+        {
+            yield return null;
+            ClearOverlappingNatureForAllStructures();
         }
 
         /// <summary>
@@ -309,6 +320,7 @@ namespace FarmASU.Environment
                 _valleyTreePrefabs = FilterValidPrefabs(cfg.ThickValleyTreePrefabs);
                 _heroTreePrefabs = FilterValidPrefabs(cfg.HeroTreePrefabs);
                 _slopeTreePrefabs = FilterValidPrefabs(cfg.SlopeTreePrefabs);
+                _customBlenderTreePrefabs = FilterValidPrefabs(cfg.CustomBlenderTreePrefabs);
             }
 
 #if UNITY_EDITOR
@@ -351,6 +363,15 @@ namespace FarmASU.Environment
                     "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 9.prefab"
                 });
             }
+            if (_customBlenderTreePrefabs == null || _customBlenderTreePrefabs.Length == 0)
+            {
+                _customBlenderTreePrefabs = LoadEditorPrefabs(new[]
+                {
+                    "Assets/Prefabs/Environment/tree_akasya.prefab",
+                    "Assets/Prefabs/Environment/tree_mese.prefab",
+                    "Assets/Prefabs/Environment/tree_ladin.prefab"
+                });
+            }
 #endif
         }
 
@@ -382,12 +403,15 @@ namespace FarmASU.Environment
         {
             EnsureSharedMaterials();
             EnsureTreePrefabsLoaded();
-            bool useRealisticTrees = _valleyTreePrefabs != null && _valleyTreePrefabs.Length > 0;
+            bool hasCustomTrees = _customBlenderTreePrefabs != null && _customBlenderTreePrefabs.Length > 0;
+            bool useRealisticTrees = hasCustomTrees || (_valleyTreePrefabs != null && _valleyTreePrefabs.Length > 0);
             System.Random rng = new System.Random(202608);
 
             // 1. Thick-trunk Choppable Wild Trees + Breakable Mossy Boulders inside EVERY expansion square!
             LandExpansionZoneDef[] zones = LandExpansionManager.GetAllDefinitions();
             List<Vector3> tilePlaced = new List<Vector3>(8);
+            List<Bounds> structureFootprints = new List<Bounds>(32);
+            GatherStructureFootprints(structureFootprints);
             int fallingLeafBudget = 10; // Keep cozy falling-leaf ParticleSystems on 10 closest Ring 1 hero trees for great FPS!
 
             for (int zIdx = 0; zIdx < zones.Length; zIdx++)
@@ -416,13 +440,41 @@ namespace FarmASU.Environment
                         ? (((zIdx + t) % 4 == 0) ? _pineDark : _pineMid)
                         : (((zIdx + t) % 3 == 0) ? _oakWarm : _oakGreen);
 
-                    Vector3 candidate = new Vector3(zone.Center.x + ox, 0f, zone.Center.z + oz);
-
-                    // Nudge away from signpost and existing trees inside the same tile
-                    for (int attempt = 0; attempt < 6; attempt++)
+                    bool useCustomTree = false;
+                    bool useHeroGreatAsh = false;
+                    GameObject prefab = null;
+                    float targetHeight = 7.5f;
+                    if (useRealisticTrees)
                     {
-                        if (!IsTooCloseXZ(candidate, signPos, minSignClearance) && !IsTooCloseToAnyXZ(candidate, tilePlaced, minTreeSpacing))
+                        useCustomTree = hasCustomTrees &&
+                                        (_valleyTreePrefabs == null || _valleyTreePrefabs.Length == 0 || rng.NextDouble() < 0.65);
+                        useHeroGreatAsh = !useCustomTree && zone.Ring >= 3 && t == 0 && (zIdx % 9 == 0) &&
+                                          _heroTreePrefabs != null && _heroTreePrefabs.Length > 0;
+                        prefab = useCustomTree
+                            ? _customBlenderTreePrefabs[rng.Next(_customBlenderTreePrefabs.Length)]
+                            : (useHeroGreatAsh
+                                ? _heroTreePrefabs[rng.Next(_heroTreePrefabs.Length)]
+                                : _valleyTreePrefabs[rng.Next(_valleyTreePrefabs.Length)]);
+                        targetHeight = useCustomTree
+                            ? GetNaturalCustomTreeHeight(prefab.name, rng, isSlope: false)
+                            : (useHeroGreatAsh
+                                ? NextRange(rng, 10.2f, 12.6f)
+                                : NextRange(rng, 6.8f, 9.6f));
+                    }
+
+                    float buildingClearance = prefab != null ? GetTreeBuildingClearanceRadius(prefab.name) : 3.8f;
+
+                    Vector3 candidate = new Vector3(zone.Center.x + ox, 0f, zone.Center.z + oz);
+                    bool foundValidSpot = false;
+
+                    // Nudge away from signpost, other trees in the tile, AND every building footprint + canopy clearance
+                    for (int attempt = 0; attempt < 16; attempt++)
+                    {
+                        if (!IsTooCloseXZ(candidate, signPos, minSignClearance) &&
+                            !IsTooCloseToAnyXZ(candidate, tilePlaced, minTreeSpacing) &&
+                            !IsOverlappingAnyStructure(candidate, buildingClearance, structureFootprints))
                         {
+                            foundValidSpot = true;
                             break;
                         }
                         candidate = new Vector3(
@@ -431,25 +483,16 @@ namespace FarmASU.Environment
                             zone.Center.z + NextRange(rng, -halfInner, halfInner));
                     }
 
-                    tilePlaced.Add(candidate);
                     string nodeId = $"tile_tree_{zone.ZoneId}_{t}";
-                    if (_clearedNodeIds.Contains(nodeId)) continue;
+                    if (!foundValidSpot || _clearedNodeIds.Contains(nodeId)) continue;
 
+                    tilePlaced.Add(candidate);
                     SoilPlotPlacer.SampleGroundPointAndNormal(candidate, out Vector3 groundPos, out _);
                     GameObject treeObj;
 
-                    if (useRealisticTrees)
+                    if (useRealisticTrees && prefab != null)
                     {
-                        bool useHeroGreatAsh = zone.Ring >= 3 && t == 0 && (zIdx % 9 == 0) &&
-                                               _heroTreePrefabs != null && _heroTreePrefabs.Length > 0;
-                        GameObject prefab = useHeroGreatAsh
-                            ? _heroTreePrefabs[zIdx % _heroTreePrefabs.Length]
-                            : _valleyTreePrefabs[(zIdx * 3 + t * 7) % _valleyTreePrefabs.Length];
-
-                        float targetHeight = useHeroGreatAsh
-                            ? NextRange(rng, 10.2f, 12.6f)
-                            : NextRange(rng, 6.8f, 9.6f);
-                        bool keepFallingLeaves = zone.Ring == 1 && t == 0 && fallingLeafBudget > 0;
+                        bool keepFallingLeaves = !useCustomTree && zone.Ring == 1 && t == 0 && fallingLeafBudget > 0;
                         if (keepFallingLeaves) fallingLeafBudget--;
                         bool castShadows = zone.Ring <= 2;
 
@@ -462,7 +505,7 @@ namespace FarmASU.Environment
                             addTrunkCollider: true,
                             keepFallingLeaves: keepFallingLeaves,
                             castShadows: castShadows,
-                            rootSink: 0.16f);
+                            rootSink: useCustomTree ? 0.14f : 0.16f);
                     }
                     else
                     {
@@ -489,10 +532,14 @@ namespace FarmASU.Environment
                         0f,
                         zone.Center.z + NextRange(rng, -halfInner, halfInner));
 
-                    for (int attempt = 0; attempt < 4; attempt++)
+                    bool validRockSpot = false;
+                    for (int attempt = 0; attempt < 10; attempt++)
                     {
-                        if (!IsTooCloseXZ(rockPos, signPos, 2.5f) && !IsTooCloseToAnyXZ(rockPos, tilePlaced, 2.4f))
+                        if (!IsTooCloseXZ(rockPos, signPos, 2.5f) &&
+                            !IsTooCloseToAnyXZ(rockPos, tilePlaced, 2.4f) &&
+                            !IsOverlappingAnyStructure(rockPos, 2.8f, structureFootprints))
                         {
+                            validRockSpot = true;
                             break;
                         }
                         rockPos = new Vector3(
@@ -502,7 +549,7 @@ namespace FarmASU.Environment
                     }
 
                     string rockId = $"tile_rock_{zone.ZoneId}";
-                    if (!_clearedNodeIds.Contains(rockId))
+                    if (validRockSpot && !_clearedNodeIds.Contains(rockId))
                     {
                         SoilPlotPlacer.SampleGroundPointAndNormal(rockPos, out Vector3 groundPos, out _);
                         GameObject rock = GameObject.CreatePrimitive(PrimitiveType.Sphere);
@@ -539,8 +586,9 @@ namespace FarmASU.Environment
             const float cz = LandExpansionManager.VillageCenterZ;
             const float minHalf = LandExpansionManager.OuterHalfExtent + 7.5f; // Starts right behind Ring 4!
 
-            bool useRealistic = _slopeTreePrefabs != null && _slopeTreePrefabs.Length > 0;
-            int slopeTreeCount = useRealistic ? 115 : 240;
+            bool hasCustomSlope = _customBlenderTreePrefabs != null && _customBlenderTreePrefabs.Length > 0;
+            bool useRealistic = hasCustomSlope || (_slopeTreePrefabs != null && _slopeTreePrefabs.Length > 0);
+            int slopeTreeCount = useRealistic ? 160 : 240;
 
             for (int i = 0; i < slopeTreeCount; i++)
             {
@@ -563,9 +611,15 @@ namespace FarmASU.Environment
 
                 if (useRealistic)
                 {
-                    GameObject prefab = _slopeTreePrefabs[i % _slopeTreePrefabs.Length];
+                    bool pickCustom = hasCustomSlope &&
+                                      (_slopeTreePrefabs == null || _slopeTreePrefabs.Length == 0 || rng.NextDouble() < 0.65);
+                    GameObject prefab = pickCustom
+                        ? _customBlenderTreePrefabs[rng.Next(_customBlenderTreePrefabs.Length)]
+                        : _slopeTreePrefabs[rng.Next(_slopeTreePrefabs.Length)];
                     float yaw = NextRange(rng, 0f, 360f);
-                    float targetHeight = NextRange(rng, 9.5f, 15.5f);
+                    float targetHeight = pickCustom
+                        ? GetNaturalCustomTreeHeight(prefab.name, rng, isSlope: true)
+                        : NextRange(rng, 9.5f, 15.5f);
                     SpawnRealisticTree(
                         slopeRoot.transform,
                         prefab,
@@ -589,6 +643,233 @@ namespace FarmASU.Environment
                     SpawnLightweightSlopeTree(slopeRoot.transform, treePos, scale, isPine, _trunkMat, foliage);
                 }
             }
+        }
+
+        /// <summary>
+        /// Removes any spawned wild trees or boulders whose trunk or wide canopy overlaps
+        /// any existing building/structure in the scene (starter farmstead, saved buildings, or newly built structures).
+        /// </summary>
+        public void ClearOverlappingNatureForAllStructures()
+        {
+            List<Bounds> footprints = new List<Bounds>(32);
+            GatherStructureFootprints(footprints);
+            if (footprints.Count == 0) return;
+
+            ClearNodesAgainstFootprints(footprints);
+        }
+
+        /// <summary>
+        /// Removes any spawned wild trees or boulders overlapping a specific newly placed structure.
+        /// </summary>
+        public void ClearOverlappingNatureNearObject(GameObject structureObj)
+        {
+            if (structureObj == null) return;
+            if (!TryComputeStructureBounds(structureObj, out Bounds b)) return;
+            if (b.size.x < 1.2f && b.size.z < 1.2f) return;
+
+            List<Bounds> single = new List<Bounds>(1) { b };
+            ClearNodesAgainstFootprints(single);
+        }
+
+        private void ClearNodesAgainstFootprints(List<Bounds> footprints)
+        {
+            if (_spawnedClearableNodes.Count > 0)
+            {
+                List<string> toRemove = new List<string>();
+                foreach (KeyValuePair<string, GameObject> kvp in _spawnedClearableNodes)
+                {
+                    GameObject go = kvp.Value;
+                    if (go == null)
+                    {
+                        toRemove.Add(kvp.Key);
+                        continue;
+                    }
+
+                    bool isBoulder = kvp.Key.IndexOf("rock", System.StringComparison.OrdinalIgnoreCase) >= 0;
+                    float clearance = isBoulder ? 2.8f : GetTreeBuildingClearanceRadius(go.name);
+                    if (IsOverlappingAnyStructure(go.transform.position, clearance, footprints))
+                    {
+                        if (Application.isPlaying) Destroy(go);
+                        else DestroyImmediate(go);
+                        toRemove.Add(kvp.Key);
+                    }
+                }
+
+                for (int i = 0; i < toRemove.Count; i++)
+                {
+                    _spawnedClearableNodes.Remove(toRemove[i]);
+                }
+            }
+
+            // Also guard outer slope forest trees near edge structures
+            Transform slopeRoot = transform.Find("[ValleySlopeForest]");
+            if (slopeRoot != null)
+            {
+                for (int i = slopeRoot.childCount - 1; i >= 0; i--)
+                {
+                    Transform child = slopeRoot.GetChild(i);
+                    if (child == null) continue;
+                    float clearance = GetTreeBuildingClearanceRadius(child.name);
+                    if (IsOverlappingAnyStructure(child.position, clearance, footprints))
+                    {
+                        if (Application.isPlaying) Destroy(child.gameObject);
+                        else DestroyImmediate(child.gameObject);
+                    }
+                }
+            }
+        }
+
+        private static float GetTreeBuildingClearanceRadius(string nameOrPrefab)
+        {
+            if (string.IsNullOrEmpty(nameOrPrefab)) return 4.6f;
+            if (nameOrPrefab.IndexOf("akasya", System.StringComparison.OrdinalIgnoreCase) >= 0) return 7.4f;
+            if (nameOrPrefab.IndexOf("Great Ash", System.StringComparison.OrdinalIgnoreCase) >= 0) return 6.6f;
+            if (nameOrPrefab.IndexOf("mese", System.StringComparison.OrdinalIgnoreCase) >= 0) return 5.0f;
+            if (nameOrPrefab.IndexOf("ladin", System.StringComparison.OrdinalIgnoreCase) >= 0) return 4.2f;
+            return 5.2f;
+        }
+
+        private static void GatherStructureFootprints(List<Bounds> outFootprints)
+        {
+            outFootprints.Clear();
+            HashSet<Transform> visited = new HashSet<Transform>();
+
+            void TryAddRoot(Transform rootTf)
+            {
+                if (rootTf == null || !rootTf.gameObject.activeInHierarchy) return;
+                if (!visited.Add(rootTf)) return;
+                if (rootTf.GetComponent<ClearableNatureNode>() != null) return;
+                if (TryComputeStructureBounds(rootTf.gameObject, out Bounds b))
+                {
+                    if (b.size.x >= 1.2f || b.size.z >= 1.2f)
+                    {
+                        outFootprints.Add(b);
+                    }
+                }
+            }
+
+            // 1. All player-built & save-restored buildings (ignore animals, fences, flat paths, soil plots)
+            RemovableStructure[] removables = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < removables.Length; i++)
+            {
+                RemovableStructure rs = removables[i];
+                if (rs == null) continue;
+                string id = rs.StructureId;
+                if (string.IsNullOrEmpty(id)) continue;
+                if (id == "farm_cow" || id == "farm_chicken" || id == "soil_plot" ||
+                    id == "stone_path_tile" || id == "stone_path" ||
+                    id == "fence_post_single" || id == "corner_post" ||
+                    id == "fence_gate_wood" || id == "fence_gate")
+                {
+                    continue;
+                }
+                TryAddRoot(rs.transform);
+            }
+
+            // 2. All production buildings (Fırın, Mandıra, Şeker Değirmeni, Yem Değirmeni)
+            ProductionMachine[] machines = FindObjectsByType<ProductionMachine>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < machines.Length; i++)
+            {
+                if (machines[i] != null) TryAddRoot(FindBuildingRoot(machines[i].transform));
+            }
+
+            // 3. Animal Barns, Chicken Coops & World Stations (Ambar, Tüccar, Sipariş Panosu, Silo)
+            AnimalBarnController[] barns = FindObjectsByType<AnimalBarnController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < barns.Length; i++)
+            {
+                if (barns[i] != null) TryAddRoot(FindBuildingRoot(barns[i].transform));
+            }
+
+            ChickenCoopController[] coops = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < coops.Length; i++)
+            {
+                if (coops[i] != null) TryAddRoot(FindBuildingRoot(coops[i].transform));
+            }
+
+            WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                if (stations[i] != null) TryAddRoot(FindBuildingRoot(stations[i].transform));
+            }
+
+            // 4. Starter [Farmstead] structures (house, barn, etc.)
+            GameObject farmstead = GameObject.Find("[Farmstead]");
+            if (farmstead != null)
+            {
+                for (int i = 0; i < farmstead.transform.childCount; i++)
+                {
+                    Transform child = farmstead.transform.GetChild(i);
+                    if (child == null || !child.gameObject.activeInHierarchy) continue;
+                    string n = child.name;
+                    if (n.IndexOf("Light", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Ground", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Road", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Path", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+                    TryAddRoot(child);
+                }
+            }
+        }
+
+        private static Transform FindBuildingRoot(Transform t)
+        {
+            if (t == null) return null;
+            RemovableStructure rs = t.GetComponentInParent<RemovableStructure>();
+            if (rs != null) return rs.transform;
+
+            Transform cur = t;
+            while (cur.parent != null && cur.parent.name != "[Farmstead]" && cur.parent.name != "[World]")
+            {
+                cur = cur.parent;
+            }
+            return cur;
+        }
+
+        private static bool TryComputeStructureBounds(GameObject go, out Bounds bounds)
+        {
+            bounds = new Bounds();
+            bool hasAny = false;
+            MeshRenderer[] renderers = go.GetComponentsInChildren<MeshRenderer>(false);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                MeshRenderer r = renderers[i];
+                if (r == null || !r.enabled) continue;
+                if (r.GetComponentInParent<ClearableNatureNode>() != null) continue;
+                if (!hasAny) { bounds = r.bounds; hasAny = true; }
+                else bounds.Encapsulate(r.bounds);
+            }
+            return hasAny;
+        }
+
+        private static bool IsOverlappingAnyStructure(Vector3 posXZ, float treeRadius, List<Bounds> footprints)
+        {
+            if (footprints == null || footprints.Count == 0) return false;
+            for (int i = 0; i < footprints.Count; i++)
+            {
+                Bounds b = footprints[i];
+                if (posXZ.x >= b.min.x - treeRadius && posXZ.x <= b.max.x + treeRadius &&
+                    posXZ.z >= b.min.z - treeRadius && posXZ.z <= b.max.z + treeRadius)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static float GetNaturalCustomTreeHeight(string prefabName, System.Random rng, bool isSlope)
+        {
+            if (prefabName.IndexOf("akasya", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return isSlope ? NextRange(rng, 7.8f, 10.6f) : NextRange(rng, 5.8f, 7.6f);
+            }
+            if (prefabName.IndexOf("ladin", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return isSlope ? NextRange(rng, 10.8f, 15.4f) : NextRange(rng, 8.6f, 12.2f);
+            }
+            // Mese (Oak)
+            return isSlope ? NextRange(rng, 8.2f, 11.8f) : NextRange(rng, 6.4f, 8.8f);
         }
 
         private GameObject SpawnRealisticTree(

@@ -69,8 +69,9 @@ namespace FarmASU.Editor
             GameObject[] valley = LoadPrefabs(ThickValleyPrefabPaths);
             GameObject[] hero = LoadPrefabs(HeroPrefabPaths);
             GameObject[] slope = LoadPrefabs(SlopePrefabPaths);
+            GameObject[] customBlender = LoadPrefabs(CustomTreesPrefabSync.CustomTreePrefabPaths);
 
-            if (valley.Length == 0 && hero.Length == 0 && slope.Length == 0)
+            if (valley.Length == 0 && hero.Length == 0 && slope.Length == 0 && customBlender.Length == 0)
             {
                 if (logIfUnchanged)
                 {
@@ -97,16 +98,18 @@ namespace FarmASU.Editor
             bool dirty = created ||
                          !ArraysEqual(cfg.ThickValleyTreePrefabs, valley) ||
                          !ArraysEqual(cfg.HeroTreePrefabs, hero) ||
-                         !ArraysEqual(cfg.SlopeTreePrefabs, slope);
+                         !ArraysEqual(cfg.SlopeTreePrefabs, slope) ||
+                         !ArraysEqual(cfg.CustomBlenderTreePrefabs, customBlender);
 
             if (dirty)
             {
                 cfg.ThickValleyTreePrefabs = valley;
                 cfg.HeroTreePrefabs = hero;
                 cfg.SlopeTreePrefabs = slope;
+                cfg.CustomBlenderTreePrefabs = customBlender;
                 EditorUtility.SetDirty(cfg);
                 AssetDatabase.SaveAssets();
-                Debug.Log($"[ValleyTrees] Synced thick URP trees -> {ConfigAssetPath} (Valley: {valley.Length}, Hero: {hero.Length}, Slope: {slope.Length}).");
+                Debug.Log($"[ValleyTrees] Synced thick URP + custom Blender trees -> {ConfigAssetPath} (Valley: {valley.Length}, Hero: {hero.Length}, Slope: {slope.Length}, Custom: {customBlender.Length}).");
             }
             else if (logIfUnchanged)
             {

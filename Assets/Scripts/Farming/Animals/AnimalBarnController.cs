@@ -109,6 +109,13 @@ namespace FarmASU.Farming.Animals
             _frontDoor = GetComponent<HingedDoorInteractable>();
             _stalls.Clear();
 
+            // Permanently disable any legacy BackDoorInteract on existing barn instances
+            Transform legacyBackDoor = transform.Find("BackDoorInteract");
+            if (legacyBackDoor != null)
+            {
+                legacyBackDoor.gameObject.SetActive(false);
+            }
+
             string[] sides = { "Sol", "Sag" };
             for (int s = 0; s < sides.Length; s++)
             {

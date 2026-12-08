@@ -36,3 +36,7 @@ MonoBehaviour:
   - {fileID: 5503166992987660084, guid: bdb54f87028a0a142825ab3bb011519a, type: 3}
   - {fileID: 5503166992987660084, guid: 16c89684cc110f94fa0d913f5ac4611d, type: 3}
   - {fileID: 5503166992987660084, guid: 09d870b9c6c78ab42b89e0e94120bc08, type: 3}
+  CustomBlenderTreePrefabs:
+  - {fileID: 8795189439296810572, guid: 1a54248f5c46fe0419f7843cd66d743c, type: 3}
+  - {fileID: 8870850509635650932, guid: 9f5888fab0f11714a8a3427ce5aed3ee, type: 3}
+  - {fileID: 779879918394120711, guid: 7604b5b6188640a458e6cbb8df12b914, type: 3}

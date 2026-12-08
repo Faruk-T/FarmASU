@@ -528,12 +528,6 @@ namespace FarmASU.Core
                         expansion.LoadUnlockedZones(saveData.World.UnlockedExpansionZones);
                     }
 
-                    LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();
-                    if (nature != null)
-                    {
-                        nature.LoadClearedNatureIds(saveData.World.ClearedNatureIds);
-                    }
-
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();
                     if (storage != null)
                     {
@@ -556,6 +550,14 @@ namespace FarmASU.Core
                     RestoreFruitTrees(buildMenu, saveData.World.FruitTrees, offlineSeconds);
                     RestoreProductionMachines(buildMenu, saveData.World.ProductionMachines, _itemDatabase, offlineSeconds);
                     RestoreLivestockShelters(buildMenu, saveData.World.LivestockShelters, offlineSeconds);
+
+                    // Restore wild trees AFTER all saved buildings are placed so no tree ever spawns inside a structure!
+                    LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();
+                    if (nature != null)
+                    {
+                        nature.LoadClearedNatureIds(saveData.World.ClearedNatureIds);
+                        nature.ClearOverlappingNatureForAllStructures();
+                    }
                 }
 
                 Debug.Log($"[SaveManager] Full world loaded successfully from: {path}");

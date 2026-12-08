@@ -18,5 +18,8 @@ namespace FarmASU.Environment
 
         [Tooltip("Outer foothill & mountain slope trees (thick Chestnut, Ash, Great Ash & mature Spruce).")]
         public GameObject[] SlopeTreePrefabs = Array.Empty<GameObject>();
+
+        [Tooltip("Custom 1:1 Blender tree prefabs (Akasya, Meşe, Ladin) randomly distributed across the valley & hills.")]
+        public GameObject[] CustomBlenderTreePrefabs = Array.Empty<GameObject>();
     }
 }
