@@ -104,35 +104,54 @@ namespace FarmASU.Core
                 case 2:
                     unlocks = new[]
                     {
-                        "Yeni Ekinler & Bahçe: Mısır, Şeker Kamışı, Kiraz Ağacı",
-                        "Yeni Üretim: Fırın (Ekmek & Elmalı Turta), Yem Değirmeni, Esmer Şeker",
-                        "Yeni Hayvancılık & Arazi: Tavuk Kümesi ve Batı Otlak Genişlemesi",
-                        "Sipariş Panosu: Mısır, Yumurta, Elma ve Elmalı Turta siparişleri açıldı"
+                        "Bölüm 2 — Köy Fırını: Fırın (Ekmek) inşa et ve ilk ekmeğini pişir",
+                        "Tüccar & Aletler: Arpa, Mısır tohumu ve Balta (ağaç kes → Kalas)",
+                        "Tarla & Dekor: Gübre Varili (fazla mahsul → +%50 büyüme), Fener Direği",
+                        "Arazi & Sipariş: 1. Halka parseller ve Arpa/Mısır/Ekmek siparişleri"
                     };
                     break;
                 case 3:
                     unlocks = new[]
                     {
-                        "Yeni Ekin & Reçel: Domates ve Şeker Değirmeni Kiraz Reçeli",
-                        "Yeni Üretim: Mandıra (Krema), Mısır Ekmeği, Beyaz Şeker",
-                        "Yeni Hayvancılık & Arazi: İnek Ahırı ve Kuzey Vadi Genişlemesi (+8 Parsel)",
-                        "Sipariş Panosu: Süt, Krema, Kiraz ve Kiraz Reçeli siparişleri açıldı"
+                        "Bölüm 3 — Kümes & Bahçe: Tavuk Kümesi ve gezen 3D Tavuklar açıldı",
+                        "Yeni Üretim: Yem Değirmeni (Tavuk Yemi), Mısır Ekmeği & Elmalı Turta",
+                        "Bahçe & Aletler: Elma Ağacı fidanı, Sulama Yalağı ve Kazma (Civata)",
+                        "Arazi & Sipariş: Köşe parseller ve Yumurta/Elma/Turta siparişleri"
                     };
                     break;
                 case 4:
                     unlocks = new[]
                     {
-                        "Yeni Üretim: Tereyağı, Peynir, Kurabiye ve Şeker Şurubu",
-                        "Yeni Hayvancılık: Koyun Ağılı ve Yün Üretimi",
-                        "Sipariş Panosu: Yüksek kazançlı Peynir & Kurabiye siparişleri açıldı"
+                        "Bölüm 4 — Büyük Ahır: 6 bölmeli Hayvan Ahırı ve Holstein İnek açıldı",
+                        "Yeni Ekin & Yem: Domates, Şeker Kamışı tohumları ve İnek Yemi",
+                        "Modern Tarım: Otomatik Sulama Fıskiyesi (3.6m etki alanı)",
+                        "Arazi & Sipariş: 2. Halka Orta Orman ve Süt/Domates siparişleri"
+                    };
+                    break;
+                case 5:
+                    unlocks = new[]
+                    {
+                        "Bölüm 5 — Mandıra & Şeker: Mandıra (Krema & Tereyağı) açıldı",
+                        "Yeni Üretim: Şeker Değirmeni (Esmer & Beyaz Şeker) ve Kurabiye",
+                        "Bahçe & Mağaza: Kiraz Ağacı fidanı ve Çilek açıldı",
+                        "Arazi & Sipariş: 3. Halka Geniş Koru ve tatlı/süt siparişleri"
+                    };
+                    break;
+                case 6:
+                    unlocks = new[]
+                    {
+                        "Bölüm 6 — Vadinin Ustası: Peynir, Kiraz Reçeli ve Şeker Şurubu",
+                        "Yem & Ticaret: Koyun Yemi ve Tüccar'da Yün açıldı",
+                        "Arazi Genişleme: 4. Halka Dağ Eteği Ovaları artık satın alınabilir",
+                        "Sipariş Panosu: En yüksek kazançlı gurme köy siparişleri aktif"
                     };
                     break;
                 default:
                     unlocks = new[]
                     {
                         $"Çiftlik Kapasitesi Arttı: Toplam {newPlots} tarla parseli",
-                        $"Usta Çiftçi Ödülü: +{goldBonus}g Altın kasana eklendi",
-                        "Sipariş Panosu: Tüm büyük köy siparişleri aktif"
+                        $"Vadinin Ustası Ödülü: +{goldBonus}g Altın kasana eklendi",
+                        "Tüm üretim binaları, hayvanlar ve gurme köy siparişleri aktif"
                     };
                     break;
             }

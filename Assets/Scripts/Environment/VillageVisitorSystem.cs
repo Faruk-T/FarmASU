@@ -728,31 +728,42 @@ namespace FarmASU.Environment
         {
             List<(string, string, int, int, int)> pool = new List<(string, string, int, int, int)>
             {
-                ("wheat", "Buğday", 14, 2, 4),
-                ("barley", "Arpa", 16, 2, 3)
+                ("wheat", "Buğday", 14, 2, 4)
             };
 
             if (level >= 2)
             {
+                pool.Add(("barley", "Arpa", 16, 2, 3));
                 pool.Add(("corn", "Mısır", 22, 2, 3));
-                pool.Add(("egg", "Yumurta", 24, 2, 3));
                 pool.Add(("bread", "Ekmek", 34, 1, 2));
-                pool.Add(("apple", "Elma", 22, 2, 3));
-                pool.Add(("apple_pie", "Elmalı Turta", 118, 1, 1));
             }
             if (level >= 3)
             {
-                pool.Add(("tomato", "Domates", 28, 2, 3));
-                pool.Add(("cow_milk", "İnek Sütü", 38, 1, 2));
-                pool.Add(("cream", "Krema", 60, 1, 2));
-                pool.Add(("cherry", "Kiraz", 30, 2, 3));
-                pool.Add(("cherry_jam", "Kiraz Reçeli", 150, 1, 1));
+                pool.Add(("egg", "Yumurta", 24, 2, 3));
+                pool.Add(("apple", "Elma", 22, 2, 3));
+                pool.Add(("cornbread", "Mısır Ekmeği", 72, 1, 2));
+                pool.Add(("apple_pie", "Elmalı Turta", 118, 1, 1));
             }
             if (level >= 4)
             {
-                pool.Add(("cheese", "Peynir", 148, 1, 1));
+                pool.Add(("tomato", "Domates", 28, 2, 3));
+                pool.Add(("sugarcane", "Şeker Kamışı", 24, 2, 3));
+                pool.Add(("cow_milk", "İnek Sütü", 38, 1, 2));
+            }
+            if (level >= 5)
+            {
+                pool.Add(("cream", "Krema", 60, 1, 2));
                 pool.Add(("butter", "Tereyağı", 102, 1, 2));
+                pool.Add(("brown_sugar", "Esmer Şeker", 42, 1, 2));
+                pool.Add(("white_sugar", "Beyaz Şeker", 75, 1, 2));
+                pool.Add(("cherry", "Kiraz", 30, 2, 3));
                 pool.Add(("cookie", "Kurabiye", 105, 1, 2));
+            }
+            if (level >= 6)
+            {
+                pool.Add(("cheese", "Peynir", 148, 1, 1));
+                pool.Add(("cherry_jam", "Kiraz Reçeli", 150, 1, 1));
+                pool.Add(("syrup", "Şurup", 122, 1, 1));
             }
 
             return pool[UnityEngine.Random.Range(0, pool.Count)];

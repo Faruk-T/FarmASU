@@ -395,10 +395,10 @@ namespace FarmASU.Farming
                 CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
                 if (seedCrop != null)
                 {
-                    FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
-                    if (!GameTestMode.UnlimitedResources && prog != null && !prog.IsLevelUnlocked(seedCrop.UnlockLevel))
+                    int reqCropLvl = FarmStoryProgression.GetCropUnlockLevel(seedCrop.CropId, seedCrop.UnlockLevel);
+                    if (!FarmStoryProgression.IsUnlocked(reqCropLvl))
                     {
-                        ToastNotificationUI.Show($"{seedCrop.DisplayName} için Seviye {seedCrop.UnlockLevel} gerekli!", ToastType.Warning);
+                        ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(seedCrop.DisplayName, reqCropLvl), ToastType.Warning);
                         return;
                     }
 

@@ -54,6 +54,7 @@ namespace FarmASU.UI
             public bool AlignToSlope;
             public GameObject StructurePrefab;
             [NonSerialized] public bool IsUserAddedModel;
+            [NonSerialized] public int UnlockLevel = 1;
         }
 
         [Serializable]
@@ -189,6 +190,12 @@ namespace FarmASU.UI
             {
                 ClockAndGoldHUD.Instance.OnGoldChanged += HandleGoldChanged;
             }
+
+            FarmProgressionManager prog = FarmProgressionManager.EnsureInstance();
+            if (prog != null)
+            {
+                prog.OnLevelUp += HandleFarmLevelUp;
+            }
         }
 
         private void OnDestroy()
@@ -206,6 +213,11 @@ namespace FarmASU.UI
             if (ClockAndGoldHUD.Instance != null)
             {
                 ClockAndGoldHUD.Instance.OnGoldChanged -= HandleGoldChanged;
+            }
+
+            if (FarmProgressionManager.Instance != null)
+            {
+                FarmProgressionManager.Instance.OnLevelUp -= HandleFarmLevelUp;
             }
 
             DestroyGhostPreview();
@@ -508,6 +520,24 @@ namespace FarmASU.UI
                         _filteredItems.Add(it);
                     }
                 }
+
+                // Story progression sort: unlocked items first (ascending UnlockLevel, custom Blender models up front),
+                // followed by upcoming locked items sorted by UnlockLevel so the player sees what unlocks next!
+                _filteredItems.Sort((a, b) =>
+                {
+                    bool aLocked = !IsBuildItemUnlocked(a);
+                    bool bLocked = !IsBuildItemUnlocked(b);
+                    int lockCmp = aLocked.CompareTo(bLocked);
+                    if (lockCmp != 0) return lockCmp;
+
+                    int lvlCmp = Mathf.Max(1, a.UnlockLevel).CompareTo(Mathf.Max(1, b.UnlockLevel));
+                    if (lvlCmp != 0) return lvlCmp;
+
+                    int customCmp = b.IsUserAddedModel.CompareTo(a.IsUserAddedModel);
+                    if (customCmp != 0) return customCmp;
+
+                    return a.GoldCost.CompareTo(b.GoldCost);
+                });
             }
 
             if (_cardSlots == null) return;
@@ -538,30 +568,52 @@ namespace FarmASU.UI
                     card.IconImage.sprite = def.Icon;
                 }
 
-                bool affordable = CanAfford(def);
+                bool unlocked = IsBuildItemUnlocked(def);
+                bool affordable = unlocked && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
+
+                if (card.IconImage != null)
+                {
+                    card.IconImage.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                }
 
                 if (card.CardBackground != null)
                 {
-                    if (selected) card.CardBackground.color = new Color32(255, 232, 168, 255);
+                    if (!unlocked) card.CardBackground.color = new Color32(148, 134, 118, 225);
+                    else if (selected) card.CardBackground.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) card.CardBackground.color = new Color32(215, 195, 175, 210);
                     else card.CardBackground.color = Color.white;
                 }
 
-                int invCost = string.IsNullOrEmpty(def.InventoryItemId) ? 0 : def.InventoryItemCost;
-                if (invCost > 0)
+                if (!unlocked)
                 {
-                    SetCostBadge(card.WoodCostGroup, card.WoodCostText, invCost, "x{0}", HasInventoryItem(def.InventoryItemId, invCost));
-                    SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
-                    SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                    SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                    SetCostBadge(card.WoodCostGroup, card.WoodCostText, 0, "x{0}", true);
+                    SetCostBadge(card.StoneCostGroup, card.StoneCostText, 0, "x{0}", true);
+                    SetCostBadge(card.WheatCostGroup, card.WheatCostText, 0, "x{0}", true);
+                    if (card.GoldCostGroup != null) card.GoldCostGroup.SetActive(true);
+                    if (card.GoldCostText != null)
+                    {
+                        card.GoldCostText.text = $"Sv.{def.UnlockLevel}";
+                        card.GoldCostText.color = new Color32(255, 198, 112, 255);
+                    }
                 }
                 else
                 {
-                    SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
-                    SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
-                    SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                    SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                    int invCost = string.IsNullOrEmpty(def.InventoryItemId) ? 0 : def.InventoryItemCost;
+                    if (invCost > 0)
+                    {
+                        SetCostBadge(card.WoodCostGroup, card.WoodCostText, invCost, "x{0}", HasInventoryItem(def.InventoryItemId, invCost));
+                        SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
+                        SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                    }
+                    else
+                    {
+                        SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
+                        SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
+                        SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                    }
                 }
             }
 
@@ -737,13 +789,34 @@ namespace FarmASU.UI
             SelectBuildItem(clicked);
         }
 
+        private void HandleFarmLevelUp(int newLevel, int newMaxPlots)
+        {
+            RefreshCards();
+            if (IsCatalogOpen) RefreshCatalogGrid();
+        }
+
+        private bool IsBuildItemUnlocked(BuildItemDef def)
+        {
+            if (def == null) return false;
+            if (GameTestMode.UnlimitedResources) return true;
+            if (HasPackedStructureItem(def.Id)) return true; // Always allow re-placing an already-owned packed item
+            int req = Mathf.Max(1, def.UnlockLevel);
+            return FarmStoryProgression.IsUnlocked(req);
+        }
+
         private void SelectBuildItem(BuildItemDef item)
         {
             if (item == null) return;
 
+            if (!IsBuildItemUnlocked(item))
+            {
+                ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(item.DisplayName, item.UnlockLevel), ToastType.Warning);
+                return;
+            }
+
             if (!CanAfford(item))
             {
-                ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
+                ToastNotificationUI.Show("Yetersiz altın veya envanterde eşya yok!", ToastType.Warning);
                 return;
             }
 
@@ -2151,18 +2224,33 @@ namespace FarmASU.UI
                     slot.NameText.text = def.DisplayName;
                 }
 
-                bool affordable = CanAfford(def);
+                bool unlocked = IsBuildItemUnlocked(def);
+                bool affordable = unlocked && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
+
+                if (slot.Icon != null)
+                {
+                    slot.Icon.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                }
 
                 if (slot.CostText != null)
                 {
-                    slot.CostText.text = BuildCompactCostLabel(def);
-                    slot.CostText.color = affordable ? new Color32(236, 224, 184, 255) : new Color32(255, 130, 115, 255);
+                    if (!unlocked)
+                    {
+                        slot.CostText.text = $"KİLİTLİ • Sv.{def.UnlockLevel}";
+                        slot.CostText.color = new Color32(255, 198, 112, 255);
+                    }
+                    else
+                    {
+                        slot.CostText.text = BuildCompactCostLabel(def);
+                        slot.CostText.color = affordable ? new Color32(236, 224, 184, 255) : new Color32(255, 130, 115, 255);
+                    }
                 }
 
                 if (slot.Background != null)
                 {
-                    if (selected) slot.Background.color = new Color32(255, 232, 168, 255);
+                    if (!unlocked) slot.Background.color = new Color32(148, 134, 118, 225);
+                    else if (selected) slot.Background.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) slot.Background.color = new Color32(205, 185, 165, 220);
                     else slot.Background.color = Color.white;
                 }
@@ -2505,6 +2593,7 @@ namespace FarmASU.UI
                 def.WoodCost = 0;
                 def.StoneCost = 0;
                 def.WheatCost = 0;
+                def.UnlockLevel = FarmStoryProgression.GetBuildItemUnlockLevel(def.Id);
 
                 switch (def.Id)
                 {
