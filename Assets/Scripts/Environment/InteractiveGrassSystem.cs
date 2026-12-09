@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.Player;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -539,6 +540,16 @@ namespace FarmASU.Environment
                 if (id == "fence_post_single" || id == "corner_post" || id == "fence_gate_wood" ||
                     id == "fence_gate" || id == "stone_wall" || id == "lantern_post_iron" ||
                     id == "lantern_post" || id == "stone_path_tile" || id == "stone_path")
+                {
+                    continue;
+                }
+
+                // Never punch grass cutout holes under living creatures (chickens, cows, sheep):
+                // they bend the grass dynamically via GPU interaction instead of erasing it!
+                if (id == "farm_chicken" || id == "farm_cow" || id == "farm_sheep" ||
+                    s.GetComponent<FarmAnimalWanderer>() != null ||
+                    s.GetComponent<ChickenCoopAI>() != null ||
+                    s.GetComponent<CowBarnAI>() != null)
                 {
                     continue;
                 }
