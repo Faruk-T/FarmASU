@@ -211,6 +211,37 @@ namespace FarmASU.Farming.Animals
             return false;
         }
 
+        public void OpenFrontDoor()
+        {
+            EnsureScanned();
+            if (_frontDoor != null) _frontDoor.SetOpen(true);
+        }
+
+        public void OpenStallGate(int stallIndex)
+        {
+            EnsureScanned();
+            if (stallIndex < 0 || stallIndex >= _stalls.Count) return;
+            if (_stalls[stallIndex].GateDoor != null) _stalls[stallIndex].GateDoor.SetOpen(true);
+        }
+
+        public void OpenFirstFreeStallGate()
+        {
+            EnsureScanned();
+            PruneDeadOccupants();
+            for (int i = 0; i < _stalls.Count; i++)
+            {
+                if (_stalls[i].IsOccupied) continue;
+                if (_stalls[i].IsGateOpen) return;
+            }
+
+            for (int i = 0; i < _stalls.Count; i++)
+            {
+                if (_stalls[i].IsOccupied) continue;
+                if (_stalls[i].GateDoor != null) _stalls[i].GateDoor.SetOpen(true);
+                return;
+            }
+        }
+
         public bool IsStallGateOpen(int stallIndex)
         {
             EnsureScanned();

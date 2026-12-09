@@ -108,7 +108,7 @@ namespace FarmASU.Core
 
             // Chapter 4 (Sv.4 — Büyük Ahır & Süt)
             new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "[B] Hayvanlar'dan 6 bölmeli Hayvan Ahırı kur",         1, 220, 45),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] Hayvanlar'dan 1 İnek yerleştir ([E] Ahıra Gönder)",1, 160, 45),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] Hayvanlar'dan 1 İnek yerleştir. Otlar, sütü dolunca ahıra girer.",1, 160, 45),
             new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "[B] Tarla'dan Fıskiye kur veya İnek sütü sağ",         1, 180, 50),
 
             // Chapter 5 (Sv.5 — Mandıra & Şeker Değirmeni)

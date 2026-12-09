@@ -5,12 +5,8 @@ using UnityEngine;
 namespace FarmASU.Farming.Animals
 {
     /// <summary>
-    /// Interactive Cow AI & Barn Routing controller:
-    /// - Pressing [E] on the cow opens CowInteractionMenuUI ("Ahıra Gönder" / "Dışarı Çıkar" / "Besle - Süt Sağ").
-    /// - When commanded to go to the barn, walks to the Animal Barn entrance ramp, waits if the main door is closed,
-    ///   walks inside when open, and ONLY enters an interior stall whose stall gate is genuinely OPEN!
-    ///   If all free stall gates are closed, waits in the central aisle until the player opens a stall gate.
-    /// - Tells CowProceduralAnimator when the cow is outdoors on grass so periodic ground-grazing animations play.
+    /// Cow pasture loop. She grazes outside until milk is ready, walks into the barn
+    /// on her own, waits to be milked, then returns to the pasture and starts again.
     /// </summary>
     public class CowBarnAI : MonoBehaviour, IInteractable
     {
@@ -78,23 +74,25 @@ namespace FarmASU.Farming.Animals
                     case CowState.InsideStall: return "Ahır bölmesinde";
                     case CowState.ExitStallToAisle:
                     case CowState.ExitDownRamp: return "Otlak alanına çıkıyor...";
-                    default: return IsInsideBarn ? "Ahırın içinde" : "Dışarıda otlakta";
+                    default: return _milkPen != null && _milkPen.ProducingCount > 0
+                        ? "Dışarıda otluyor, süt doluyor"
+                        : "Dışarıda otlakta";
                 }
             }
         }
 
-        public string InteractionPrompt
+        public string InteractionPrompt =>
+            CanInteract(null) ? "İnek — Sütü Sağ" : string.Empty;
+
+        public bool CanInteract(GameObject interactor)
         {
-            get
-            {
-                if (_milkPen != null && _milkPen.ReadyCount > 0)
-                {
-                    return "İnek — Etkileşim (Süt Hazır • Ahıra Gönder)";
-                }
-                return IsInsideBarn
-                    ? "İnek — Etkileşim (Dışarı Çıkar • Besle/Sağ)"
-                    : "İnek — Etkileşim (Ahıra Gönder • Besle/Sağ)";
-            }
+            return _state == CowState.InsideStall && _milkPen != null && _milkPen.ReadyCount > 0;
+        }
+
+        public void Interact(GameObject interactor)
+        {
+            if (!CanInteract(interactor)) return;
+            TriggerMilkOnly();
         }
 
         private void Awake()
@@ -144,13 +142,6 @@ namespace FarmASU.Farming.Animals
             }
         }
 
-        public bool CanInteract(GameObject interactor) => true;
-
-        public void Interact(GameObject interactor)
-        {
-            CowInteractionMenuUI.OpenFor(this);
-        }
-
         /// <summary>
         /// Commands an outdoor (or aisle-standing) cow to walk to the nearest Animal Barn and enter an OPEN stall.
         /// </summary>
@@ -165,6 +156,8 @@ namespace FarmASU.Farming.Animals
             }
 
             _targetBarn = barn;
+            barn.OpenFrontDoor();
+            barn.OpenFirstFreeStallGate();
             SetWanderEnabled(false);
             _animator?.SetAllowOutdoorGrazing(false);
 
@@ -177,7 +170,8 @@ namespace FarmASU.Farming.Animals
 
             _state = CowState.WalkToBarnRamp;
             _stateTimer = 45f;
-            ToastNotificationUI.Show("İnek ahıra doğru yürüyor...", ToastType.Info);
+            GetComponent<CowVoice>()?.PlayMoo();
+            ToastNotificationUI.Show("Süt hazır. İnek ahıra giriyor.", ToastType.Info);
             return true;
         }
 
@@ -199,6 +193,9 @@ namespace FarmASU.Farming.Animals
             }
 
             int stallIdx = _reservedStallIndex >= 0 ? _reservedStallIndex : _targetBarn.DetectCurrentStallIndex(transform.position);
+            _targetBarn.OpenFrontDoor();
+            if (stallIdx >= 0) _targetBarn.OpenStallGate(stallIdx);
+
             if (stallIdx >= 0 && !_targetBarn.IsStallGateOpen(stallIdx))
             {
                 ToastNotificationUI.Show("İneğin çıkması için önce bölme kapısını aç!", ToastType.Warning);
@@ -279,7 +276,7 @@ namespace FarmASU.Farming.Animals
             }
             else if (_milkPen.HungryCount > 0)
             {
-                ToastNotificationUI.Show("Sağmak için önce ineği İnek Yemi ile beslemelisin!", ToastType.Warning);
+                ToastNotificationUI.Show("İnek henüz sağılacak kadar süt biriktirmedi. Otlaması gerekiyor.", ToastType.Info);
             }
             else
             {
@@ -294,6 +291,7 @@ namespace FarmASU.Farming.Animals
 
             if (_reminderCooldown > 0f) _reminderCooldown -= Time.deltaTime;
             SyncAnimatorGrazingEligibility();
+            RunPastureCycle();
 
             if (_state == CowState.OutdoorFree || _state == CowState.InsideStall)
             {
@@ -319,17 +317,14 @@ namespace FarmASU.Farming.Animals
                         }
                         else
                         {
+                            _targetBarn.OpenFrontDoor();
                             _state = CowState.WaitAtFrontDoor;
-                            if (_reminderCooldown <= 0f)
-                            {
-                                ToastNotificationUI.Show("Ahırın ana kapısı kapalı! İneğin girmesi için ahır kapısını aç.", ToastType.Warning);
-                                _reminderCooldown = 6f;
-                            }
                         }
                     }
                     break;
 
                 case CowState.WaitAtFrontDoor:
+                    _targetBarn.OpenFrontDoor();
                     FacePoint(_targetBarn.RampTopDoorWorldPos, Time.deltaTime * 4f);
                     if (_targetBarn.IsFrontDoorOpen)
                     {
@@ -342,6 +337,7 @@ namespace FarmASU.Farming.Animals
                     // If front door gets closed before entering doorway, pause at ramp bottom!
                     if (!_targetBarn.IsFrontDoorOpen && !_targetBarn.IsPointInsideBarn(transform.position))
                     {
+                        _targetBarn.OpenFrontDoor();
                         _state = CowState.WaitAtFrontDoor;
                         return;
                     }
@@ -353,7 +349,7 @@ namespace FarmASU.Farming.Animals
                     break;
 
                 case CowState.WaitForOpenStall:
-                    // Poll cleanly until player opens ANY unoccupied stall gate!
+                    _targetBarn.OpenFirstFreeStallGate();
                     if (_targetBarn.TryFindOpenAvailableStall(this, out int openIdx))
                     {
                         _reservedStallIndex = openIdx;
@@ -366,10 +362,7 @@ namespace FarmASU.Farming.Animals
                     // Strict gate check: if player closed this stall gate while cow was walking down aisle, stop & wait!
                     if (!_targetBarn.IsStallGateOpen(_reservedStallIndex))
                     {
-                        _targetBarn.ReleaseStall(this);
-                        _reservedStallIndex = -1;
-                        TryEnterAnOpenStallOrWait(showToast: true);
-                        return;
+                        _targetBarn.OpenStallGate(_reservedStallIndex);
                     }
                     _stateTimer -= Time.deltaTime;
                     Vector3 aislePt = _targetBarn.GetStallAisleApproachWorldPos(_reservedStallIndex);
@@ -397,10 +390,7 @@ namespace FarmASU.Farming.Animals
                         new Vector2(stallCenter.x, stallCenter.z));
                     if (distToCenter > 1.05f && !_targetBarn.IsStallGateOpen(_reservedStallIndex))
                     {
-                        _targetBarn.ReleaseStall(this);
-                        _reservedStallIndex = -1;
-                        TryEnterAnOpenStallOrWait(showToast: true);
-                        return;
+                        _targetBarn.OpenStallGate(_reservedStallIndex);
                     }
 
                     _stateTimer -= Time.deltaTime;
@@ -410,16 +400,14 @@ namespace FarmASU.Farming.Animals
                         SetWanderEnabled(true);
                         _wanderer?.Configure(0.55f, 0.38f);
                         _wanderer?.ResetHomeToCurrentPosition();
-                        ToastNotificationUI.Show("İnek açık bölmeye yerleşti! İstersen bölme kapısını kapatabilirsin.", ToastType.Success);
+                        ToastNotificationUI.Show("İnek ahırda. Sütünü sağabilirsin.", ToastType.Success);
                     }
                     break;
 
                 case CowState.ExitStallToAisle:
                     if (_reservedStallIndex >= 0 && !_targetBarn.IsStallGateOpen(_reservedStallIndex))
                     {
-                        _state = CowState.InsideStall;
-                        SetWanderEnabled(true);
-                        return;
+                        _targetBarn.OpenStallGate(_reservedStallIndex);
                     }
                     _stateTimer -= Time.deltaTime;
                     Vector3 exitAisle = _targetBarn.GetStallAisleApproachWorldPos(_reservedStallIndex);
@@ -435,9 +423,7 @@ namespace FarmASU.Farming.Animals
                 case CowState.ExitDownRamp:
                     if (!_targetBarn.IsFrontDoorOpen && _targetBarn.IsPointInsideBarn(transform.position))
                     {
-                        _state = CowState.WaitForOpenStall;
-                        ToastNotificationUI.Show("Ahırın ana kapısı kapandı! İnek çıkmak için kapının açılmasını bekliyor.", ToastType.Warning);
-                        return;
+                        _targetBarn.OpenFrontDoor();
                     }
                     _stateTimer -= Time.deltaTime;
                     if (MoveToward(_targetBarn.YardOutsideWorldPos, _walkSpeed, 0.45f) || _stateTimer <= 0f)
@@ -448,8 +434,28 @@ namespace FarmASU.Farming.Animals
             }
         }
 
+        private void RunPastureCycle()
+        {
+            ResolveComponents();
+            if (_milkPen == null) return;
+
+            if (_state == CowState.OutdoorFree)
+            {
+                _milkPen.BeginPastureProduction();
+                if (_milkPen.ReadyCount > 0 && _reminderCooldown <= 0f && !CommandSendToBarn())
+                {
+                    _reminderCooldown = 8f;
+                }
+            }
+            else if (_state == CowState.InsideStall && _milkPen.ReadyCount <= 0)
+            {
+                CommandExitBarn();
+            }
+        }
+
         private void TryEnterAnOpenStallOrWait(bool showToast)
         {
+            _targetBarn.OpenFirstFreeStallGate();
             if (_targetBarn.TryFindOpenAvailableStall(this, out int openIdx))
             {
                 _reservedStallIndex = openIdx;

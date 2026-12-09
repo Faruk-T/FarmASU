@@ -20,13 +20,13 @@ namespace FarmASU.Farming.Animals
 
         private void Awake()
         {
-            _bell = CreateSource(loop: true, pitch: Random.Range(0.96f, 1.05f));
-            _moo = CreateSource(loop: false, pitch: Random.Range(0.93f, 1.07f));
+            _bell = CreateSource(loop: true, pitch: Random.Range(0.96f, 1.05f), volume: 0f);
+            _moo = CreateSource(loop: false, pitch: Random.Range(0.93f, 1.07f), volume: 1f);
             _lastPos = transform.position;
-            _nextMooTime = Time.time + Random.Range(8f, 24f);
+            _nextMooTime = Time.time + Random.Range(4f, 9f);
         }
 
-        private AudioSource CreateSource(bool loop, float pitch)
+        private AudioSource CreateSource(bool loop, float pitch, float volume)
         {
             AudioSource source = gameObject.AddComponent<AudioSource>();
             source.playOnAwake = false;
@@ -39,8 +39,17 @@ namespace FarmASU.Farming.Animals
             source.spread = 25f;
             source.priority = 64;
             source.pitch = pitch;
-            source.volume = 0f;
+            source.volume = volume;
             return source;
+        }
+
+        public void PlayMoo()
+        {
+            if (_moo == null || _moo.clip == null) return;
+            if (!ListenerWithin(HearDistance)) return;
+            _moo.volume = 1f;
+            _moo.PlayOneShot(_moo.clip, 1f);
+            _nextMooTime = Time.time + Random.Range(12f, 22f);
         }
 
         private void Start()
@@ -72,11 +81,11 @@ namespace FarmASU.Farming.Animals
             }
 
             if (_moo.clip == null || Time.time < _nextMooTime) return;
-
-            _nextMooTime = Time.time + Random.Range(20f, 48f);
-            if (Random.value < 0.4f) return;
             if (!ListenerWithin(HearDistance)) return;
-            _moo.PlayOneShot(_moo.clip, 0.85f);
+
+            _nextMooTime = Time.time + Random.Range(12f, 24f);
+            _moo.volume = 1f;
+            _moo.PlayOneShot(_moo.clip, 1f);
         }
 
         private bool ListenerWithin(float distance)

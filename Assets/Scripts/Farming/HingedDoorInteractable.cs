@@ -49,7 +49,12 @@ namespace FarmASU.Farming
         public void Interact(GameObject interactor)
         {
             if (!CanInteract(interactor)) return;
-            _isOpen = !_isOpen;
+            SetOpen(!_isOpen);
+        }
+
+        public void SetOpen(bool open)
+        {
+            _isOpen = open;
             ApplyBlockerState();
         }
 
