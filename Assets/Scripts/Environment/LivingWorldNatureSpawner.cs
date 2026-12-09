@@ -318,10 +318,10 @@ namespace FarmASU.Environment
             ValleyTreeAssetConfig cfg = Resources.Load<ValleyTreeAssetConfig>(TreeConfigResourcePath);
             if (cfg != null)
             {
-                _valleyTreePrefabs = FilterValidPrefabs(cfg.ThickValleyTreePrefabs);
-                _heroTreePrefabs = FilterValidPrefabs(cfg.HeroTreePrefabs);
-                _slopeTreePrefabs = FilterValidPrefabs(cfg.SlopeTreePrefabs);
-                _customBlenderTreePrefabs = FilterValidPrefabs(cfg.CustomBlenderTreePrefabs);
+                _valleyTreePrefabs = FilterRealisticOnlyPrefabs(cfg.ThickValleyTreePrefabs);
+                _heroTreePrefabs = FilterRealisticOnlyPrefabs(cfg.HeroTreePrefabs);
+                _slopeTreePrefabs = FilterRealisticOnlyPrefabs(cfg.SlopeTreePrefabs);
+                _customBlenderTreePrefabs = System.Array.Empty<GameObject>();
             }
 
 #if UNITY_EDITOR
@@ -329,16 +329,14 @@ namespace FarmASU.Environment
             {
                 _valleyTreePrefabs = LoadEditorPrefabs(new[]
                 {
-                    "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 5.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 6.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 7.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 8.prefab",
-                    "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 5.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 6.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 7.prefab",
                     "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 8.prefab",
-                    "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 5.prefab",
-                    "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 8.prefab"
+                    "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 7.prefab",
+                    "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 8.prefab"
                 });
             }
             if (_heroTreePrefabs == null || _heroTreePrefabs.Length == 0)
@@ -364,16 +362,29 @@ namespace FarmASU.Environment
                     "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 9.prefab"
                 });
             }
-            if (_customBlenderTreePrefabs == null || _customBlenderTreePrefabs.Length == 0)
-            {
-                _customBlenderTreePrefabs = LoadEditorPrefabs(new[]
-                {
-                    "Assets/Prefabs/Environment/tree_akasya.prefab",
-                    "Assets/Prefabs/Environment/tree_mese.prefab",
-                    "Assets/Prefabs/Environment/tree_ladin.prefab"
-                });
-            }
 #endif
+        }
+
+        private static GameObject[] FilterRealisticOnlyPrefabs(GameObject[] input)
+        {
+            if (input == null || input.Length == 0) return System.Array.Empty<GameObject>();
+            List<GameObject> list = new List<GameObject>(input.Length);
+            for (int i = 0; i < input.Length; i++)
+            {
+                GameObject p = input[i];
+                if (p == null) continue;
+                string n = p.name;
+                // Exclude droopy Weeping Willow & stylized Blender trees so only Chestnut, Ash & Spruce spawn
+                if (n.IndexOf("Willow", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("akasya", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("mese", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    n.IndexOf("ladin", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+                list.Add(p);
+            }
+            return list.ToArray();
         }
 
         private static GameObject[] FilterValidPrefabs(GameObject[] input)
