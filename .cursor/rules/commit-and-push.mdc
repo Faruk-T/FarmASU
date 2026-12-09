@@ -1,0 +1,11 @@
+---
+description: Commit and push FarmASU work after every change
+alwaysApply: true
+---
+
+After each user request that changes FarmASU files, commit those changes and push them to origin before finishing. This is standing project policy.
+
+- Include only files that belong to the work just done. Leave Unity noise, unrelated scene or material drift, secrets, and "New Unity Project/" unstaged.
+- If there is nothing new to commit, do not make an empty commit.
+- Fetch origin first. If origin/main has new teammate commits, merge them without dropping NPCs, villagers, journal, or quests, then push.
+- Do not force-push. Do not skip hooks.

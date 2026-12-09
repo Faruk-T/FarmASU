@@ -35,6 +35,8 @@ namespace FarmASU.Core
             LevelUpCelebrationUI.EnsureCreated();
             FarmAudioAndVfxFeedback.EnsureInstance();
             WeatherManager.EnsureInstance();
+            ValleyBirdFlock.EnsureInstance();
+            ValleyBirdsong.EnsureInstance();
             DayNightAtmosphereController.EnsureInstance();
             LivingWorldNatureSpawner.EnsureInstance();
             InteractiveGrassSystem.EnsureInstance();

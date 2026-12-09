@@ -102,6 +102,10 @@ namespace FarmASU.Farming.Animals
             _wanderer = GetComponent<FarmAnimalWanderer>();
             _animator = GetComponent<CowProceduralAnimator>();
             _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
+            if (GetComponent<CowVoice>() == null)
+            {
+                gameObject.AddComponent<CowVoice>();
+            }
         }
 
         private void Start()

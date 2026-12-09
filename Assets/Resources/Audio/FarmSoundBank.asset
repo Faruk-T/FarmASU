@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4c8e1a7b0d2f49e6a3b5c7d9e1f20384, type: 3}
+  m_Name: FarmSoundBank
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Core.FarmSoundBank
+  birdsong: {fileID: 8300000, guid: 5e471dacfd922d94daead9c8f7bc7e20, type: 3}
+  cowMoo: {fileID: 8300000, guid: 86119e6790e544247892b7c8ffedaf0c, type: 3}
+  cowBell: {fileID: 8300000, guid: ee8facab7d728b34b9170ce7edd754a4, type: 3}
