@@ -196,6 +196,25 @@ namespace FarmASU.Farming.Animals
             }
         }
 
+        /// <summary>
+        /// Pasture grazing fills milk. Hungry slots start producing without a feed item.
+        /// </summary>
+        public int BeginPastureProduction()
+        {
+            if (_animalDefinition == null) return 0;
+            int started = 0;
+            for (int i = 0; i < _animals.Count; i++)
+            {
+                if (_animals[i].State != AnimalState.Hungry) continue;
+                _animals[i].State = AnimalState.Producing;
+                _animals[i].ElapsedSeconds = 0f;
+                started++;
+            }
+
+            if (started > 0) OnPenChanged?.Invoke(this);
+            return started;
+        }
+
         public int FeedAllHungry(InventoryController inv, FarmStorageManager storage)
         {
             if (_animalDefinition == null) return 0;

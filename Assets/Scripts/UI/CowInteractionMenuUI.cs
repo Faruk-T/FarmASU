@@ -15,9 +15,8 @@ namespace FarmASU.UI
     /// - Warm cream parchment body with delicate corner curls & cow-on-pasture status pill
     /// - 4 sculpted beveled buttons:
     ///     1. Meadow Green: [Barn] Ahıra Gönder / Ahırdan Dışarı Çıkar
-    ///     2. Golden Amber: [Feed Sack] Besle (İnek Yemi)
-    ///     3. Golden Amber: [Milk Churn] Sağ
-    ///     4. Terracotta:   Kapat
+    ///     2. Golden Amber: [Milk Churn] Sağ
+    ///     3. Terracotta:   Kapat
     /// </summary>
     public class CowInteractionMenuUI : MonoBehaviour, IModalUI
     {
@@ -37,8 +36,6 @@ namespace FarmASU.UI
         private TextMeshProUGUI _statusText;
         private Button _barnActionBtn;
         private TextMeshProUGUI _barnActionLabel;
-        private Button _feedActionBtn;
-        private TextMeshProUGUI _feedActionLabel;
         private Button _milkActionBtn;
         private TextMeshProUGUI _milkActionLabel;
         private Button _closeBtn;
@@ -68,7 +65,6 @@ namespace FarmASU.UI
         private static Sprite s_btnTerracottaSprite;
         private static Sprite s_cowPastureIcon;
         private static Sprite s_barnIcon;
-        private static Sprite s_feedSackIcon;
         private static Sprite s_milkChurnIcon;
 
         public static void OpenFor(CowBarnAI cow)
@@ -302,11 +298,7 @@ namespace FarmASU.UI
             _barnActionBtn = CreateActionButton(bodyGo.transform, "BarnActionBtn", s_btnGreenSprite, s_barnIcon,
                 "Ahıra Gönder", out _barnActionLabel, OnClickBarnAction);
 
-            // Button 2 (Amber): [Feed Sack] Besle (İnek Yemi)
-            _feedActionBtn = CreateActionButton(bodyGo.transform, "FeedActionBtn", s_btnAmberSprite, s_feedSackIcon,
-                "Besle (İnek Yemi)", out _feedActionLabel, OnClickFeedAction);
-
-            // Button 3 (Amber): [Milk Churn] Sağ
+            // Button 2 (Amber): [Milk Churn] Sağ
             _milkActionBtn = CreateActionButton(bodyGo.transform, "MilkActionBtn", s_btnAmberSprite, s_milkChurnIcon,
                 "Sağ", out _milkActionLabel, OnClickMilkAction);
 
@@ -392,31 +384,21 @@ namespace FarmASU.UI
                 _barnActionLabel.text = "Ahıra Gönder";
             }
 
-            string feedLbl = $"Besle ({_activeCow.FeedDisplayName})";
             string harvestVerb = _activeCow.HarvestVerb;
             string productName = _activeCow.ProductDisplayName;
 
             FarmAnimalPen pen = _activeCow.MilkPen;
-            if (pen != null)
+            if (pen != null && pen.ReadyCount > 0)
             {
-                _feedActionLabel.text = feedLbl;
-                if (pen.ReadyCount > 0)
-                {
-                    _milkActionLabel.text = $"{harvestVerb} (+1 {productName})";
-                }
-                else if (pen.HungryCount > 0)
-                {
-                    _milkActionLabel.text = harvestVerb;
-                }
-                else
-                {
-                    string rem = FarmSoilPlot.FormatRemainingTime(pen.GetShortestRemainingSeconds());
-                    _milkActionLabel.text = $"{harvestVerb} ({rem})";
-                }
+                _milkActionLabel.text = $"{harvestVerb} (+1 {productName})";
+            }
+            else if (pen != null && pen.ProducingCount > 0)
+            {
+                string rem = FarmSoilPlot.FormatRemainingTime(pen.GetShortestRemainingSeconds());
+                _milkActionLabel.text = $"{harvestVerb} ({rem})";
             }
             else
             {
-                _feedActionLabel.text = feedLbl;
                 _milkActionLabel.text = harvestVerb;
             }
         }
@@ -429,13 +411,6 @@ namespace FarmASU.UI
 
             if (cow.IsInsideBarn) cow.CommandExitBarn();
             else cow.CommandSendToBarn();
-        }
-
-        private void OnClickFeedAction()
-        {
-            CowBarnAI cow = _activeCow;
-            CloseViaManager();
-            if (cow != null) cow.TriggerFeedOnly();
         }
 
         private void OnClickMilkAction()
@@ -582,7 +557,6 @@ namespace FarmASU.UI
 
             s_cowPastureIcon = CreateCowPastureIconSprite(64);
             s_barnIcon = CreateBarnIconSprite(64);
-            s_feedSackIcon = CreateFeedSackIconSprite(64);
             s_milkChurnIcon = CreateMilkChurnIconSprite(64);
         }
 

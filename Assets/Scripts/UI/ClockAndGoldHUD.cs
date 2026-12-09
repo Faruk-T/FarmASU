@@ -225,9 +225,8 @@ namespace FarmASU.UI
             if (_dayText != null)
             {
                 string weatherLabel = _weatherManager != null ? _weatherManager.CurrentWeatherLabel : "Güneşli";
-                _dayText.textWrappingMode = TextWrappingModes.Normal;
-                _dayText.overflowMode = TextOverflowModes.Overflow;
-                _dayText.text = $"{season} · {dayInSeason}. Gün\n{weatherLabel}";
+                StyleSeasonLine();
+                _dayText.text = $"<color=#3C2412>{season}  ·  {dayInSeason}. GÜN</color>    <color=#8A5A24>{weatherLabel}</color>";
             }
 
             if (_timeText != null)
@@ -236,6 +235,30 @@ namespace FarmASU.UI
             }
 
             UpdateDayPhaseVisuals(hour);
+        }
+
+        private bool _seasonLineStyled;
+
+        private void StyleSeasonLine()
+        {
+            if (_dayText == null) return;
+            _dayText.richText = true;
+            _dayText.alignment = TextAlignmentOptions.Center;
+            _dayText.fontSize = 15f;
+            _dayText.fontStyle = FontStyles.Bold;
+            _dayText.characterSpacing = 0.6f;
+            _dayText.lineSpacing = 0f;
+            _dayText.textWrappingMode = TextWrappingModes.NoWrap;
+            _dayText.overflowMode = TextOverflowModes.Overflow;
+            if (_seasonLineStyled) return;
+            _seasonLineStyled = true;
+
+            RectTransform rt = _dayText.rectTransform;
+            rt.anchorMin = new Vector2(0f, 0f);
+            rt.anchorMax = new Vector2(1f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = new Vector2(0f, 16f);
+            rt.sizeDelta = new Vector2(-8f, 22f);
         }
 
         private static Sprite s_cloudSprite;
