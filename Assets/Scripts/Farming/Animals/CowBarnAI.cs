@@ -71,7 +71,10 @@ namespace FarmASU.Farming.Animals
                     case CowState.WaitForOpenStall: return "Açık bölme kapısı bekliyor";
                     case CowState.WalkToStallApproach:
                     case CowState.EnterOpenStall: return "Açık bölmeye giriyor...";
-                    case CowState.InsideStall: return "Ahır bölmesinde";
+                    case CowState.InsideStall:
+                        return _milkPen != null && _milkPen.ReadyCount > 0
+                            ? "Ahırda, süt sağılmaya hazır"
+                            : "Ahır bölmesinde";
                     case CowState.ExitStallToAisle:
                     case CowState.ExitDownRamp: return "Otlak alanına çıkıyor...";
                     default: return _milkPen != null && _milkPen.ProducingCount > 0
@@ -81,18 +84,27 @@ namespace FarmASU.Farming.Animals
             }
         }
 
-        public string InteractionPrompt =>
-            CanInteract(null) ? "İnek — Sütü Sağ" : string.Empty;
+        private bool _leaveBarnForPasture;
 
-        public bool CanInteract(GameObject interactor)
+        public string InteractionPrompt
         {
-            return _state == CowState.InsideStall && _milkPen != null && _milkPen.ReadyCount > 0;
+            get
+            {
+                if (_milkPen != null && _milkPen.ReadyCount > 0)
+                {
+                    return "İnek — Etkileşim (Süt Hazır)";
+                }
+                return IsInsideBarn
+                    ? "İnek — Etkileşim (Dışarı Çıkar • Sağ)"
+                    : "İnek — Etkileşim (Ahıra Gönder • Sağ)";
+            }
         }
+
+        public bool CanInteract(GameObject interactor) => true;
 
         public void Interact(GameObject interactor)
         {
-            if (!CanInteract(interactor)) return;
-            TriggerMilkOnly();
+            CowInteractionMenuUI.OpenFor(this);
         }
 
         private void Awake()
@@ -121,6 +133,10 @@ namespace FarmASU.Farming.Animals
                     _reservedStallIndex = stallIdx;
                     barn.ClaimStallIfFree(stallIdx, this);
                     _state = CowState.InsideStall;
+                    if (_milkPen == null || _milkPen.ReadyCount <= 0)
+                    {
+                        _leaveBarnForPasture = true;
+                    }
                 }
             }
 
@@ -170,8 +186,12 @@ namespace FarmASU.Farming.Animals
 
             _state = CowState.WalkToBarnRamp;
             _stateTimer = 45f;
+            _leaveBarnForPasture = false;
             GetComponent<CowVoice>()?.PlayMoo();
-            ToastNotificationUI.Show("Süt hazır. İnek ahıra giriyor.", ToastType.Info);
+            bool milkReady = _milkPen != null && _milkPen.ReadyCount > 0;
+            ToastNotificationUI.Show(
+                milkReady ? "Süt hazır. İnek ahıra giriyor." : "İnek ahıra doğru yürüyor...",
+                ToastType.Info);
             return true;
         }
 
@@ -218,45 +238,12 @@ namespace FarmASU.Farming.Animals
 
         public void TriggerFeedOrMilk(GameObject interactor)
         {
-            if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
-            if (_milkPen != null)
-            {
-                _milkPen.Interact(interactor);
-            }
-            else
-            {
-                ToastNotificationUI.Show("Bu inekte besleme/sağım bileşeni bağlı değil.", ToastType.Info);
-            }
+            TriggerMilkOnly();
         }
 
         public void TriggerFeedOnly()
         {
-            if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
-            if (_milkPen == null)
-            {
-                ToastNotificationUI.Show("Bu inekte besleme bileşeni bağlı değil.", ToastType.Info);
-                return;
-            }
-
-            if (_milkPen.HungryCount > 0)
-            {
-                var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
-                var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
-                int fed = _milkPen.FeedAllHungry(inv, storage);
-                if (fed == 0 && Application.isPlaying)
-                {
-                    ToastNotificationUI.Show("Yeterli İnek Yemi yok! Yem Değirmeni'nde üret.", ToastType.Warning);
-                }
-            }
-            else if (_milkPen.ReadyCount > 0)
-            {
-                ToastNotificationUI.Show("İnek zaten süt vermeye hazır! Önce Sağ butonuna bas.", ToastType.Info);
-            }
-            else
-            {
-                string rem = FarmSoilPlot.FormatRemainingTime(_milkPen.GetShortestRemainingSeconds());
-                ToastNotificationUI.Show($"İnek zaten tok ve süt üretiyor ({rem} kaldı).", ToastType.Info);
-            }
+            ToastNotificationUI.Show("İnek yem beklemez. Dışarıda otlayınca sütü dolar.", ToastType.Info);
         }
 
         public void TriggerMilkOnly()
@@ -272,7 +259,10 @@ namespace FarmASU.Farming.Animals
             {
                 var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
                 var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
-                _milkPen.CollectAllReady(inv, storage);
+                if (_milkPen.CollectAllReady(inv, storage) > 0)
+                {
+                    _leaveBarnForPasture = true;
+                }
             }
             else if (_milkPen.HungryCount > 0)
             {
@@ -447,8 +437,9 @@ namespace FarmASU.Farming.Animals
                     _reminderCooldown = 8f;
                 }
             }
-            else if (_state == CowState.InsideStall && _milkPen.ReadyCount <= 0)
+            else if (_state == CowState.InsideStall && _leaveBarnForPasture && _milkPen.ReadyCount <= 0)
             {
+                _leaveBarnForPasture = false;
                 CommandExitBarn();
             }
         }
