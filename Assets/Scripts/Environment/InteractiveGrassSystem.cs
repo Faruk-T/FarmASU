@@ -25,6 +25,9 @@ namespace FarmASU.Environment
 
         private static readonly int ShaderPlayerPosId = Shader.PropertyToID("_GlobalPlayerPos");
         private static readonly int ShaderPlayerRadiusId = Shader.PropertyToID("_GlobalPlayerRadius");
+        private static readonly int ShaderInteractorsId = Shader.PropertyToID("_GlobalGrassInteractors");
+        private static readonly int ShaderInteractorCountId = Shader.PropertyToID("_GlobalGrassInteractorCount");
+        private const int MaxCreatureInteractors = 24;
         private static readonly int ShaderMainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int ShaderTopColorId = Shader.PropertyToID("_TopColor");
         private static readonly int ShaderBottomColorId = Shader.PropertyToID("_BottomColor");
@@ -133,6 +136,17 @@ namespace FarmASU.Environment
         private Vector3 _lastBuildCenter = new Vector3(99999f, 0f, 99999f);
         private float _nextObstacleRefreshTime;
         private bool _obstaclesDirty = true;
+
+        private struct TrackedCreatureInteractor
+        {
+            public Transform Transform;
+            public float Radius;
+            public Vector3 SmoothedPos;
+        }
+
+        private readonly List<TrackedCreatureInteractor> _trackedCreatures = new List<TrackedCreatureInteractor>(32);
+        private readonly Vector4[] _interactorShaderBuffer = new Vector4[MaxCreatureInteractors];
+        private float _nextCreatureScanTime;
 
         private readonly List<ExclusionRect> _exclRects = new List<ExclusionRect>(128);
         private readonly List<ExclusionCircle> _exclCircles = new List<ExclusionCircle>(256);
@@ -449,6 +463,121 @@ namespace FarmASU.Environment
 
             Shader.SetGlobalVector(ShaderPlayerPosId, _smoothedPlayerPos);
             Shader.SetGlobalFloat(ShaderPlayerRadiusId, _currentActiveRadius);
+
+            UpdateLivingCreaturePhysicsUniforms(footPos);
+        }
+
+        /// <summary>
+        /// Tracks all living farm creatures (Chickens, Cows, Sheep, Village Visitors) and the drivable
+        /// Farm Truck so every creature smoothly parts and bends the meadow grass around its feet/tires!
+        /// </summary>
+        private void UpdateLivingCreaturePhysicsUniforms(Vector3 playerPos)
+        {
+            if (Time.unscaledTime >= _nextCreatureScanTime)
+            {
+                _nextCreatureScanTime = Time.unscaledTime + 0.75f;
+                RefreshTrackedCreatures();
+            }
+
+            int count = 0;
+            float maxDistSq = (_streamingRadius + 4f) * (_streamingRadius + 4f);
+            float dt = Mathf.Clamp(Time.deltaTime, 0f, 0.1f);
+            float lerpFactor = 1f - Mathf.Exp(-14f * dt);
+
+            for (int i = _trackedCreatures.Count - 1; i >= 0; i--)
+            {
+                TrackedCreatureInteractor entry = _trackedCreatures[i];
+                if (entry.Transform == null || !entry.Transform.gameObject.activeInHierarchy)
+                {
+                    _trackedCreatures.RemoveAt(i);
+                    continue;
+                }
+
+                Vector3 rawPos = entry.Transform.position;
+                if (SqrDistXZ(rawPos, playerPos) > maxDistSq) continue;
+
+                entry.SmoothedPos = Vector3.Lerp(entry.SmoothedPos, rawPos, lerpFactor);
+                _trackedCreatures[i] = entry;
+
+                if (count < MaxCreatureInteractors)
+                {
+                    _interactorShaderBuffer[count] = new Vector4(
+                        entry.SmoothedPos.x,
+                        entry.SmoothedPos.y,
+                        entry.SmoothedPos.z,
+                        entry.Radius);
+                    count++;
+                }
+            }
+
+            Shader.SetGlobalInt(ShaderInteractorCountId, count);
+            if (count > 0)
+            {
+                Shader.SetGlobalVectorArray(ShaderInteractorsId, _interactorShaderBuffer);
+            }
+        }
+
+        private void RefreshTrackedCreatures()
+        {
+            HashSet<Transform> seen = new HashSet<Transform>();
+
+            // Preserve existing smoothed positions for already-tracked transforms
+            Dictionary<Transform, Vector3> prevSmoothed = new Dictionary<Transform, Vector3>(_trackedCreatures.Count);
+            for (int i = 0; i < _trackedCreatures.Count; i++)
+            {
+                if (_trackedCreatures[i].Transform != null)
+                {
+                    prevSmoothed[_trackedCreatures[i].Transform] = _trackedCreatures[i].SmoothedPos;
+                }
+            }
+            _trackedCreatures.Clear();
+
+            void Register(Transform t, float radius)
+            {
+                if (t == null || !t.gameObject.activeInHierarchy || !seen.Add(t)) return;
+                Vector3 smoothed = prevSmoothed.TryGetValue(t, out Vector3 prev) ? prev : t.position;
+                _trackedCreatures.Add(new TrackedCreatureInteractor
+                {
+                    Transform = t,
+                    Radius = radius,
+                    SmoothedPos = smoothed
+                });
+            }
+
+            // 1. Chickens (gentle small bend radius)
+            ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < chickens.Length; i++)
+            {
+                if (chickens[i] != null) Register(chickens[i].transform, 0.65f);
+            }
+
+            // 2. Cows (broad grazing wake)
+            CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < cows.Length; i++)
+            {
+                if (cows[i] != null) Register(cows[i].transform, 1.38f);
+            }
+
+            // 3. Sheep & any other wandering farm animals (FarmAnimalWanderer)
+            FarmAnimalWanderer[] wanderers = FindObjectsByType<FarmAnimalWanderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < wanderers.Length; i++)
+            {
+                if (wanderers[i] != null) Register(wanderers[i].transform, 0.96f);
+            }
+
+            // 4. Village Visitor NPCs walking onto the farm
+            VillageVisitorNPC[] visitors = FindObjectsByType<VillageVisitorNPC>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < visitors.Length; i++)
+            {
+                if (visitors[i] != null) Register(visitors[i].transform, 1.15f);
+            }
+
+            // 5. Drivable Farm Truck
+            FarmTruckVehicleController[] trucks = FindObjectsByType<FarmTruckVehicleController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < trucks.Length; i++)
+            {
+                if (trucks[i] != null) Register(trucks[i].transform, 2.35f);
+            }
         }
 
         private void UpdateAtmosphereAndWind()

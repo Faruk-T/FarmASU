@@ -73,9 +73,29 @@ SubShader
 
     float3 _GlobalPlayerPos;
     float _GlobalPlayerRadius;
+    float4 _GlobalGrassInteractors[24];
+    int _GlobalGrassInteractorCount;
 
+    float3 ComputeSingleInteractorBend(float3 worldPos, float3 actorPos, float radius, float heightFactor)
+    {
+        float safeRadius = max(radius, 0.05);
+        float verticalGap = abs(worldPos.y - actorPos.y);
+        if (verticalGap > 1.75) return float3(0, 0, 0);
 
+        float2 diffXZ = worldPos.xz - actorPos.xz;
+        float distXZ = length(diffXZ);
+        if (distXZ >= safeRadius) return float3(0, 0, 0);
 
+        float interaction = smoothstep(safeRadius, 0.0, distXZ);
+        interaction = pow(interaction, max(_FalloffSoftness, 0.001));
+
+        float2 dirXZ = distXZ > 0.001 ? (diffXZ / distXZ) : float2(1.0, 0.0);
+        float3 offset;
+        offset.x = dirXZ.x * interaction * _PushStrength * heightFactor;
+        offset.z = dirXZ.y * interaction * _PushStrength * heightFactor;
+        offset.y = -interaction * _BendDownStrength * heightFactor;
+        return offset;
+    }
 
     float3 ApplyMovement(float3 worldPos, float heightFactor)
     {
@@ -98,61 +118,30 @@ SubShader
             * _WindStrength
             * heightFactor;
 
+        // 1. Player boot parting + jump/landing wake
+        float3 interactionOffset = ComputeSingleInteractorBend(
+            worldPos,
+            _GlobalPlayerPos,
+            max(_GlobalPlayerRadius, 0.1),
+            heightFactor);
 
-
-
-        float2 grassXZ = worldPos.xz;
-        float2 playerXZ = _GlobalPlayerPos.xz;
-
-        float distanceToPlayer =
-            distance(grassXZ, playerXZ);
-
-        float radius =
-            max(_GlobalPlayerRadius, 0.1);
-
-
-
-        float3 interactionOffset = float3(0, 0, 0);
-
-        if (distanceToPlayer < radius)
+        // 2. All living farm creatures (Chickens, Cows, Sheep, Villagers) & Farm Truck
+        int count = min(_GlobalGrassInteractorCount, 24);
+        for (int i = 0; i < 24; i++)
         {
-            float interaction =
-                smoothstep(
-                    radius,
-                    0.0,
-                    distanceToPlayer
-                );
-
-
-            interaction = pow(interaction, max(_FalloffSoftness, 0.001));
-
-
-            float3 pushDirection =
-                worldPos - _GlobalPlayerPos;
-
-            pushDirection.y = 0.0;
-
-            float pushLength =
-                max(length(pushDirection), 0.001);
-
-            pushDirection /= pushLength;
-
-
-            interactionOffset =
-                pushDirection
-                * interaction
-                * _PushStrength
-                * heightFactor;
-
-
-
-
-            interactionOffset.y -=
-                interaction
-                * _BendDownStrength
-                * heightFactor;
+            if (i >= count) break;
+            float4 actor = _GlobalGrassInteractors[i];
+            interactionOffset += ComputeSingleInteractorBend(worldPos, actor.xyz, actor.w, heightFactor);
         }
 
+        // Keep overlapping creatures smooth & natural without over-stretching blades
+        float maxHoriz = max(_PushStrength * heightFactor * 1.15, 0.001);
+        float horizLen = length(interactionOffset.xz);
+        if (horizLen > maxHoriz)
+        {
+            interactionOffset.xz *= (maxHoriz / horizLen);
+        }
+        interactionOffset.y = max(interactionOffset.y, -_BendDownStrength * heightFactor * 1.15);
 
         return windOffset + interactionOffset;
     }
