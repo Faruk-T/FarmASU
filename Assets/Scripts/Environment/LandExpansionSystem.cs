@@ -246,6 +246,14 @@ namespace FarmASU.Environment
                         bonusPlots = 6;
                         bonusTree = FruitTreeCatalog.CherryTreeId;
                     }
+                    else if (zoneId == RuinedCarInteractable.TargetZoneId)
+                    {
+                        displayName = "Terk Edilmiş Koru (Kuzeydoğu)";
+                        description = "Ana üsten uzakta, çalıların arasında yıllardır terk edilmiş klasik bir çiftlik kamyoneti yatıyor! Bu araziyi açtığında kamyoneti tamir edebilirsin.";
+                        reqLevel = 5;
+                        goldCost = 400;
+                        bonusPlots = 7;
+                    }
                     else
                     {
                         switch (ring)

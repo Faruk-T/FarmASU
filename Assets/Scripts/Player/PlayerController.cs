@@ -66,10 +66,60 @@ namespace FarmASU.Player
         private float _pickUpTimer;
         private Transform _spineBone;
         private Transform _rightUpperArmBone;
+        private Transform _leftUpperArmBone;
+        private Transform _rightLowerArmBone;
+        private Transform _leftLowerArmBone;
+        private Transform _leftHandBone;
+        private Transform _rightHandBone;
+        private Transform _leftUpperLegBone;
+        private Transform _rightUpperLegBone;
+        private Transform _leftLowerLegBone;
+        private Transform _rightLowerLegBone;
+        private Transform _leftFootBone;
+        private Transform _rightFootBone;
+        private Transform _headBone;
         private bool _isInputLocked;
+        private bool _isInVehicle;
+        private float _vehicleSteerNormalized;
+        private float _vehicleSpeedNormalized;
+        private float _vehiclePoseBlend;
+        private Transform _vehicleSteeringWheelAnchor;
+        private float _vehicleSteeringWheelRadius = 0.185f;
+        private Transform[] _gripFingerBones;
 
         public bool IsPickingUp => _pickUpTimer > 0.0f;
         public bool IsInputLocked => _isInputLocked;
+        public bool IsInVehicle => _isInVehicle;
+
+        public void SetVehicleSteeringWheelTarget(Transform wheelAnchor, float wheelRadius)
+        {
+            _vehicleSteeringWheelAnchor = wheelAnchor;
+            _vehicleSteeringWheelRadius = wheelRadius > 0.05f ? wheelRadius : 0.185f;
+        }
+
+        public void SetVehicleDrivingState(bool inVehicle, float steerNormalized = 0f)
+        {
+            _isInVehicle = inVehicle;
+            _vehicleSteerNormalized = Mathf.Clamp(steerNormalized, -1f, 1f);
+            if (inVehicle)
+            {
+                _moveInput = Vector2.zero;
+                _currentSpeed = 0f;
+                _verticalVelocity = 0f;
+            }
+            else
+            {
+                _vehicleSteerNormalized = 0f;
+                _vehicleSpeedNormalized = 0f;
+                _vehiclePoseBlend = 0f;
+            }
+        }
+
+        public void UpdateVehicleDrivingPose(float steerNormalized, float speedNormalized)
+        {
+            _vehicleSteerNormalized = Mathf.Clamp(steerNormalized, -1f, 1f);
+            _vehicleSpeedNormalized = Mathf.Clamp(speedNormalized, -1f, 1f);
+        }
 
         /// <summary>
         /// Locks or unlocks player movement and camera look input (used by UIManager when modal windows open).
@@ -220,9 +270,12 @@ namespace FarmASU.Player
 
                 ReadInput();
                 HandleLook();
-                HandleMovement();
+                if (!_isInVehicle)
+                {
+                    HandleMovement();
+                }
             }
-            else
+            else if (!_isInVehicle)
             {
                 HandleMovement();
             }
@@ -232,6 +285,13 @@ namespace FarmASU.Player
 
         private void LateUpdate()
         {
+            if (_isInVehicle)
+            {
+                _vehiclePoseBlend = Mathf.MoveTowards(_vehiclePoseBlend, 1f, Time.deltaTime * 4.5f);
+                ApplySeatedDrivingBonePose(_vehiclePoseBlend);
+                return;
+            }
+
             if (_pickUpTimer > 0.0f)
             {
                 _pickUpTimer -= Time.deltaTime;
@@ -286,9 +346,211 @@ namespace FarmASU.Player
             }
 
             // Apply dampening for smooth crossfades (prevents abrupt stopping or instant snapping)
+            if (_isInVehicle)
+            {
+                _animator.SetFloat("Speed", 0f, 0.08f, Time.deltaTime);
+                _animator.SetBool("IsGrounded", true);
+                return;
+            }
+
             _animator.SetFloat("Speed", targetBlendSpeed, 0.15f, Time.deltaTime);
             bool groundedForAnim = _characterController.isGrounded && _verticalVelocity <= 0.1f;
             _animator.SetBool("IsGrounded", groundedForAnim);
+        }
+
+        private void ApplySeatedDrivingBonePose(float w)
+        {
+            if (_animator == null || !_animator.isHuman || w <= 0.001f) return;
+
+            if (_spineBone == null) _spineBone = _animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (_headBone == null) _headBone = _animator.GetBoneTransform(HumanBodyBones.Head);
+            if (_leftUpperArmBone == null) _leftUpperArmBone = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            if (_rightUpperArmBone == null) _rightUpperArmBone = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            if (_leftLowerArmBone == null) _leftLowerArmBone = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            if (_rightLowerArmBone == null) _rightLowerArmBone = _animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            if (_leftHandBone == null) _leftHandBone = _animator.GetBoneTransform(HumanBodyBones.LeftHand);
+            if (_rightHandBone == null) _rightHandBone = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (_leftUpperLegBone == null) _leftUpperLegBone = _animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            if (_rightUpperLegBone == null) _rightUpperLegBone = _animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            if (_leftLowerLegBone == null) _leftLowerLegBone = _animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            if (_rightLowerLegBone == null) _rightLowerLegBone = _animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+            if (_leftFootBone == null) _leftFootBone = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            if (_rightFootBone == null) _rightFootBone = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+
+            Vector3 fwd = transform.forward;
+            Vector3 up = transform.up;
+            Vector3 right = transform.right;
+            float steer = _vehicleSteerNormalized;
+
+            // 1. World-space seated legs (rig-independent! thighs forward under dashboard, shins down to pedals)
+            Vector3 desiredThighDir = (fwd * 0.94f - up * 0.24f).normalized;
+            Vector3 desiredShinDir = (-up * 0.90f + fwd * 0.32f).normalized;
+            AimBoneWorldDirection(_leftUpperLegBone, _leftLowerLegBone, desiredThighDir, w);
+            AimBoneWorldDirection(_rightUpperLegBone, _rightLowerLegBone, desiredThighDir, w);
+            AimBoneWorldDirection(_leftLowerLegBone, _leftFootBone, desiredShinDir, w);
+            AimBoneWorldDirection(_rightLowerLegBone, _rightFootBone, desiredShinDir, w);
+
+            // 2. Subtle natural upper-body & head turn toward steering direction (world-space axes!)
+            if (_spineBone != null)
+            {
+                Quaternion lean = Quaternion.AngleAxis(steer * 5f * w, up) * Quaternion.AngleAxis(-steer * 4f * w, fwd);
+                _spineBone.rotation = lean * _spineBone.rotation;
+            }
+            if (_headBone != null)
+            {
+                Quaternion headTurn = Quaternion.AngleAxis(steer * 18f * w, up);
+                _headBone.rotation = headTurn * _headBone.rotation;
+            }
+
+            // 3. Rig-independent 2-Bone Analytic World-Space Arm IK directly onto the ACTUAL 3D steering wheel rim!
+            // Both palms & curled fingers wrap tightly onto 9 o'clock & 3 o'clock of SteeringWheelAnchor and turn ±72 deg!
+            if (_leftUpperArmBone != null && _rightUpperArmBone != null)
+            {
+                Vector3 wheelCenter;
+                Vector3 wheelRight;
+                Vector3 wheelUp;
+                Vector3 wheelForward;
+                float wheelRadius;
+
+                if (_vehicleSteeringWheelAnchor != null)
+                {
+                    wheelCenter = _vehicleSteeringWheelAnchor.position;
+                    wheelRight = _vehicleSteeringWheelAnchor.right;
+                    wheelUp = _vehicleSteeringWheelAnchor.up;
+                    wheelForward = _vehicleSteeringWheelAnchor.forward;
+                    wheelRadius = _vehicleSteeringWheelRadius;
+                }
+                else
+                {
+                    Vector3 shoulderMid = 0.5f * (_leftUpperArmBone.position + _rightUpperArmBone.position);
+                    wheelCenter = shoulderMid + fwd * 0.30f - up * 0.04f;
+                    wheelForward = (fwd * 0.92f - up * 0.38f).normalized;
+                    wheelRight = right;
+                    wheelUp = Vector3.Cross(wheelForward, wheelRight).normalized;
+                    wheelRadius = 0.185f;
+                }
+
+                // Clockwise rotation when steering right (steer > 0): left hand rises, right hand drops!
+                float wheelAngleRad = -steer * 72f * Mathf.Deg2Rad;
+                float c = Mathf.Cos(wheelAngleRad);
+                float s = Mathf.Sin(wheelAngleRad);
+
+                Vector3 rimDirRight = wheelRight * c + wheelUp * s;
+
+                // Pull wrist target ~5.5cm back from the rim toward the driver so the PALM & FINGERS wrap right ON the rim
+                // instead of poking past the steering wheel!
+                float palmPullBack = 0.055f * Mathf.Max(0.55f, transform.lossyScale.y);
+                Vector3 leftRimPoint = wheelCenter - rimDirRight * wheelRadius;
+                Vector3 rightRimPoint = wheelCenter + rimDirRight * wheelRadius;
+                Vector3 leftWristTarget = leftRimPoint - wheelForward * palmPullBack;
+                Vector3 rightWristTarget = rightRimPoint - wheelForward * palmPullBack;
+
+                // Keep elbows tucked naturally down & slightly inward INSIDE the cab doors
+                Vector3 leftElbowHint = _leftUpperArmBone.position - up * 0.32f - fwd * 0.08f - right * 0.04f;
+                Vector3 rightElbowHint = _rightUpperArmBone.position - up * 0.32f - fwd * 0.08f + right * 0.04f;
+
+                SolveTwoBoneArmIK(_leftUpperArmBone, _leftLowerArmBone, _leftHandBone, leftWristTarget, leftElbowHint, w);
+                SolveTwoBoneArmIK(_rightUpperArmBone, _rightLowerArmBone, _rightHandBone, rightWristTarget, rightElbowHint, w);
+
+                // Curl fingers smoothly around the steering wheel rim for a realistic grip
+                ApplySteeringFingerCurl(w);
+            }
+        }
+
+        private void ApplySteeringFingerCurl(float w)
+        {
+            if (_animator == null || !_animator.isHuman || w <= 0.001f) return;
+
+            if (_gripFingerBones == null)
+            {
+                HumanBodyBones[] fingerIds =
+                {
+                    HumanBodyBones.LeftIndexProximal, HumanBodyBones.LeftIndexIntermediate,
+                    HumanBodyBones.LeftMiddleProximal, HumanBodyBones.LeftMiddleIntermediate,
+                    HumanBodyBones.LeftRingProximal, HumanBodyBones.LeftRingIntermediate,
+                    HumanBodyBones.LeftLittleProximal, HumanBodyBones.LeftLittleIntermediate,
+                    HumanBodyBones.RightIndexProximal, HumanBodyBones.RightIndexIntermediate,
+                    HumanBodyBones.RightMiddleProximal, HumanBodyBones.RightMiddleIntermediate,
+                    HumanBodyBones.RightRingProximal, HumanBodyBones.RightRingIntermediate,
+                    HumanBodyBones.RightLittleProximal, HumanBodyBones.RightLittleIntermediate
+                };
+                var list = new System.Collections.Generic.List<Transform>(fingerIds.Length);
+                for (int i = 0; i < fingerIds.Length; i++)
+                {
+                    Transform b = _animator.GetBoneTransform(fingerIds[i]);
+                    if (b != null) list.Add(b);
+                }
+                _gripFingerBones = list.ToArray();
+            }
+
+            Quaternion curl = Quaternion.Euler(0f, 0f, 48f * w);
+            for (int i = 0; i < _gripFingerBones.Length; i++)
+            {
+                if (_gripFingerBones[i] != null)
+                {
+                    _gripFingerBones[i].localRotation *= curl;
+                }
+            }
+        }
+
+        private static void AimBoneWorldDirection(Transform bone, Transform childBone, Vector3 desiredWorldDir, float weight)
+        {
+            if (bone == null || childBone == null || weight <= 0.001f) return;
+            Vector3 curDir = childBone.position - bone.position;
+            if (curDir.sqrMagnitude < 1e-6f) return;
+            Quaternion delta = Quaternion.FromToRotation(curDir.normalized, desiredWorldDir.normalized);
+            bone.rotation = Quaternion.Slerp(bone.rotation, delta * bone.rotation, weight);
+        }
+
+        private static void SolveTwoBoneArmIK(
+            Transform upper,
+            Transform lower,
+            Transform hand,
+            Vector3 targetWorldPos,
+            Vector3 elbowHintWorldPos,
+            float weight)
+        {
+            if (upper == null || lower == null || hand == null || weight <= 0.001f) return;
+
+            Vector3 shoulderPos = upper.position;
+            float upperLen = Vector3.Distance(shoulderPos, lower.position);
+            float lowerLen = Vector3.Distance(lower.position, hand.position);
+            if (upperLen < 0.01f || lowerLen < 0.01f) return;
+
+            Vector3 toTarget = targetWorldPos - shoulderPos;
+            float rawDist = toTarget.magnitude;
+            if (rawDist < 1e-4f) return;
+
+            float minDist = Mathf.Abs(upperLen - lowerLen) + 0.015f;
+            float maxDist = (upperLen + lowerLen) * 0.985f;
+            float clampedDist = Mathf.Clamp(rawDist, minDist, maxDist);
+            Vector3 dirToTarget = toTarget / rawDist;
+
+            float cosAngle = Mathf.Clamp(
+                (upperLen * upperLen + clampedDist * clampedDist - lowerLen * lowerLen) / (2f * upperLen * clampedDist),
+                -1f, 1f);
+            float sinAngle = Mathf.Sqrt(Mathf.Max(0f, 1f - cosAngle * cosAngle));
+
+            Vector3 toHint = elbowHintWorldPos - shoulderPos;
+            Vector3 bendDir = toHint - dirToTarget * Vector3.Dot(toHint, dirToTarget);
+            if (bendDir.sqrMagnitude < 1e-5f)
+            {
+                bendDir = -Vector3.up - dirToTarget * Vector3.Dot(-Vector3.up, dirToTarget);
+            }
+            bendDir.Normalize();
+
+            Vector3 solvedElbowPos = shoulderPos + dirToTarget * (upperLen * cosAngle) + bendDir * (upperLen * sinAngle);
+
+            // Aim upper arm from shoulder -> solved elbow
+            Vector3 curUpperDir = (lower.position - shoulderPos).normalized;
+            Vector3 desUpperDir = (solvedElbowPos - shoulderPos).normalized;
+            upper.rotation = Quaternion.Slerp(upper.rotation, Quaternion.FromToRotation(curUpperDir, desUpperDir) * upper.rotation, weight);
+
+            // Re-read updated lower/hand world positions and aim forearm from elbow -> steering wheel grip
+            Vector3 newElbowPos = lower.position;
+            Vector3 curLowerDir = (hand.position - newElbowPos).normalized;
+            Vector3 desLowerDir = (targetWorldPos - newElbowPos).normalized;
+            lower.rotation = Quaternion.Slerp(lower.rotation, Quaternion.FromToRotation(curLowerDir, desLowerDir) * lower.rotation, weight);
         }
 
         private void ReadInput()

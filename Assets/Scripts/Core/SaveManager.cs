@@ -190,7 +190,10 @@ namespace FarmASU.Core
                 // 1. Player State & Gold
                 if (_playerController != null)
                 {
-                    saveData.Player.Position = _playerController.transform.position;
+                    Vector3 savePlayerPos = FarmTruckVehicleController.IsPlayerDrivingAnyTruck
+                        ? FarmTruckVehicleController.ActiveTruck.GetSafeExitPositionForSave()
+                        : _playerController.transform.position;
+                    saveData.Player.Position = savePlayerPos;
                     saveData.Player.RotationY = _playerController.transform.eulerAngles.y;
                 }
                 saveData.Player.Gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
@@ -378,6 +381,15 @@ namespace FarmASU.Core
                         sh.ExportSlotsForSave()));
                 }
                 saveData.World.LivestockShelters = savedShelters.ToArray();
+                bool carRepaired = FarmTruckVehicleController.ActiveTruck != null ||
+                                   (RuinedCarInteractable.ActiveInstance != null && RuinedCarInteractable.ActiveInstance.IsRepaired);
+                saveData.World.RuinedCarRepaired = carRepaired;
+                if (FarmTruckVehicleController.ActiveTruck != null)
+                {
+                    saveData.World.RepairedCarHasSavedPose = true;
+                    saveData.World.RepairedCarPosition = FarmTruckVehicleController.ActiveTruck.transform.position;
+                    saveData.World.RepairedCarRotationY = FarmTruckVehicleController.ActiveTruck.transform.eulerAngles.y;
+                }
 
                 // 8. Atomic write to disk
                 string json = JsonUtility.ToJson(saveData, true);
@@ -557,6 +569,26 @@ namespace FarmASU.Core
                     {
                         nature.LoadClearedNatureIds(saveData.World.ClearedNatureIds);
                         nature.ClearOverlappingNatureForAllStructures();
+                    }
+
+                    if (saveData.World.RuinedCarRepaired)
+                    {
+                        Vector3 truckPos = saveData.World.RepairedCarHasSavedPose
+                            ? saveData.World.RepairedCarPosition
+                            : (RuinedCarInteractable.ActiveInstance != null ? RuinedCarInteractable.ActiveInstance.transform.position : new Vector3(50.6f, 0f, 44.3f));
+                        Quaternion truckRot = saveData.World.RepairedCarHasSavedPose
+                            ? Quaternion.Euler(0f, saveData.World.RepairedCarRotationY, 0f)
+                            : (RuinedCarInteractable.ActiveInstance != null ? RuinedCarInteractable.ActiveInstance.transform.rotation : Quaternion.Euler(0f, 215f, 0f));
+
+                        if (RuinedCarInteractable.ActiveInstance != null)
+                        {
+                            Destroy(RuinedCarInteractable.ActiveInstance.gameObject);
+                        }
+                        RuinedCarInteractable.TrySpawnRepairedDrivableTruck(truckPos, truckRot);
+                    }
+                    else if (RuinedCarInteractable.ActiveInstance != null)
+                    {
+                        RuinedCarInteractable.ActiveInstance.SetRepairedState(false, playFeedback: false);
                     }
                 }
 

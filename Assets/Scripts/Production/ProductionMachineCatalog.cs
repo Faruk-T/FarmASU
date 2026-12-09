@@ -61,7 +61,11 @@ namespace FarmASU.Production
             if (matched.Count > 0)
             {
                 AppendPhase8FruitRecipesIfMissing(matched, machineId, db);
-                matched.Sort((a, b) => a.EffectiveUnlockLevel.CompareTo(b.EffectiveUnlockLevel));
+                matched.Sort((a, b) =>
+                {
+                    int lvl = a.EffectiveUnlockLevel.CompareTo(b.EffectiveUnlockLevel);
+                    return lvl != 0 ? lvl : a.DurationSeconds.CompareTo(b.DurationSeconds);
+                });
                 return matched.ToArray();
             }
 

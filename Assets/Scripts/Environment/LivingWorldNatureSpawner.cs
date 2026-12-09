@@ -22,6 +22,7 @@ namespace FarmASU.Environment
         private ParticleSystem _nightFireflies;
         private bool _spawnedPerimeter;
         private bool _spawnedStaticScenery;
+        private GameObject _spawnedRuinedCar;
         private Material _trunkMat;
         private Material _pineDark;
         private Material _pineMid;
@@ -406,6 +407,9 @@ namespace FarmASU.Environment
             bool hasCustomTrees = _customBlenderTreePrefabs != null && _customBlenderTreePrefabs.Length > 0;
             bool useRealisticTrees = hasCustomTrees || (_valleyTreePrefabs != null && _valleyTreePrefabs.Length > 0);
             System.Random rng = new System.Random(202608);
+
+            // 0. Spawn the distant abandoned pickup truck inside locked expansion parcel tile_4_3 BEFORE gathering footprints
+            EnsureRuinedCarSpawned();
 
             // 1. Thick-trunk Choppable Wild Trees + Breakable Mossy Boulders inside EVERY expansion square!
             LandExpansionZoneDef[] zones = LandExpansionManager.GetAllDefinitions();
@@ -792,6 +796,18 @@ namespace FarmASU.Environment
                 if (stations[i] != null) TryAddRoot(FindBuildingRoot(stations[i].transform));
             }
 
+            // 3b. Distant Abandoned / Repaired Pickup Truck (keep trees & boulders cleanly away from the car)
+            RuinedCarInteractable[] cars = FindObjectsByType<RuinedCarInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < cars.Length; i++)
+            {
+                if (cars[i] != null) TryAddRoot(cars[i].transform);
+            }
+            FarmTruckVehicleController[] trucks = FindObjectsByType<FarmTruckVehicleController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < trucks.Length; i++)
+            {
+                if (trucks[i] != null) TryAddRoot(trucks[i].transform);
+            }
+
             // 4. Starter [Farmstead] structures (house, barn, etc.)
             GameObject farmstead = GameObject.Find("[Farmstead]");
             if (farmstead != null)
@@ -856,6 +872,47 @@ namespace FarmASU.Environment
                 }
             }
             return false;
+        }
+
+        public void EnsureRuinedCarSpawned()
+        {
+            if (FarmTruckVehicleController.ActiveTruck != null) return;
+            if (_spawnedRuinedCar != null) return;
+            if (RuinedCarInteractable.ActiveInstance != null)
+            {
+                _spawnedRuinedCar = RuinedCarInteractable.ActiveInstance.gameObject;
+                return;
+            }
+
+            if (!LandExpansionManager.TryGetDefinition(RuinedCarInteractable.TargetZoneId, out LandExpansionZoneDef zone))
+            {
+                return;
+            }
+
+            GameObject carPrefab = null;
+            RuinedCarAssetConfig cfg = Resources.Load<RuinedCarAssetConfig>("Environment/RuinedCarAssetConfig");
+            if (cfg != null && cfg.CarPrefab != null)
+            {
+                carPrefab = cfg.CarPrefab;
+            }
+#if UNITY_EDITOR
+            if (carPrefab == null)
+            {
+                carPrefab = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Environment/harabe_araba.prefab");
+            }
+#endif
+            if (carPrefab == null) return;
+
+            // Place cleanly inside tile_4_3 (~64m away from main farmstead), clear of the inner-edge signpost
+            Vector3 probe = zone.Center + new Vector3(1.1f, 0f, 0.8f);
+            SoilPlotPlacer.SampleGroundPointAndNormal(probe, out Vector3 groundPos, out _);
+
+            GameObject carObj = Instantiate(carPrefab, groundPos, Quaternion.Euler(0f, 215f, 0f), transform);
+            carObj.name = "Harabe_Ciftlik_Kamyoneti";
+            RuinedCarInteractable interactable = carObj.GetComponent<RuinedCarInteractable>();
+            if (interactable == null) interactable = carObj.AddComponent<RuinedCarInteractable>();
+            interactable.Configure(RuinedCarInteractable.TargetZoneId, RuinedCarInteractable.DefaultRepairGoldCost);
+            _spawnedRuinedCar = carObj;
         }
 
         private static float GetNaturalCustomTreeHeight(string prefabName, System.Random rng, bool isSlope)

@@ -24,15 +24,16 @@ namespace FarmASU.UI
     {
         public static ProductionMachineUI Instance { get; private set; }
 
-        private static readonly Color32 InkTitleWhite = new Color32(255, 252, 245, 255);
-        private static readonly Color32 InkDarkBrown = new Color32(62, 38, 20, 255);
-        private static readonly Color32 InkMidBrown = new Color32(94, 66, 42, 255);
-        private static readonly Color32 InkMutedItalic = new Color32(108, 82, 58, 255);
-        private static readonly Color32 TitleOutline = new Color32(58, 30, 12, 230);
-        private static readonly Color32 BtnTextOutline = new Color32(28, 18, 8, 195);
+        private static readonly Color32 InkTitleWhite = new Color32(255, 251, 242, 255);
+        private static readonly Color32 InkDarkBrown = new Color32(59, 34, 16, 255);
+        private static readonly Color32 InkMidBrown = new Color32(102, 72, 46, 255);
+        private static readonly Color32 InkMutedItalic = new Color32(108, 79, 53, 255);
+        private static readonly Color32 TitleOutline = new Color32(58, 30, 12, 200);
+        private static readonly Color32 BtnTextOutline = new Color32(28, 18, 8, 185);
 
         private const string ReadyGreenHex = "#2E7433";
-        private const string MissingRedHex = "#B33A2E";
+        private const string MissingRedHex = "#9E2B25";
+        private const string ProductionUiResourceRoot = "UI/Production/";
 
         private ProductionMachine _activeMachine;
         private GameObject _windowRoot;
@@ -61,14 +62,15 @@ namespace FarmASU.UI
         private static readonly Dictionary<(TMP_FontAsset, int), Material> s_boldMaterials =
             new Dictionary<(TMP_FontAsset, int), Material>();
 
-        // Cached procedural UI chrome sprites
+        // Cached UI chrome sprites (high-res Resources/UI/Production with procedural fallback)
         private static Sprite s_shadowSprite;
         private static Sprite s_cardFrameSprite;
         private static Sprite s_headerWoodSprite;
         private static Sprite s_closeRedSprite;
         private static Sprite s_wheatLeftSprite;
         private static Sprite s_wheatRightSprite;
-        private static Sprite s_recessedPanelSprite;
+        private static Sprite s_recessedLeftSprite;
+        private static Sprite s_recessedRightSprite;
         private static Sprite s_recipeCardSprite;
         private static Sprite s_iconBoxSprite;
         private static Sprite s_dashedSlotSprite;
@@ -81,7 +83,7 @@ namespace FarmASU.UI
         private static Sprite s_btnCollectIdleSprite;
         private static Sprite s_btnAmberSprite;
         private static Sprite s_clockIcon;
-        private static Sprite s_craftPlusIcon;
+        private static Sprite s_craftArrowIcon;
         private static Sprite s_queueListIcon;
         private static Sprite s_goldCoinIcon;
 
@@ -90,6 +92,38 @@ namespace FarmASU.UI
             new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
         private static readonly Dictionary<string, Sprite> s_ingredientIcons =
             new Dictionary<string, Sprite>(StringComparer.OrdinalIgnoreCase);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticCachesForPlayMode()
+        {
+            Instance = null;
+            s_boldMaterials.Clear();
+            s_shadowSprite = null;
+            s_cardFrameSprite = null;
+            s_headerWoodSprite = null;
+            s_closeRedSprite = null;
+            s_wheatLeftSprite = null;
+            s_wheatRightSprite = null;
+            s_recessedLeftSprite = null;
+            s_recessedRightSprite = null;
+            s_recipeCardSprite = null;
+            s_iconBoxSprite = null;
+            s_dashedSlotSprite = null;
+            s_activeJobCardSprite = null;
+            s_waitingJobCardSprite = null;
+            s_progressTrackSprite = null;
+            s_progressFillSprite = null;
+            s_btnGreenSprite = null;
+            s_btnGreenSoftSprite = null;
+            s_btnCollectIdleSprite = null;
+            s_btnAmberSprite = null;
+            s_clockIcon = null;
+            s_craftArrowIcon = null;
+            s_queueListIcon = null;
+            s_goldCoinIcon = null;
+            s_productIcons.Clear();
+            s_ingredientIcons.Clear();
+        }
 
         public static ProductionMachineUI EnsureInstance()
         {
@@ -264,23 +298,23 @@ namespace FarmASU.UI
             card.transform.SetParent(_recipeListContainer, false);
 
             LayoutElement le = card.GetComponent<LayoutElement>();
-            le.preferredHeight = 96f;
-            le.minHeight = 96f;
+            le.preferredHeight = 106f;
+            le.minHeight = 106f;
 
             Image cardBg = card.GetComponent<Image>();
             cardBg.sprite = s_recipeCardSprite;
             cardBg.type = Image.Type.Sliced;
             cardBg.color = Color.white;
 
-            // Left Icon Square Container (62x62)
+            // Left Icon Square Container (66x66)
             GameObject iconBox = new GameObject("IconBox", typeof(RectTransform), typeof(Image));
             iconBox.transform.SetParent(card.transform, false);
             RectTransform ibRt = iconBox.GetComponent<RectTransform>();
             ibRt.anchorMin = new Vector2(0f, 0.5f);
             ibRt.anchorMax = new Vector2(0f, 0.5f);
             ibRt.pivot = new Vector2(0f, 0.5f);
-            ibRt.anchoredPosition = new Vector2(15f, 1f);
-            ibRt.sizeDelta = new Vector2(62f, 62f);
+            ibRt.anchoredPosition = new Vector2(15f, 2f);
+            ibRt.sizeDelta = new Vector2(66f, 66f);
             Image ibImg = iconBox.GetComponent<Image>();
             ibImg.sprite = s_iconBoxSprite;
             ibImg.type = Image.Type.Sliced;
@@ -288,7 +322,7 @@ namespace FarmASU.UI
 
             GameObject prodIconGo = new GameObject("ProductIcon", typeof(RectTransform), typeof(Image));
             prodIconGo.transform.SetParent(iconBox.transform, false);
-            Stretch(prodIconGo.GetComponent<RectTransform>(), 5f, 5f, 5f, 5f);
+            Stretch(prodIconGo.GetComponent<RectTransform>(), 4f, 4f, 4f, 4f);
             Image prodIconImg = prodIconGo.GetComponent<Image>();
             prodIconImg.sprite = GetOrCreateProductIcon(recipe);
             prodIconImg.preserveAspect = true;
@@ -300,18 +334,18 @@ namespace FarmASU.UI
             RectTransform icRt = infoCol.GetComponent<RectTransform>();
             icRt.anchorMin = new Vector2(0f, 0f);
             icRt.anchorMax = new Vector2(1f, 1f);
-            icRt.offsetMin = new Vector2(90f, 12f);
+            icRt.offsetMin = new Vector2(93f, 14f);
             icRt.offsetMax = new Vector2(-138f, -12f);
 
             VerticalLayoutGroup icVlg = infoCol.GetComponent<VerticalLayoutGroup>();
-            icVlg.spacing = 6f;
+            icVlg.spacing = 7f;
             icVlg.childAlignment = TextAnchor.MiddleLeft;
             icVlg.childControlWidth = true;
             icVlg.childControlHeight = true;
             icVlg.childForceExpandWidth = true;
             icVlg.childForceExpandHeight = false;
 
-            // Row 1: Recipe Name (xQty) • [Clock] 01:30
+            // Row 1: Recipe Name (xQty) • [Clock] 03:00
             GameObject topRow = new GameObject("TopRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             topRow.transform.SetParent(infoCol.transform, false);
             HorizontalLayoutGroup topHlg = topRow.GetComponent<HorizontalLayoutGroup>();
@@ -323,15 +357,15 @@ namespace FarmASU.UI
             topHlg.childForceExpandHeight = false;
 
             TextMeshProUGUI nameTmp = CreateText("Title", topRow.transform,
-                $"{recipe.DisplayName} (x{recipe.OutputQuantity})  •", 19.5f, FontStyles.Bold,
-                InkDarkBrown, TextAlignmentOptions.MidlineLeft, 0.10f);
+                $"{recipe.DisplayName} (x{recipe.OutputQuantity})  •", 20f, FontStyles.Bold,
+                InkDarkBrown, TextAlignmentOptions.MidlineLeft, 0.08f);
             nameTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
             CreateFixedIcon(topRow.transform, "ClockIcon", s_clockIcon, 17f, 17f);
 
             string durStr = FarmSoilPlot.FormatRemainingTime(recipe.DurationSeconds);
             TextMeshProUGUI durTmp = CreateText("Duration", topRow.transform,
-                durStr, 18.5f, FontStyles.Bold, InkDarkBrown, TextAlignmentOptions.MidlineLeft, 0.08f);
+                durStr, 18.5f, FontStyles.Bold, InkMidBrown, TextAlignmentOptions.MidlineLeft, 0.04f);
             durTmp.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Row 2: Mini Ingredient Icons + Counts (separated by thin vertical | dividers)
@@ -347,16 +381,16 @@ namespace FarmASU.UI
 
             IReadOnlyList<RecipeIngredient> ingredients = recipe.Ingredients;
             bool compactIng = ingredients.Count >= 3;
-            ingHlg.spacing = compactIng ? 4f : 6f;
-            float ingIconSz = compactIng ? 16f : 19f;
-            float ingFontSz = compactIng ? 13.5f : 16f;
+            ingHlg.spacing = compactIng ? 3.5f : 6f;
+            float ingIconSz = compactIng ? 16.5f : 19f;
+            float ingFontSz = compactIng ? 13.8f : 15.8f;
 
             for (int idx = 0; idx < ingredients.Count; idx++)
             {
                 if (idx > 0)
                 {
                     TextMeshProUGUI sep = CreateText("Sep", ingRow.transform, "|", ingFontSz, FontStyles.Normal,
-                        new Color32(188, 166, 134, 255), TextAlignmentOptions.Center, 0f);
+                        new Color32(190, 166, 132, 255), TextAlignmentOptions.Center, 0f);
                     sep.textWrappingMode = TextWrappingModes.NoWrap;
                     LayoutElement sepLe = sep.gameObject.AddComponent<LayoutElement>();
                     sepLe.preferredWidth = compactIng ? 7f : 10f;
@@ -376,9 +410,9 @@ namespace FarmASU.UI
                 ingTmp.textWrappingMode = TextWrappingModes.NoWrap;
             }
 
-            // Right Action Button: Beveled Green "Üret" Button (with craft icon)
-            bool canQueue = _activeMachine.CanEnqueue(recipe, _inventory, _storage, out _);
-            Sprite btnSpr = canQueue ? s_btnGreenSprite : s_btnGreenSoftSprite;
+            // Right Action Button: Glossy Beveled Green "↗ Üret" Button
+            bool queueFull = _activeMachine.Queue.Count >= _activeMachine.UnlockedSlots;
+            Sprite btnSpr = !queueFull ? s_btnGreenSprite : s_btnGreenSoftSprite;
 
             GameObject btnGo = new GameObject("EnqueueBtn", typeof(RectTransform), typeof(Image), typeof(Button));
             btnGo.transform.SetParent(card.transform, false);
@@ -386,8 +420,8 @@ namespace FarmASU.UI
             bRt.anchorMin = new Vector2(1f, 0.5f);
             bRt.anchorMax = new Vector2(1f, 0.5f);
             bRt.pivot = new Vector2(1f, 0.5f);
-            bRt.anchoredPosition = new Vector2(-16f, 1f);
-            bRt.sizeDelta = new Vector2(114f, 48f);
+            bRt.anchoredPosition = new Vector2(-16f, 2f);
+            bRt.sizeDelta = new Vector2(116f, 48f);
 
             Image btnBg = btnGo.GetComponent<Image>();
             btnBg.sprite = btnSpr;
@@ -400,7 +434,7 @@ namespace FarmASU.UI
 
             GameObject btnInner = new GameObject("Content", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             btnInner.transform.SetParent(btnGo.transform, false);
-            Stretch(btnInner.GetComponent<RectTransform>(), 8f, 5f, 8f, 3f);
+            Stretch(btnInner.GetComponent<RectTransform>(), 8f, 6f, 8f, 3f);
             HorizontalLayoutGroup bHlg = btnInner.GetComponent<HorizontalLayoutGroup>();
             bHlg.spacing = 6f;
             bHlg.childAlignment = TextAnchor.MiddleCenter;
@@ -409,12 +443,12 @@ namespace FarmASU.UI
             bHlg.childForceExpandWidth = false;
             bHlg.childForceExpandHeight = false;
 
-            CreateFixedIcon(btnInner.transform, "CraftIcon", s_craftPlusIcon, 19f, 19f);
+            CreateFixedIcon(btnInner.transform, "CraftIcon", s_craftArrowIcon, 19f, 19f);
 
             TextMeshProUGUI btnLbl = CreateText("Label", btnInner.transform, "Üret", 19f, FontStyles.Bold,
-                InkTitleWhite, TextAlignmentOptions.Center, 0.10f);
+                InkTitleWhite, TextAlignmentOptions.Center, 0.08f);
             btnLbl.textWrappingMode = TextWrappingModes.NoWrap;
-            btnLbl.outlineWidth = 0.12f;
+            btnLbl.outlineWidth = 0.10f;
             btnLbl.outlineColor = BtnTextOutline;
 
             ProductionRecipeDefinition captured = recipe;
@@ -459,13 +493,13 @@ namespace FarmASU.UI
                     // Primary dashed empty slot box with italic instruction prompt
                     CreateDashedQueuePlaceholder(
                         "Kuyruk boş.\nSoldan bir tarif seçip üretime başla.",
-                        preferredHeight: 94f);
+                        preferredHeight: 104f);
 
                     // Subtle empty dashed boxes for remaining unlocked slots (up to 2 extra to stay crisp)
                     int extraSlots = Mathf.Min(unlocked - 1, 2);
                     for (int s = 0; s < extraSlots; s++)
                     {
-                        CreateDashedQueuePlaceholder(string.Empty, preferredHeight: 74f);
+                        CreateDashedQueuePlaceholder(string.Empty, preferredHeight: 84f);
                     }
                 }
                 else
@@ -676,14 +710,14 @@ namespace FarmASU.UI
             bdBtn.onClick.AddListener(RequestClose);
             _canvasGroup = _windowRoot.GetComponent<CanvasGroup>();
 
-            // Centered Main Card Container (1050 x 630)
+            // Centered Main Card Container (1050 x 616)
             GameObject panelRoot = new GameObject("MachineCardRoot", typeof(RectTransform));
             panelRoot.transform.SetParent(_windowRoot.transform, false);
             _panelRt = panelRoot.GetComponent<RectTransform>();
             _panelRt.anchorMin = new Vector2(0.5f, 0.5f);
             _panelRt.anchorMax = new Vector2(0.5f, 0.5f);
             _panelRt.pivot = new Vector2(0.5f, 0.5f);
-            _panelRt.sizeDelta = new Vector2(1050f, 630f);
+            _panelRt.sizeDelta = new Vector2(1050f, 616f);
 
             // Soft drop shadow behind wooden board
             GameObject shadowGo = new GameObject("DropShadow", typeof(RectTransform), typeof(Image));
@@ -710,7 +744,7 @@ namespace FarmASU.UI
             hRt.anchorMin = new Vector2(0f, 1f);
             hRt.anchorMax = new Vector2(1f, 1f);
             hRt.pivot = new Vector2(0.5f, 1f);
-            hRt.sizeDelta = new Vector2(0f, 78f);
+            hRt.sizeDelta = new Vector2(0f, 80f);
             hRt.anchoredPosition = Vector2.zero;
             Image hImg = headerGo.GetComponent<Image>();
             hImg.sprite = s_headerWoodSprite;
@@ -720,7 +754,7 @@ namespace FarmASU.UI
             // Centered Header Title Row: [WheatLeft] MACHINE • Üretim Kuyruğu [WheatRight]
             GameObject titleRow = new GameObject("TitleRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             titleRow.transform.SetParent(headerGo.transform, false);
-            Stretch(titleRow.GetComponent<RectTransform>(), 66f, 10f, 66f, 6f);
+            Stretch(titleRow.GetComponent<RectTransform>(), 72f, 10f, 72f, 6f);
             HorizontalLayoutGroup tHlg = titleRow.GetComponent<HorizontalLayoutGroup>();
             tHlg.spacing = 14f;
             tHlg.childAlignment = TextAnchor.MiddleCenter;
@@ -729,18 +763,18 @@ namespace FarmASU.UI
             tHlg.childForceExpandWidth = false;
             tHlg.childForceExpandHeight = false;
 
-            CreateFixedIcon(titleRow.transform, "WheatLeft", s_wheatLeftSprite, 38f, 24f);
+            CreateFixedIcon(titleRow.transform, "WheatLeft", s_wheatLeftSprite, 44f, 25f);
 
-            _titleText = CreateText("Title", titleRow.transform, "YEM DEĞİRMENİ  •  Üretim Kuyruğu",
-                29f, FontStyles.Bold, InkTitleWhite, TextAlignmentOptions.Center, 0.14f);
+            _titleText = CreateText("Title", titleRow.transform, "FIRIN  •  Üretim Kuyruğu",
+                29.5f, FontStyles.Bold, InkTitleWhite, TextAlignmentOptions.Center, 0.10f);
             _titleText.textWrappingMode = TextWrappingModes.NoWrap;
-            _titleText.outlineWidth = 0.14f;
+            _titleText.outlineWidth = 0.10f;
             _titleText.outlineColor = TitleOutline;
             Shadow titleSh = _titleText.gameObject.AddComponent<Shadow>();
             titleSh.effectColor = new Color32(42, 20, 6, 175);
             titleSh.effectDistance = new Vector2(0f, -2f);
 
-            CreateFixedIcon(titleRow.transform, "WheatRight", s_wheatRightSprite, 38f, 24f);
+            CreateFixedIcon(titleRow.transform, "WheatRight", s_wheatRightSprite, 44f, 25f);
 
             // Top-Right Red Rounded Square [X] Close Button
             GameObject closeXGo = new GameObject("CloseBtn", typeof(RectTransform), typeof(Image), typeof(Button));
@@ -749,7 +783,7 @@ namespace FarmASU.UI
             xRt.anchorMin = new Vector2(1f, 0.5f);
             xRt.anchorMax = new Vector2(1f, 0.5f);
             xRt.pivot = new Vector2(1f, 0.5f);
-            xRt.anchoredPosition = new Vector2(-18f, 2f);
+            xRt.anchoredPosition = new Vector2(-22f, 3f);
             xRt.sizeDelta = new Vector2(44f, 44f);
             Image xImg = closeXGo.GetComponent<Image>();
             xImg.sprite = s_closeRedSprite;
@@ -765,11 +799,11 @@ namespace FarmASU.UI
             leftPanel.transform.SetParent(frameGo.transform, false);
             RectTransform lRt = leftPanel.GetComponent<RectTransform>();
             lRt.anchorMin = new Vector2(0f, 0f);
-            lRt.anchorMax = new Vector2(0.585f, 1f);
-            lRt.offsetMin = new Vector2(30f, 28f);
-            lRt.offsetMax = new Vector2(-8f, -94f);
+            lRt.anchorMax = new Vector2(0.602f, 1f);
+            lRt.offsetMin = new Vector2(28f, 26f);
+            lRt.offsetMax = new Vector2(-7f, -92f);
             Image leftBg = leftPanel.GetComponent<Image>();
-            leftBg.sprite = s_recessedPanelSprite;
+            leftBg.sprite = s_recessedLeftSprite;
             leftBg.type = Image.Type.Sliced;
 
             GameObject scrollGo = new GameObject("RecipesScroll", typeof(RectTransform), typeof(ScrollRect), typeof(RectMask2D));
@@ -787,8 +821,8 @@ namespace FarmASU.UI
             rcRt.sizeDelta = Vector2.zero;
 
             VerticalLayoutGroup rVlg = recContent.GetComponent<VerticalLayoutGroup>();
-            rVlg.spacing = 12f;
-            rVlg.padding = new RectOffset(2, 2, 2, 4);
+            rVlg.spacing = 10f;
+            rVlg.padding = new RectOffset(2, 2, 2, 2);
             rVlg.childControlWidth = true;
             rVlg.childControlHeight = true;
             rVlg.childForceExpandWidth = true;
@@ -814,23 +848,23 @@ namespace FarmASU.UI
             GameObject rightPanel = new GameObject("QueuePanel", typeof(RectTransform), typeof(Image));
             rightPanel.transform.SetParent(frameGo.transform, false);
             RectTransform rRt = rightPanel.GetComponent<RectTransform>();
-            rRt.anchorMin = new Vector2(0.585f, 0f);
+            rRt.anchorMin = new Vector2(0.602f, 0f);
             rRt.anchorMax = new Vector2(1f, 1f);
-            rRt.offsetMin = new Vector2(10f, 28f);
-            rRt.offsetMax = new Vector2(-30f, -94f);
+            rRt.offsetMin = new Vector2(7f, 26f);
+            rRt.offsetMax = new Vector2(-28f, -92f);
             Image rightBg = rightPanel.GetComponent<Image>();
-            rightBg.sprite = s_recessedPanelSprite;
+            rightBg.sprite = s_recessedRightSprite;
             rightBg.type = Image.Type.Sliced;
-            rightBg.color = new Color(1f, 1f, 1f, 0.55f);
+            rightBg.color = Color.white;
 
-            // Queue Header Row: [ListIcon] Aktif Kuyruk (0 / 3)
+            // Queue Header Row: [ClipboardIcon] Aktif Kuyruk (0 / 2)
             GameObject qHeadRow = new GameObject("QueueHeaderRow", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             qHeadRow.transform.SetParent(rightPanel.transform, false);
             RectTransform qhRt = qHeadRow.GetComponent<RectTransform>();
             qhRt.anchorMin = new Vector2(0f, 1f);
             qhRt.anchorMax = new Vector2(1f, 1f);
             qhRt.pivot = new Vector2(0.5f, 1f);
-            qhRt.anchoredPosition = new Vector2(0f, -14f);
+            qhRt.anchoredPosition = new Vector2(0f, -15f);
             qhRt.sizeDelta = new Vector2(-32f, 34f);
 
             HorizontalLayoutGroup qhHlg = qHeadRow.GetComponent<HorizontalLayoutGroup>();
@@ -841,9 +875,9 @@ namespace FarmASU.UI
             qhHlg.childForceExpandWidth = false;
             qhHlg.childForceExpandHeight = false;
 
-            CreateFixedIcon(qHeadRow.transform, "ListIcon", s_queueListIcon, 22f, 22f);
-            _queueHeaderText = CreateText("QueueHeader", qHeadRow.transform, "Aktif Kuyruk (0 / 3)",
-                21.5f, FontStyles.Bold, InkDarkBrown, TextAlignmentOptions.MidlineLeft, 0.10f);
+            CreateFixedIcon(qHeadRow.transform, "ListIcon", s_queueListIcon, 23f, 23f);
+            _queueHeaderText = CreateText("QueueHeader", qHeadRow.transform, "Aktif Kuyruk (0 / 2)",
+                21.5f, FontStyles.Bold, InkDarkBrown, TextAlignmentOptions.MidlineLeft, 0.08f);
             _queueHeaderText.textWrappingMode = TextWrappingModes.NoWrap;
 
             // Queue Slots List Container
@@ -852,8 +886,8 @@ namespace FarmASU.UI
             RectTransform qcRt = qContent.GetComponent<RectTransform>();
             qcRt.anchorMin = new Vector2(0f, 0f);
             qcRt.anchorMax = new Vector2(1f, 1f);
-            qcRt.offsetMin = new Vector2(16f, 162f);
-            qcRt.offsetMax = new Vector2(-16f, -56f);
+            qcRt.offsetMin = new Vector2(16f, 166f);
+            qcRt.offsetMax = new Vector2(-16f, -58f);
             VerticalLayoutGroup qVlg = qContent.GetComponent<VerticalLayoutGroup>();
             qVlg.spacing = 12f;
             qVlg.childAlignment = TextAnchor.UpperCenter;
@@ -870,24 +904,24 @@ namespace FarmASU.UI
             divRt.anchorMin = new Vector2(0f, 0f);
             divRt.anchorMax = new Vector2(1f, 0f);
             divRt.pivot = new Vector2(0.5f, 0f);
-            divRt.anchoredPosition = new Vector2(0f, 152f);
+            divRt.anchoredPosition = new Vector2(0f, 158f);
             divRt.sizeDelta = new Vector2(-32f, 2f);
-            divGo.GetComponent<Image>().color = new Color32(218, 200, 168, 200);
+            divGo.GetComponent<Image>().color = new Color32(214, 194, 160, 200);
 
             // Footer: Hazır Ürün summary text
             _readySummaryText = CreateText("ReadySummary", rightPanel.transform, "Hazır Ürün: Yok",
-                18.5f, FontStyles.Bold, InkMidBrown, TextAlignmentOptions.Center, 0.06f);
+                18.5f, FontStyles.Bold, InkDarkBrown, TextAlignmentOptions.Center, 0.05f);
             _readySummaryText.richText = true;
             RectTransform rsRt = _readySummaryText.rectTransform;
             rsRt.anchorMin = new Vector2(0f, 0f);
             rsRt.anchorMax = new Vector2(1f, 0f);
             rsRt.pivot = new Vector2(0.5f, 0f);
-            rsRt.anchoredPosition = new Vector2(0f, 120f);
+            rsRt.anchoredPosition = new Vector2(0f, 124f);
             rsRt.sizeDelta = new Vector2(-24f, 28f);
 
             // Footer Button 1: Hazır Ürünleri Topla
             _collectButton = CreateFooterButton(rightPanel.transform, "CollectBtn",
-                s_btnCollectIdleSprite, null, "Hazır Ürünleri Topla", 66f, 48f,
+                s_btnCollectIdleSprite, null, "Hazır Ürünleri Topla", 68f, 50f,
                 out _collectButtonBg, out _, () =>
                 {
                     if (_activeMachine != null) _activeMachine.CollectAllReadyOutputs(_inventory);
@@ -895,7 +929,7 @@ namespace FarmASU.UI
 
             // Footer Button 2: [Coin] +1 Slot Aç (Xg)
             _unlockSlotButton = CreateFooterButton(rightPanel.transform, "UnlockSlotBtn",
-                s_btnAmberSprite, s_goldCoinIcon, "+1 Slot Aç (300g)", 12f, 48f,
+                s_btnAmberSprite, s_goldCoinIcon, "+1 Slot Aç (300g)", 12f, 50f,
                 out _, out _unlockSlotText, () =>
                 {
                     if (_activeMachine == null) return;
@@ -956,13 +990,13 @@ namespace FarmASU.UI
 
             if (iconSprite != null)
             {
-                CreateFixedIcon(inner.transform, "Icon", iconSprite, 23f, 23f);
+                CreateFixedIcon(inner.transform, "Icon", iconSprite, 24f, 24f);
             }
 
             labelTmp = CreateText("Label", inner.transform, label, 18.5f, FontStyles.Bold,
-                InkTitleWhite, TextAlignmentOptions.Center, 0.10f);
+                InkTitleWhite, TextAlignmentOptions.Center, 0.08f);
             labelTmp.textWrappingMode = TextWrappingModes.NoWrap;
-            labelTmp.outlineWidth = 0.10f;
+            labelTmp.outlineWidth = 0.09f;
             labelTmp.outlineColor = BtnTextOutline;
 
             return btn;
@@ -1069,24 +1103,46 @@ namespace FarmASU.UI
         // PROCEDURAL COZY RUSTIC UI CHROME & BESPOKE RECIPE/INGREDIENT ICONS
         // =========================================================================
 
+        private static Sprite LoadResourceSprite(string resourceName, Vector4 border = default)
+        {
+            Texture2D tex = Resources.Load<Texture2D>(ProductionUiResourceRoot + resourceName);
+            if (tex == null) return null;
+            tex.filterMode = FilterMode.Bilinear;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            return Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f, 0,
+                SpriteMeshType.FullRect, border);
+        }
+
         private static void EnsureSpritesBuilt()
         {
             if (s_cardFrameSprite != null) return;
 
             s_shadowSprite = CreateSoftShadowSprite(128, 128, 34);
-            s_cardFrameSprite = CreateWoodParchmentCardSprite(240, 240, 44);
-            s_headerWoodSprite = CreateWoodHeaderSprite(260, 82, 44);
-            s_closeRedSprite = CreateRedCloseSquareSprite(64);
-            s_wheatLeftSprite = CreateWheatSprigSprite(76, 48, flipRight: false);
-            s_wheatRightSprite = CreateWheatSprigSprite(76, 48, flipRight: true);
+            s_cardFrameSprite = LoadResourceSprite("card_frame", new Vector4(56, 56, 56, 56))
+                ?? CreateWoodParchmentCardSprite(240, 240, 44);
+            s_headerWoodSprite = LoadResourceSprite("header_wood", new Vector4(126, 26, 126, 30))
+                ?? CreateWoodHeaderSprite(260, 82, 44);
+            s_closeRedSprite = LoadResourceSprite("close_red")
+                ?? CreateRedCloseSquareSprite(64);
+            s_wheatLeftSprite = LoadResourceSprite("wheat_left")
+                ?? CreateWheatSprigSprite(76, 48, flipRight: false);
+            s_wheatRightSprite = LoadResourceSprite("wheat_right")
+                ?? CreateWheatSprigSprite(76, 48, flipRight: true);
 
-            s_recessedPanelSprite = CreateRoundedCardSprite(96, 96, 18,
-                new Color32(243, 232, 211, 255), new Color32(224, 206, 174, 255), hasShadow: false, hasInnerCurl: false);
-            s_recipeCardSprite = CreateRoundedCardSprite(128, 96, 22,
-                new Color32(252, 248, 238, 255), new Color32(222, 204, 172, 255), hasShadow: true, hasInnerCurl: true);
-            s_iconBoxSprite = CreateRoundedCardSprite(64, 64, 12,
-                new Color32(238, 226, 200, 255), new Color32(214, 196, 164, 255), hasShadow: false, hasInnerCurl: false);
-            s_dashedSlotSprite = CreateDashedSlotSprite(128, 84, 20);
+            s_recessedLeftSprite = LoadResourceSprite("recessed_left", new Vector4(24, 24, 24, 24))
+                ?? CreateRoundedCardSprite(96, 96, 18,
+                    new Color32(236, 217, 185, 255), new Color32(206, 181, 141, 255), hasShadow: false, hasInnerCurl: false);
+            s_recessedRightSprite = LoadResourceSprite("recessed_right", new Vector4(24, 24, 24, 24))
+                ?? CreateRoundedCardSprite(96, 96, 18,
+                    new Color32(247, 232, 206, 255), new Color32(214, 190, 152, 255), hasShadow: false, hasInnerCurl: false);
+            s_recipeCardSprite = LoadResourceSprite("recipe_card", new Vector4(42, 34, 42, 34))
+                ?? CreateRoundedCardSprite(128, 96, 22,
+                    new Color32(252, 245, 227, 255), new Color32(204, 178, 138, 255), hasShadow: true, hasInnerCurl: true);
+            s_iconBoxSprite = LoadResourceSprite("icon_box", new Vector4(20, 20, 20, 20))
+                ?? CreateRoundedCardSprite(64, 64, 12,
+                    new Color32(235, 219, 186, 255), new Color32(202, 177, 138, 255), hasShadow: false, hasInnerCurl: false);
+            s_dashedSlotSprite = LoadResourceSprite("dashed_slot", new Vector4(28, 26, 28, 26))
+                ?? CreateDashedSlotSprite(128, 84, 20);
             s_activeJobCardSprite = CreateRoundedCardSprite(112, 72, 16,
                 new Color32(236, 244, 224, 255), new Color32(154, 188, 132, 255), hasShadow: true, hasInnerCurl: false);
             s_waitingJobCardSprite = CreateRoundedCardSprite(112, 60, 16,
@@ -1097,38 +1153,42 @@ namespace FarmASU.UI
             s_progressFillSprite = CreateRoundedCardSprite(64, 16, 6,
                 new Color32(94, 168, 76, 255), new Color32(62, 126, 52, 255), hasShadow: false, hasInnerCurl: false);
 
-            s_btnGreenSprite = CreateBeveledButtonSprite(144, 58, 18,
-                new Color32(82, 158, 74, 255),
-                new Color32(50, 118, 49, 255),
-                new Color32(124, 196, 112, 255),
-                new Color32(34, 82, 33, 255),
-                new Color32(38, 76, 36, 255));
+            s_btnGreenSprite = LoadResourceSprite("btn_green", new Vector4(28, 22, 28, 22))
+                ?? CreateBeveledButtonSprite(144, 58, 18,
+                    new Color32(128, 186, 106, 255),
+                    new Color32(50, 112, 43, 255),
+                    new Color32(170, 218, 144, 255),
+                    new Color32(36, 86, 32, 255),
+                    new Color32(32, 68, 28, 255));
 
-            s_btnGreenSoftSprite = CreateBeveledButtonSprite(144, 58, 18,
-                new Color32(96, 152, 86, 255),
-                new Color32(64, 118, 60, 255),
-                new Color32(132, 184, 122, 255),
-                new Color32(46, 86, 44, 255),
-                new Color32(48, 82, 46, 255));
+            s_btnGreenSoftSprite = LoadResourceSprite("btn_green_soft", new Vector4(28, 22, 28, 22))
+                ?? CreateBeveledButtonSprite(144, 58, 18,
+                    new Color32(136, 184, 114, 255),
+                    new Color32(60, 116, 54, 255),
+                    new Color32(176, 214, 154, 255),
+                    new Color32(46, 90, 42, 255),
+                    new Color32(42, 76, 38, 255));
 
-            s_btnCollectIdleSprite = CreateBeveledButtonSprite(144, 58, 18,
-                new Color32(192, 188, 172, 255),
-                new Color32(172, 167, 150, 255),
-                new Color32(212, 208, 194, 255),
-                new Color32(142, 138, 124, 255),
-                new Color32(132, 126, 112, 255));
+            s_btnCollectIdleSprite = LoadResourceSprite("btn_collect_idle", new Vector4(28, 22, 28, 22))
+                ?? CreateBeveledButtonSprite(144, 58, 18,
+                    new Color32(174, 166, 150, 255),
+                    new Color32(132, 120, 105, 255),
+                    new Color32(210, 202, 186, 255),
+                    new Color32(92, 82, 70, 255),
+                    new Color32(76, 68, 58, 255));
 
-            s_btnAmberSprite = CreateBeveledButtonSprite(144, 58, 18,
-                new Color32(236, 174, 66, 255),
-                new Color32(204, 134, 34, 255),
-                new Color32(252, 208, 118, 255),
-                new Color32(154, 96, 18, 255),
-                new Color32(124, 74, 18, 255));
+            s_btnAmberSprite = LoadResourceSprite("btn_amber", new Vector4(28, 22, 28, 22))
+                ?? CreateBeveledButtonSprite(144, 58, 18,
+                    new Color32(246, 198, 80, 255),
+                    new Color32(190, 122, 26, 255),
+                    new Color32(252, 218, 126, 255),
+                    new Color32(148, 92, 18, 255),
+                    new Color32(108, 66, 16, 255));
 
-            s_clockIcon = CreateClockIconSprite(40);
-            s_craftPlusIcon = CreateCraftPlusIconSprite(40);
-            s_queueListIcon = CreateQueueListIconSprite(40);
-            s_goldCoinIcon = CreateGoldCoinSprite(48);
+            s_clockIcon = LoadResourceSprite("icon_clock") ?? CreateClockIconSprite(40);
+            s_craftArrowIcon = LoadResourceSprite("icon_arrow_craft") ?? CreateCraftArrowIconSprite(40);
+            s_queueListIcon = LoadResourceSprite("icon_clipboard") ?? CreateQueueListIconSprite(40);
+            s_goldCoinIcon = LoadResourceSprite("icon_gold_coin") ?? CreateGoldCoinSprite(48);
         }
 
         private static Sprite GetOrCreateProductIcon(ProductionRecipeDefinition recipe)
@@ -1170,10 +1230,14 @@ namespace FarmASU.UI
             if (id.Contains("cream") || outId.Contains("cream")) return CreateCreamBowlProductSprite(64);
             if (id.Contains("cheese") || outId.Contains("cheese")) return CreateCheeseBoardProductSprite(64);
 
-            if (id.Contains("pie") || outId.Contains("pie")) return CreateApplePieProductSprite(64);
-            if (id.Contains("cookie") || outId.Contains("cookie")) return CreateCookieProductSprite(64);
-            if (id.Contains("cornbread") || outId.Contains("cornbread")) return CreateBreadProductSprite(64, isCorn: true);
-            if (id.Contains("bread") || outId.Contains("bread")) return CreateBreadProductSprite(64, isCorn: false);
+            if (id.Contains("pie") || outId.Contains("pie"))
+                return LoadResourceSprite("prod_apple_pie") ?? CreateApplePieProductSprite(64);
+            if (id.Contains("cookie") || outId.Contains("cookie"))
+                return LoadResourceSprite("prod_cookie") ?? CreateCookieProductSprite(64);
+            if (id.Contains("cornbread") || outId.Contains("cornbread"))
+                return LoadResourceSprite("prod_cornbread") ?? CreateBreadProductSprite(64, isCorn: true);
+            if (id.Contains("bread") || outId.Contains("bread"))
+                return LoadResourceSprite("prod_bread") ?? CreateBreadProductSprite(64, isCorn: false);
 
             if (recipe.OutputItem != null && recipe.OutputItem.Icon != null) return recipe.OutputItem.Icon;
             return CreateFeedSackProductSprite(64, 0);
@@ -1182,16 +1246,20 @@ namespace FarmASU.UI
         private static Sprite BuildIngredientIconSprite(string itemId)
         {
             string id = itemId.ToLowerInvariant();
-            if (id.Contains("wheat")) return CreateMiniGrainSprite(40, isBarley: false);
+            if (id.Contains("wheat")) return LoadResourceSprite("ing_wheat") ?? CreateMiniGrainSprite(40, isBarley: false);
             if (id.Contains("barley")) return CreateMiniGrainSprite(40, isBarley: true);
-            if (id.Contains("corn")) return CreateMiniCornSprite(40);
+            if (id.Contains("corn")) return LoadResourceSprite("ing_corn") ?? CreateMiniCornSprite(40);
             if (id.Contains("sugar_cane") || id.Contains("sugarcane")) return CreateMiniSugarcaneSprite(40);
             if (id.Contains("cherry")) return CreateMiniCherrySprite(40);
-            if (id.Contains("sugar")) return CreateMiniSugarCubeSprite(40, id.Contains("brown"));
+            if (id.Contains("sugar"))
+            {
+                if (id.Contains("brown")) return LoadResourceSprite("ing_brown_sugar") ?? CreateMiniSugarCubeSprite(40, true);
+                return CreateMiniSugarCubeSprite(40, false);
+            }
             if (id.Contains("milk")) return CreateMiniMilkBottleSprite(40);
-            if (id.Contains("egg")) return CreateMiniEggSprite(40);
-            if (id.Contains("apple")) return CreateMiniAppleSprite(40);
-            return CreateMiniGrainSprite(40, isBarley: false);
+            if (id.Contains("egg")) return LoadResourceSprite("ing_egg") ?? CreateMiniEggSprite(40);
+            if (id.Contains("apple")) return LoadResourceSprite("ing_apple") ?? CreateMiniAppleSprite(40);
+            return LoadResourceSprite("ing_wheat") ?? CreateMiniGrainSprite(40, isBarley: false);
         }
 
         // --- Surface & Button Builders ---
@@ -1575,17 +1643,15 @@ namespace FarmASU.UI
             return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
         }
 
-        private static Sprite CreateCraftPlusIconSprite(int s)
+        private static Sprite CreateCraftArrowIconSprite(int s)
         {
             Texture2D tex = CreateTex(s, s);
             Color32[] px = new Color32[s * s];
-            Color32 white = new Color32(252, 252, 248, 255);
-            // Tiny hammer diagonal
-            DrawThickSegment(px, s, s, new Vector2(9f, 9f), new Vector2(24f, 24f), 2.3f, white);
-            DrawThickSegment(px, s, s, new Vector2(18f, 30f), new Vector2(31f, 21f), 3.2f, white);
-            // Tiny plus at bottom-right
-            DrawThickSegment(px, s, s, new Vector2(24f, 12f), new Vector2(34f, 12f), 1.6f, white);
-            DrawThickSegment(px, s, s, new Vector2(29f, 7f), new Vector2(29f, 17f), 1.6f, white);
+            Color32 white = new Color32(255, 253, 248, 255);
+            // Crisp diagonal up-right arrow (↗)
+            DrawThickSegment(px, s, s, new Vector2(10f, 10f), new Vector2(30f, 30f), 2.6f, white);
+            DrawThickSegment(px, s, s, new Vector2(16f, 30f), new Vector2(30f, 30f), 2.6f, white);
+            DrawThickSegment(px, s, s, new Vector2(30f, 16f), new Vector2(30f, 30f), 2.6f, white);
             tex.SetPixels32(px);
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
