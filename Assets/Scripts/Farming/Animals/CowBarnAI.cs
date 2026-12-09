@@ -29,6 +29,20 @@ namespace FarmASU.Farming.Animals
         }
 
         [SerializeField] private float _walkSpeed = 1.15f;
+        [SerializeField] private bool _isSheep = false;
+
+        public bool IsSheep => _isSheep;
+        public string DisplayTitle => _isSheep ? "Koyun" : "Holstein İneği";
+        public string AnimalNoun => _isSheep ? "Koyun" : "İnek";
+        public string FeedDisplayName => _isSheep ? "Koyun Yemi" : "İnek Yemi";
+        public string HarvestVerb => _isSheep ? "Kırk" : "Sağ";
+        public string ProductDisplayName => _isSheep ? "Yün" : "İnek Sütü";
+
+        public void ConfigureAsSheep()
+        {
+            _isSheep = true;
+            _walkSpeed = 1.25f;
+        }
 
         private CowState _state = CowState.OutdoorFree;
         private AnimalBarnController _targetBarn;
@@ -89,11 +103,11 @@ namespace FarmASU.Farming.Animals
             {
                 if (_milkPen != null && _milkPen.ReadyCount > 0)
                 {
-                    return "İnek — Etkileşim (Süt Hazır • Ahıra Gönder)";
+                    return $"{AnimalNoun} — Etkileşim ({ProductDisplayName} Hazır • Ahıra Gönder)";
                 }
                 return IsInsideBarn
-                    ? "İnek — Etkileşim (Dışarı Çıkar • Besle/Sağ)"
-                    : "İnek — Etkileşim (Ahıra Gönder • Besle/Sağ)";
+                    ? $"{AnimalNoun} — Etkileşim (Dışarı Çıkar • Besle/{HarvestVerb})"
+                    : $"{AnimalNoun} — Etkileşim (Ahıra Gönder • Besle/{HarvestVerb})";
             }
         }
 
@@ -173,12 +187,12 @@ namespace FarmASU.Farming.Animals
 
             _state = CowState.WalkToBarnRamp;
             _stateTimer = 45f;
-            ToastNotificationUI.Show("İnek ahıra doğru yürüyor...", ToastType.Info);
+            ToastNotificationUI.Show($"{AnimalNoun} ahıra doğru yürüyor...", ToastType.Info);
             return true;
         }
 
         /// <summary>
-        /// Commands an indoor cow to leave its stall (only when stall gate & front door are open) and return outside.
+        /// Commands an indoor cow/sheep to leave its stall (only when stall gate & front door are open) and return outside.
         /// </summary>
         public bool CommandExitBarn()
         {
@@ -197,13 +211,15 @@ namespace FarmASU.Farming.Animals
             int stallIdx = _reservedStallIndex >= 0 ? _reservedStallIndex : _targetBarn.DetectCurrentStallIndex(transform.position);
             if (stallIdx >= 0 && !_targetBarn.IsStallGateOpen(stallIdx))
             {
-                ToastNotificationUI.Show("İneğin çıkması için önce bölme kapısını aç!", ToastType.Warning);
+                string gen = _isSheep ? "Koyunun" : "İneğin";
+                ToastNotificationUI.Show($"{gen} çıkması için önce bölme kapısını aç!", ToastType.Warning);
                 return false;
             }
 
             if (!_targetBarn.IsFrontDoorOpen)
             {
-                ToastNotificationUI.Show("İneğin dışarı çıkması için önce ahırın ana kapısını aç!", ToastType.Warning);
+                string gen = _isSheep ? "Koyunun" : "İneğin";
+                ToastNotificationUI.Show($"{gen} dışarı çıkması için önce ahırın ana kapısını aç!", ToastType.Warning);
                 return false;
             }
 
@@ -211,7 +227,7 @@ namespace FarmASU.Farming.Animals
             SetWanderEnabled(false);
             _state = stallIdx >= 0 ? CowState.ExitStallToAisle : CowState.ExitDownRamp;
             _stateTimer = 25f;
-            ToastNotificationUI.Show("İnek otlak alanına çıkıyor...", ToastType.Info);
+            ToastNotificationUI.Show($"{AnimalNoun} otlak alanına çıkıyor...", ToastType.Info);
             return true;
         }
 
@@ -224,7 +240,7 @@ namespace FarmASU.Farming.Animals
             }
             else
             {
-                ToastNotificationUI.Show("Bu inekte besleme/sağım bileşeni bağlı değil.", ToastType.Info);
+                ToastNotificationUI.Show($"Bu hayvanda besleme/{HarvestVerb.ToLowerInvariant()} bileşeni bağlı değil.", ToastType.Info);
             }
         }
 
@@ -233,7 +249,7 @@ namespace FarmASU.Farming.Animals
             if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
             if (_milkPen == null)
             {
-                ToastNotificationUI.Show("Bu inekte besleme bileşeni bağlı değil.", ToastType.Info);
+                ToastNotificationUI.Show("Bu hayvanda besleme bileşeni bağlı değil.", ToastType.Info);
                 return;
             }
 
@@ -244,17 +260,17 @@ namespace FarmASU.Farming.Animals
                 int fed = _milkPen.FeedAllHungry(inv, storage);
                 if (fed == 0 && Application.isPlaying)
                 {
-                    ToastNotificationUI.Show("Yeterli İnek Yemi yok! Yem Değirmeni'nde üret.", ToastType.Warning);
+                    ToastNotificationUI.Show($"Yeterli {FeedDisplayName} yok! Yem Değirmeni'nde üret.", ToastType.Warning);
                 }
             }
             else if (_milkPen.ReadyCount > 0)
             {
-                ToastNotificationUI.Show("İnek zaten süt vermeye hazır! Önce Sağ butonuna bas.", ToastType.Info);
+                ToastNotificationUI.Show($"{AnimalNoun} zaten {ProductDisplayName.ToLowerInvariant()} vermeye hazır! Önce {HarvestVerb} butonuna bas.", ToastType.Info);
             }
             else
             {
                 string rem = FarmSoilPlot.FormatRemainingTime(_milkPen.GetShortestRemainingSeconds());
-                ToastNotificationUI.Show($"İnek zaten tok ve süt üretiyor ({rem} kaldı).", ToastType.Info);
+                ToastNotificationUI.Show($"{AnimalNoun} zaten tok ve {ProductDisplayName.ToLowerInvariant()} üretiyor ({rem} kaldı).", ToastType.Info);
             }
         }
 
@@ -263,7 +279,7 @@ namespace FarmASU.Farming.Animals
             if (_milkPen == null) _milkPen = GetComponentInChildren<FarmAnimalPen>(true);
             if (_milkPen == null)
             {
-                ToastNotificationUI.Show("Bu inekte sağım bileşeni bağlı değil.", ToastType.Info);
+                ToastNotificationUI.Show("Bu hayvanda toplama bileşeni bağlı değil.", ToastType.Info);
                 return;
             }
 
@@ -275,12 +291,14 @@ namespace FarmASU.Farming.Animals
             }
             else if (_milkPen.HungryCount > 0)
             {
-                ToastNotificationUI.Show("Sağmak için önce ineği İnek Yemi ile beslemelisin!", ToastType.Warning);
+                string acc = _isSheep ? "koyunu" : "ineği";
+                string verb = _isSheep ? "Yün kırkmak" : "Sağmak";
+                ToastNotificationUI.Show($"{verb} için önce {acc} {FeedDisplayName} ile beslemelisin!", ToastType.Warning);
             }
             else
             {
                 string rem = FarmSoilPlot.FormatRemainingTime(_milkPen.GetShortestRemainingSeconds());
-                ToastNotificationUI.Show($"Süt henüz hazır değil ({rem} kaldı).", ToastType.Info);
+                ToastNotificationUI.Show($"{ProductDisplayName} henüz hazır değil ({rem} kaldı).", ToastType.Info);
             }
         }
 
@@ -318,7 +336,8 @@ namespace FarmASU.Farming.Animals
                             _state = CowState.WaitAtFrontDoor;
                             if (_reminderCooldown <= 0f)
                             {
-                                ToastNotificationUI.Show("Ahırın ana kapısı kapalı! İneğin girmesi için ahır kapısını aç.", ToastType.Warning);
+                                string gen = _isSheep ? "Koyunun" : "İneğin";
+                                ToastNotificationUI.Show($"Ahırın ana kapısı kapalı! {gen} girmesi için ahır kapısını aç.", ToastType.Warning);
                                 _reminderCooldown = 6f;
                             }
                         }
@@ -406,7 +425,7 @@ namespace FarmASU.Farming.Animals
                         SetWanderEnabled(true);
                         _wanderer?.Configure(0.55f, 0.38f);
                         _wanderer?.ResetHomeToCurrentPosition();
-                        ToastNotificationUI.Show("İnek açık bölmeye yerleşti! İstersen bölme kapısını kapatabilirsin.", ToastType.Success);
+                        ToastNotificationUI.Show($"{AnimalNoun} açık bölmeye yerleşti! İstersen bölme kapısını kapatabilirsin.", ToastType.Success);
                     }
                     break;
 
@@ -432,7 +451,7 @@ namespace FarmASU.Farming.Animals
                     if (!_targetBarn.IsFrontDoorOpen && _targetBarn.IsPointInsideBarn(transform.position))
                     {
                         _state = CowState.WaitForOpenStall;
-                        ToastNotificationUI.Show("Ahırın ana kapısı kapandı! İnek çıkmak için kapının açılmasını bekliyor.", ToastType.Warning);
+                        ToastNotificationUI.Show($"Ahırın ana kapısı kapandı! {AnimalNoun} çıkmak için kapının açılmasını bekliyor.", ToastType.Warning);
                         return;
                     }
                     _stateTimer -= Time.deltaTime;
@@ -457,7 +476,8 @@ namespace FarmASU.Farming.Animals
                 _state = CowState.WaitForOpenStall;
                 if (showToast && _reminderCooldown <= 0f)
                 {
-                    ToastNotificationUI.Show("Ahırda açık bölme kapısı yok! İneğin bölmeye girmesi için bir bölme kapısını aç.", ToastType.Warning);
+                    string gen = _isSheep ? "Koyunun" : "İneğin";
+                    ToastNotificationUI.Show($"Ahırda açık bölme kapısı yok! {gen} bölmeye girmesi için bir bölme kapısını aç.", ToastType.Warning);
                     _reminderCooldown = 6f;
                 }
             }

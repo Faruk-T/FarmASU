@@ -28,6 +28,7 @@ namespace FarmASU.Editor
         private const string CustomAnimalBarnPrefabPath = "Assets/Prefabs/Buildings/animal_barn_custom.prefab";
         private const string CustomCowPrefabPath = "Assets/Prefabs/Animals/cow_custom.prefab";
         private const string CustomChickenPrefabPath = "Assets/Prefabs/Animals/chicken_custom.prefab";
+        private const string CustomSheepPrefabPath = "Assets/Prefabs/Animals/sheep_custom.prefab";
 
         [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
@@ -471,6 +472,15 @@ namespace FarmASU.Editor
             }
             else // Sheep
             {
+                GameObject sheepPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(CustomSheepPrefabPath);
+                if (sheepPrefab != null)
+                {
+                    Object.DestroyImmediate(go);
+                    GameObject sheepInst = (GameObject)PrefabUtility.InstantiatePrefab(sheepPrefab);
+                    sheepInst.name = name;
+                    return sheepInst;
+                }
+
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.56f, 0f), new Vector3(0.72f, 0.62f, 0.96f), new Color32(246, 244, 236, 255));
                 CreatePart(go.transform, PrimitiveType.Sphere, new Vector3(0f, 0.66f, 0.54f), new Vector3(0.34f, 0.34f, 0.42f), new Color32(68, 60, 56, 255));
                 CreatePart(go.transform, PrimitiveType.Cube, new Vector3(-0.20f, 0.18f, 0.26f), new Vector3(0.12f, 0.36f, 0.12f), new Color32(68, 60, 56, 255));

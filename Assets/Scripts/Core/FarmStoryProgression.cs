@@ -95,9 +95,10 @@ namespace FarmASU.Core
                 case "watering_trough":
                     return 3;
 
-                // Chapter 4 (Sv.4) — Animal Barn, Rigged Holstein Cows & Automated Irrigation
+                // Chapter 4 (Sv.4) — Animal Barn, Rigged Holstein Cows, Custom Sheep & Automated Irrigation
                 case "animal_barn_custom":
                 case "farm_cow":
+                case "farm_sheep":
                 case "sprinkler_basic":
                     return 4;
 

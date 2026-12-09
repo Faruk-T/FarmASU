@@ -760,7 +760,7 @@ namespace FarmASU.Environment
                 if (rs == null) continue;
                 string id = rs.StructureId;
                 if (string.IsNullOrEmpty(id)) continue;
-                if (id == "farm_cow" || id == "farm_chicken" || id == "soil_plot" ||
+                if (id == "farm_cow" || id == "farm_chicken" || id == "farm_sheep" || id == "soil_plot" ||
                     id == "stone_path_tile" || id == "stone_path" ||
                     id == "fence_post_single" || id == "corner_post" ||
                     id == "fence_gate_wood" || id == "fence_gate")

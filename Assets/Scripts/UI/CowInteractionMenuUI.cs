@@ -376,7 +376,7 @@ namespace FarmASU.UI
         {
             if (_activeCow == null || _titleText == null) return;
 
-            _titleText.text = "Holstein İneği";
+            _titleText.text = _activeCow.DisplayTitle;
             _statusText.text = $"Durum: {_activeCow.StatusSummary}";
 
             if (_activeCow.IsInsideBarn)
@@ -392,28 +392,32 @@ namespace FarmASU.UI
                 _barnActionLabel.text = "Ahıra Gönder";
             }
 
+            string feedLbl = $"Besle ({_activeCow.FeedDisplayName})";
+            string harvestVerb = _activeCow.HarvestVerb;
+            string productName = _activeCow.ProductDisplayName;
+
             FarmAnimalPen pen = _activeCow.MilkPen;
             if (pen != null)
             {
-                _feedActionLabel.text = "Besle (İnek Yemi)";
+                _feedActionLabel.text = feedLbl;
                 if (pen.ReadyCount > 0)
                 {
-                    _milkActionLabel.text = "Sağ (+1 İnek Sütü)";
+                    _milkActionLabel.text = $"{harvestVerb} (+1 {productName})";
                 }
                 else if (pen.HungryCount > 0)
                 {
-                    _milkActionLabel.text = "Sağ";
+                    _milkActionLabel.text = harvestVerb;
                 }
                 else
                 {
                     string rem = FarmSoilPlot.FormatRemainingTime(pen.GetShortestRemainingSeconds());
-                    _milkActionLabel.text = $"Sağ ({rem})";
+                    _milkActionLabel.text = $"{harvestVerb} ({rem})";
                 }
             }
             else
             {
-                _feedActionLabel.text = "Besle (İnek Yemi)";
-                _milkActionLabel.text = "Sağ";
+                _feedActionLabel.text = feedLbl;
+                _milkActionLabel.text = harvestVerb;
             }
         }
 

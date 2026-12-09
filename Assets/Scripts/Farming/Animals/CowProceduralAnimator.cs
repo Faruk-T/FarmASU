@@ -60,6 +60,18 @@ namespace FarmASU.Farming.Animals
 
         public bool HasValidRig => _initialized && _legFLUpper.Valid && _legBLUpper.Valid;
 
+        /// <summary>
+        /// Tunes stride cadence and joint flexion for the smaller, nimbler custom Sheep ("Koyun") rig.
+        /// </summary>
+        public void ConfigureForSheep()
+        {
+            _strideCyclesPerMeter = 1.05f;
+            _upperLegSwingDeg = 25f;
+            _frontKneeBendDeg = 30f;
+            _hindHockBendDeg = 24f;
+            _walkBlendSpeed = 8.5f;
+        }
+
         public void SetAllowOutdoorGrazing(bool allow)
         {
             _allowOutdoorGrazing = allow;

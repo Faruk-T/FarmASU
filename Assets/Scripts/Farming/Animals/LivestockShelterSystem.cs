@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.Inventory;
 using FarmASU.UI;
 using TMPro;
@@ -528,13 +529,45 @@ namespace FarmASU.Farming.Animals
             Vector3 worldPos = transform.TransformPoint(localOffset);
             SoilPlotPlacer.SampleGroundPointAndNormal(worldPos, out Vector3 grounded, out _);
 
-            GameObject animal = new GameObject($"Farm_{species}_{index}");
-            animal.transform.SetParent(_animalsRoot, false);
-            animal.transform.position = grounded;
+            GameObject animal = null;
+            if (species == LivestockSpecies.Sheep)
+            {
+                SheepAssetConfig cfg = Resources.Load<SheepAssetConfig>("Environment/SheepAssetConfig");
+                if (cfg != null && cfg.SheepPrefab != null)
+                {
+                    animal = Instantiate(cfg.SheepPrefab, grounded, Quaternion.identity, _animalsRoot);
+                    animal.name = $"Farm_{species}_{index}";
+                }
+            }
+            else if (species == LivestockSpecies.Cow)
+            {
+                CowAssetConfig cfg = Resources.Load<CowAssetConfig>("Environment/CowAssetConfig");
+                if (cfg != null && cfg.CowPrefab != null)
+                {
+                    animal = Instantiate(cfg.CowPrefab, grounded, Quaternion.identity, _animalsRoot);
+                    animal.name = $"Farm_{species}_{index}";
+                }
+            }
+            else if (species == LivestockSpecies.Chicken)
+            {
+                ChickenAssetConfig cfg = Resources.Load<ChickenAssetConfig>("Environment/ChickenAssetConfig");
+                if (cfg != null && cfg.ChickenPrefab != null)
+                {
+                    animal = Instantiate(cfg.ChickenPrefab, grounded, Quaternion.identity, _animalsRoot);
+                    animal.name = $"Farm_{species}_{index}";
+                }
+            }
 
-            BuildStylizedAnimalMesh(animal.transform, species);
+            if (animal == null)
+            {
+                animal = new GameObject($"Farm_{species}_{index}");
+                animal.transform.SetParent(_animalsRoot, false);
+                animal.transform.position = grounded;
+                BuildStylizedAnimalMesh(animal.transform, species);
+            }
 
-            FarmAnimalWanderer wander = animal.AddComponent<FarmAnimalWanderer>();
+            FarmAnimalWanderer wander = animal.GetComponent<FarmAnimalWanderer>();
+            if (wander == null) wander = animal.AddComponent<FarmAnimalWanderer>();
             wander.Configure(species == LivestockSpecies.Chicken ? 1.8f : 2.6f, species == LivestockSpecies.Chicken ? 0.95f : 0.72f);
             _visualAnimals.Add(animal);
         }
