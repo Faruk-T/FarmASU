@@ -100,7 +100,6 @@ namespace FarmASU.Core
             LandExpansionManager.EnsureInstance().ResetForNewGame();
             LivingWorldNatureSpawner.EnsureInstance().ResetClearedNodesForNewGame();
             StoryMilestoneCinematicController.ResetForNewGame();
-            FarmTruckVehicleController.ResetTruckRepairForNewGame();
 
             // 8. Play Hybrid Opening Story Intro (Wax-Sealed Letter -> 3D Valley Flyover -> Gameplay)
             OpeningStoryIntroController.PlayNewGameIntro();
