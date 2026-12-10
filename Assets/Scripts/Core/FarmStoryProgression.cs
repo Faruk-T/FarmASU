@@ -87,10 +87,11 @@ namespace FarmASU.Core
                 case "stone_wall":
                     return 2;
 
-                // Chapter 3 (Sv.3) — Feed Mill, Chicken Coop, Rigged Chickens & Apple Orchard
+                // Chapter 3 (Sv.3) — Feed Mill, Chicken Coop, Rigged Chickens & Rooster, Apple Orchard
                 case "feed_mill":
                 case "chicken_coop_custom":
                 case "farm_chicken":
+                case "farm_rooster":
                 case "fruit_tree_apple":
                 case "watering_trough":
                     return 3;
