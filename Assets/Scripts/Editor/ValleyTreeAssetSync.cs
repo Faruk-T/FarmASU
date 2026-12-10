@@ -17,18 +17,18 @@ namespace FarmASU.Editor
         private const string ConfigFolder = "Assets/Resources/Environment";
         private const string ConfigAssetPath = ConfigFolder + "/ValleyTreeAssetConfig.asset";
 
+        // Curated to 3 cohesive, realistic URP tree species (Chestnut, Ash, Spruce) —
+        // excludes stylized Blender trees & droopy Willows so the valley forest feels natural and unified.
         public static readonly string[] ThickValleyPrefabPaths =
         {
-            "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 5.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 6.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 7.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Chestnut/Chestnut 8.prefab",
-            "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 5.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 6.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 7.prefab",
             "Assets/Realistic Tree/Prefabs/URP/Ash/Ash 8.prefab",
-            "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 5.prefab",
-            "Assets/Realistic Tree/Prefabs/URP/Weeping Willow/Weeping_Willow 8.prefab"
+            "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 7.prefab",
+            "Assets/Realistic Tree/Prefabs/URP/Spruce/Spruce 8.prefab"
         };
 
         public static readonly string[] HeroPrefabPaths =
@@ -69,7 +69,7 @@ namespace FarmASU.Editor
             GameObject[] valley = LoadPrefabs(ThickValleyPrefabPaths);
             GameObject[] hero = LoadPrefabs(HeroPrefabPaths);
             GameObject[] slope = LoadPrefabs(SlopePrefabPaths);
-            GameObject[] customBlender = LoadPrefabs(CustomTreesPrefabSync.CustomTreePrefabPaths);
+            GameObject[] customBlender = System.Array.Empty<GameObject>();
 
             if (valley.Length == 0 && hero.Length == 0 && slope.Length == 0 && customBlender.Length == 0)
             {
