@@ -51,6 +51,7 @@ namespace FarmASU.Core
             LivestockShelterUI.EnsureCreated();
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();
+            StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
         }
@@ -98,10 +99,11 @@ namespace FarmASU.Core
             FarmJournalAndAchievementsManager.EnsureInstance().ResetForNewGame();
             LandExpansionManager.EnsureInstance().ResetForNewGame();
             LivingWorldNatureSpawner.EnsureInstance().ResetClearedNodesForNewGame();
+            StoryMilestoneCinematicController.ResetForNewGame();
+            FarmTruckVehicleController.ResetTruckRepairForNewGame();
 
-            ToastNotificationUI.Show(
-                "Çiftliğine hoş geldin! Sağ üstteki İlk Adımlar rehberiyle ilk buğdayını ek.",
-                ToastType.Info);
+            // 8. Play Hybrid Opening Story Intro (Wax-Sealed Letter -> 3D Valley Flyover -> Gameplay)
+            OpeningStoryIntroController.PlayNewGameIntro();
         }
 
         public static void PopulateDay1Inventory(InventoryController inventory, ItemDatabase itemDatabase)

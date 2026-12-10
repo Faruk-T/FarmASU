@@ -1669,6 +1669,7 @@ namespace FarmASU.UI
             FarmAudioAndVfxFeedback.PlayBuildFeedback(spawnPos);
             StarterQuestManager.Instance?.NotifyStructureBuilt(_selectedBuildItem.Id);
             FarmJournalAndAchievementsManager.Instance?.RecordStructureBuilt(1);
+            StoryMilestoneCinematicController.NotifyLandmarkPlaced(_selectedBuildItem.Id, spawnPos);
 
             if (!silentToast)
             {

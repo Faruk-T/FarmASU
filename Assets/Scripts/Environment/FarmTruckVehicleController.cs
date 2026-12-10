@@ -1,5 +1,6 @@
 using FarmASU.Core;
 using FarmASU.Farming;
+using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
 using TMPro;
@@ -20,8 +21,21 @@ namespace FarmASU.Environment
     /// </summary>
     public class FarmTruckVehicleController : MonoBehaviour, IInteractable
     {
+        private const string TruckRepairedPrefsKey = "FarmASU_TruckRepaired_v1";
+        public const int RepairRequiredPlanks = 6;
+        public const int RepairRequiredBolts = 4;
+
         public static FarmTruckVehicleController ActiveTruck { get; private set; }
         public static bool IsPlayerDrivingAnyTruck => ActiveTruck != null && ActiveTruck.IsOccupied;
+
+        public static bool IsTruckRepaired =>
+            GameTestMode.UnlimitedResources || PlayerPrefs.GetInt(TruckRepairedPrefsKey, 0) == 1;
+
+        public static void ResetTruckRepairForNewGame()
+        {
+            PlayerPrefs.SetInt(TruckRepairedPrefsKey, 0);
+            PlayerPrefs.Save();
+        }
 
         private enum SeatTransitionState
         {
@@ -94,9 +108,18 @@ namespace FarmASU.Environment
         public bool IsOccupied => _state != SeatTransitionState.Parked;
         public float CurrentSpeedMetersPerSec => _forwardSpeed;
 
-        public string InteractionPrompt => _state == SeatTransitionState.Parked
-            ? "Çiftlik Kamyonetine Bin"
-            : string.Empty;
+        public string InteractionPrompt
+        {
+            get
+            {
+                if (_state != SeatTransitionState.Parked) return string.Empty;
+                if (IsTruckRepaired) return "Çiftlik Kamyonetine Bin";
+
+                int planks = CountAvailableMaterial(FarmStorageManager.PlankItemId);
+                int bolts = CountAvailableMaterial(FarmStorageManager.BoltItemId);
+                return $"Eski Kırmızı Kamyonet — Tamir Et (Kalas {planks}/{RepairRequiredPlanks}, Civata {bolts}/{RepairRequiredBolts})";
+            }
+        }
 
         public void ConfigureRigReferences(
             Transform bodyVisual,
@@ -151,12 +174,81 @@ namespace FarmASU.Environment
         {
             if (!CanInteract(interactor)) return;
 
+            if (!IsTruckRepaired)
+            {
+                TryRepairTruck(interactor);
+                return;
+            }
+
             PlayerController pc = interactor.GetComponent<PlayerController>()
                 ?? interactor.GetComponentInParent<PlayerController>()
                 ?? FindAnyObjectByType<PlayerController>();
             if (pc == null) return;
 
             BeginEnterTruck(pc);
+        }
+
+        private void TryRepairTruck(GameObject interactor)
+        {
+            int planks = CountAvailableMaterial(FarmStorageManager.PlankItemId);
+            int bolts = CountAvailableMaterial(FarmStorageManager.BoltItemId);
+
+            if (planks < RepairRequiredPlanks || bolts < RepairRequiredBolts)
+            {
+                FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.1f);
+                ToastNotificationUI.Show(
+                    $"Kamyoneti tamir etmek için {RepairRequiredPlanks} Kalas ve {RepairRequiredBolts} Civata gerekli! (Mevcut: {planks} Kalas, {bolts} Civata)",
+                    ToastType.Warning);
+                return;
+            }
+
+            ConsumeMaterial(FarmStorageManager.PlankItemId, RepairRequiredPlanks);
+            ConsumeMaterial(FarmStorageManager.BoltItemId, RepairRequiredBolts);
+
+            PlayerPrefs.SetInt(TruckRepairedPrefsKey, 1);
+            PlayerPrefs.Save();
+
+            StoryMilestoneCinematicController.PlayTruckRestoredCinematic(transform);
+        }
+
+        private static int CountAvailableMaterial(string itemId)
+        {
+            int total = 0;
+            if (FarmStorageManager.Instance != null)
+            {
+                total += FarmStorageManager.Instance.GetItemCount(FarmStorageKind.Barn, itemId);
+            }
+
+            InventoryController inv = FindAnyObjectByType<InventoryController>();
+            if (inv != null)
+            {
+                total += inv.CountItem(itemId);
+            }
+            return total;
+        }
+
+        private static void ConsumeMaterial(string itemId, int amount)
+        {
+            int remaining = amount;
+            if (remaining > 0 && FarmStorageManager.Instance != null)
+            {
+                int inBarn = FarmStorageManager.Instance.GetItemCount(FarmStorageKind.Barn, itemId);
+                int take = Mathf.Min(inBarn, remaining);
+                if (take > 0)
+                {
+                    FarmStorageManager.Instance.TryWithdraw(FarmStorageKind.Barn, itemId, take);
+                    remaining -= take;
+                }
+            }
+
+            if (remaining > 0)
+            {
+                InventoryController inv = FindAnyObjectByType<InventoryController>();
+                if (inv != null)
+                {
+                    inv.RemoveItem(itemId, remaining);
+                }
+            }
         }
 
         private void BeginEnterTruck(PlayerController pc)
@@ -373,7 +465,6 @@ namespace FarmASU.Environment
             for (int i = 0; i < candidates.Length; i++)
             {
                 Vector3 c = candidates[i];
-                if (LandExpansionManager.IsPositionBlockedByLockedZone(c, out _)) continue;
 
                 SoilPlotPlacer.SampleGroundPointAndNormal(c, out Vector3 groundPos, out _);
                 Vector3 checkCenter = groundPos + Vector3.up * 1.0f;
@@ -521,7 +612,12 @@ namespace FarmASU.Environment
                 float absStep = Mathf.Abs(stepDist);
                 Vector3 proposedPos = transform.position + moveDir * absStep;
 
-                if (LandExpansionManager.IsPositionBlockedByLockedZone(proposedPos, out _))
+                // Allow driving freely across locked expansion zones; only clamp to the outer valley rim
+                float maxValleySpan = LandExpansionManager.OuterHalfExtent - 2.5f;
+                bool outsideValleyRim = Mathf.Abs(proposedPos.x - LandExpansionManager.VillageCenterX) > maxValleySpan ||
+                                        Mathf.Abs(proposedPos.z - LandExpansionManager.VillageCenterZ) > maxValleySpan;
+
+                if (outsideValleyRim)
                 {
                     _forwardSpeed = 0f;
                 }
