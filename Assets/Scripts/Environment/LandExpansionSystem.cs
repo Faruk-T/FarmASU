@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Farming;
+using FarmASU.Player;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -156,9 +157,16 @@ namespace FarmASU.Environment
         private readonly Dictionary<string, GameObject> _zoneBarrierVisuals = new Dictionary<string, GameObject>(StringComparer.OrdinalIgnoreCase);
 
         private Material _sharedStakeMat;
-        private Material _sharedRopeMat;
         private Material _sharedSignBoardMat;
-        private Material _sharedGoldMarkerMat;
+        private Material _sharedBoundaryCurtainMat;
+
+        private Transform _cachedPlayerTransform;
+        private float _curInnerRadius = 3.5f;
+        private float _curOuterRadius = 9.0f;
+        private float _curIntensity = 1.0f;
+
+        private static readonly int BoundaryFocusPosId = Shader.PropertyToID("_BoundaryFocusPos");
+        private static readonly int BoundaryRevealParamsId = Shader.PropertyToID("_BoundaryRevealParams");
 
         public int UnlockedZoneCount => _unlockedZones.Count;
         public int TotalZoneCount => Zones.Length;
@@ -521,8 +529,7 @@ namespace FarmASU.Environment
             }
 
             _unlockedZones.Add(def.ZoneId);
-            RemoveZoneBarrierVisual(def.ZoneId);
-            SyncVisibleFrontierBarriers();
+            RebuildAllZoneVisuals();
 
             if (spawnBonusTree && !string.IsNullOrEmpty(def.BonusFruitTreeId))
             {
@@ -642,12 +649,69 @@ namespace FarmASU.Environment
             buildMenu.SpawnSavedStructure(def.BonusFruitTreeId, grounded, 0f);
         }
 
+        private void Update()
+        {
+            UpdateBoundaryShaderProximity();
+        }
+
+        private void UpdateBoundaryShaderProximity()
+        {
+            Vector3 focusPos = Vector3.zero;
+            bool hasFocus = false;
+
+            if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck && FarmTruckVehicleController.ActiveTruck != null)
+            {
+                focusPos = FarmTruckVehicleController.ActiveTruck.transform.position;
+                hasFocus = true;
+            }
+            else
+            {
+                if (_cachedPlayerTransform == null)
+                {
+                    PlayerController pc = FindAnyObjectByType<PlayerController>();
+                    if (pc != null) _cachedPlayerTransform = pc.transform;
+                }
+
+                if (_cachedPlayerTransform != null)
+                {
+                    focusPos = _cachedPlayerTransform.position;
+                    hasFocus = true;
+                }
+            }
+
+            bool buildModeActive = BuildMenuUI.Instance != null &&
+                                   (BuildMenuUI.Instance.IsOpen || BuildMenuUI.Instance.IsPlacing);
+
+            float targetInner = buildModeActive ? 6.5f : 3.5f;
+            float targetOuter = buildModeActive ? 15.5f : 9.0f;
+            float targetIntensity = hasFocus ? (buildModeActive ? 1.22f : 1.0f) : 0.0f;
+
+            float blend = 1f - Mathf.Exp(-7.5f * Time.unscaledDeltaTime);
+            _curInnerRadius = Mathf.Lerp(_curInnerRadius, targetInner, blend);
+            _curOuterRadius = Mathf.Lerp(_curOuterRadius, targetOuter, blend);
+            _curIntensity = Mathf.Lerp(_curIntensity, targetIntensity, blend);
+
+            Shader.SetGlobalVector(BoundaryFocusPosId, new Vector4(focusPos.x, focusPos.y, focusPos.z, 1f));
+            Shader.SetGlobalVector(BoundaryRevealParamsId, new Vector4(_curInnerRadius, _curOuterRadius, _curIntensity, Time.time));
+        }
+
         private void EnsureSharedMaterials()
         {
-            if (_sharedStakeMat == null) _sharedStakeMat = CreateMat(new Color32(108, 70, 38, 255));
-            if (_sharedRopeMat == null) _sharedRopeMat = CreateMat(new Color32(214, 186, 126, 255));
+            if (_sharedStakeMat == null) _sharedStakeMat = CreateMat(new Color32(104, 66, 36, 255));
             if (_sharedSignBoardMat == null) _sharedSignBoardMat = CreateMat(new Color32(186, 142, 82, 255));
-            if (_sharedGoldMarkerMat == null) _sharedGoldMarkerMat = CreateMat(new Color32(246, 204, 64, 255));
+            if (_sharedBoundaryCurtainMat == null)
+            {
+                Shader boundaryShader = Shader.Find("FarmASU/LockedLandBoundary")
+                    ?? Resources.Load<Shader>("Shaders/LockedLandBoundary");
+                if (boundaryShader != null)
+                {
+                    _sharedBoundaryCurtainMat = new Material(boundaryShader);
+                }
+                else
+                {
+                    _sharedBoundaryCurtainMat = CreateMat(new Color(0.95f, 0.18f, 0.14f, 0.45f));
+                }
+            }
         }
 
         private GameObject BuildLockedZoneBarrier(LandExpansionZoneDef def)
@@ -658,50 +722,126 @@ namespace FarmASU.Environment
             SoilPlotPlacer.SampleGroundPointAndNormal(def.Center, out Vector3 groundedCenter, out _);
             root.transform.position = groundedCenter;
 
-            float hx = def.SizeXZ.x * 0.5f;
-            float hz = def.SizeXZ.y * 0.5f;
+            // 1. Proximity-fading soft red terrain-conforming boundary curtain (only on edges bordering unlocked land)
+            BuildTerrainBoundaryRibbon(root.transform, def);
 
-            Vector3[] stakes =
-            {
-                new Vector3(-hx, 0f, -hz),
-                new Vector3( hx, 0f, -hz),
-                new Vector3( hx, 0f,  hz),
-                new Vector3(-hx, 0f,  hz)
-            };
+            // 2. Invisible [E] interaction trigger along the unlocked-facing red boundary (no physical signpost clutter)
+            Vector3 signWorldPos = def.SignWorldPosition;
+            SoilPlotPlacer.SampleGroundPointAndNormal(signWorldPos, out Vector3 groundedSignPos, out _);
 
-            for (int i = 0; i < stakes.Length; i++)
-            {
-                AddPart(root.transform, $"Stake_{i}", PrimitiveType.Cylinder,
-                    stakes[i] + new Vector3(0f, 0.50f, 0f), new Vector3(0.14f, 0.50f, 0.14f), _sharedStakeMat);
-            }
+            GameObject borderTriggerRoot = new GameObject($"BorderTrigger_{def.ZoneId}");
+            borderTriggerRoot.transform.SetParent(root.transform, false);
+            borderTriggerRoot.transform.position = groundedSignPos;
+            borderTriggerRoot.transform.rotation = Quaternion.Euler(0f, def.SignYaw, 0f);
 
-            AddPart(root.transform, "Rope_North", PrimitiveType.Cube, new Vector3(0f, 0.68f,  hz), new Vector3(def.SizeXZ.x, 0.055f, 0.055f), _sharedRopeMat);
-            AddPart(root.transform, "Rope_South", PrimitiveType.Cube, new Vector3(0f, 0.68f, -hz), new Vector3(def.SizeXZ.x, 0.055f, 0.055f), _sharedRopeMat);
-            AddPart(root.transform, "Rope_East",  PrimitiveType.Cube, new Vector3( hx, 0.68f, 0f), new Vector3(0.055f, 0.055f, def.SizeXZ.y), _sharedRopeMat);
-            AddPart(root.transform, "Rope_West",  PrimitiveType.Cube, new Vector3(-hx, 0.68f, 0f), new Vector3(0.055f, 0.055f, def.SizeXZ.y), _sharedRopeMat);
-
-            GameObject signRoot = new GameObject($"Signpost_{def.ZoneId}");
-            signRoot.transform.SetParent(root.transform, false);
-            signRoot.transform.localPosition = def.SignLocalOffset;
-            signRoot.transform.localRotation = Quaternion.Euler(0f, def.SignYaw, 0f);
-
-            AddPart(signRoot.transform, "SignPost", PrimitiveType.Cylinder, new Vector3(0f, 0.85f, 0f), new Vector3(0.14f, 0.85f, 0.14f), _sharedStakeMat);
-            AddPart(signRoot.transform, "SignFrame", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0f), new Vector3(1.36f, 0.74f, 0.10f), _sharedStakeMat);
-            AddPart(signRoot.transform, "SignFace", PrimitiveType.Cube, new Vector3(0f, 1.50f, 0.045f), new Vector3(1.20f, 0.58f, 0.04f), _sharedSignBoardMat);
-
-            GameObject marker = AddPart(signRoot.transform, "BeaconMarker", PrimitiveType.Cube,
-                new Vector3(0f, 2.34f, 0f), new Vector3(0.26f, 0.26f, 0.26f), _sharedGoldMarkerMat);
-            marker.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
-
-            BoxCollider trigger = signRoot.AddComponent<BoxCollider>();
+            BoxCollider trigger = borderTriggerRoot.AddComponent<BoxCollider>();
             trigger.isTrigger = true;
-            trigger.center = new Vector3(0f, 1.15f, 0.35f);
-            trigger.size = new Vector3(2.2f, 2.2f, 2.2f);
+            trigger.center = new Vector3(0f, 1.25f, 0.25f);
+            trigger.size = new Vector3(12.5f, 2.5f, 2.8f);
 
-            LandExpansionSignInteractable interactable = signRoot.AddComponent<LandExpansionSignInteractable>();
-            interactable.Configure(def.ZoneId, marker.transform);
+            LandExpansionSignInteractable interactable = borderTriggerRoot.AddComponent<LandExpansionSignInteractable>();
+            interactable.Configure(def.ZoneId, null);
 
             return root;
+        }
+
+        private void BuildTerrainBoundaryRibbon(Transform parent, LandExpansionZoneDef def)
+        {
+            float hx = def.SizeXZ.x * 0.5f;
+            float hz = def.SizeXZ.y * 0.5f;
+            const float ribbonHeight = 1.38f;
+            const float groundOffset = 0.04f;
+            const int segmentsPerEdge = 10;
+
+            List<Vector3> verts = new List<Vector3>(128);
+            List<Vector2> uvs = new List<Vector2>(128);
+            List<int> tris = new List<int>(256);
+
+            // Only generate edges that directly face unlocked land so locked borders never double-stack
+            if (IsTileUnlockedByCoords(def.GridX, def.GridZ + 1))
+                AppendBoundaryEdge(parent, def.Center + new Vector3(-hx, 0f, hz), def.Center + new Vector3(hx, 0f, hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            if (IsTileUnlockedByCoords(def.GridX, def.GridZ - 1))
+                AppendBoundaryEdge(parent, def.Center + new Vector3(hx, 0f, -hz), def.Center + new Vector3(-hx, 0f, -hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            if (IsTileUnlockedByCoords(def.GridX + 1, def.GridZ))
+                AppendBoundaryEdge(parent, def.Center + new Vector3(hx, 0f, hz), def.Center + new Vector3(hx, 0f, -hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            if (IsTileUnlockedByCoords(def.GridX - 1, def.GridZ))
+                AppendBoundaryEdge(parent, def.Center + new Vector3(-hx, 0f, -hz), def.Center + new Vector3(-hx, 0f, hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+
+            if (verts.Count == 0) return;
+
+            GameObject ribbonGo = new GameObject($"RedBoundaryRibbon_{def.ZoneId}");
+            ribbonGo.transform.SetParent(parent, false);
+            ribbonGo.transform.localPosition = Vector3.zero;
+            ribbonGo.transform.localRotation = Quaternion.identity;
+
+            Mesh mesh = new Mesh { name = $"BoundaryRibbon_{def.ZoneId}" };
+            mesh.SetVertices(verts);
+            mesh.SetUVs(0, uvs);
+            mesh.SetTriangles(tris, 0);
+            mesh.RecalculateBounds();
+
+            MeshFilter mf = ribbonGo.AddComponent<MeshFilter>();
+            mf.sharedMesh = mesh;
+
+            MeshRenderer mr = ribbonGo.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = _sharedBoundaryCurtainMat;
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = false;
+        }
+
+        private bool IsTileUnlockedByCoords(int gx, int gz)
+        {
+            if (IsStarterCenterTile(gx, gz)) return true;
+            if (gx < GridMin || gx > GridMax || gz < GridMin || gz > GridMax) return false;
+            return _unlockedZones.Contains(GetStableZoneId(gx, gz));
+        }
+
+        private static void AppendBoundaryEdge(
+            Transform parent,
+            Vector3 worldStart,
+            Vector3 worldEnd,
+            int segments,
+            float height,
+            float groundOffset,
+            List<Vector3> verts,
+            List<Vector2> uvs,
+            List<int> tris)
+        {
+            int baseIndex = verts.Count;
+            float edgeLen = Vector3.Distance(worldStart, worldEnd);
+
+            for (int i = 0; i <= segments; i++)
+            {
+                float t = i / (float)segments;
+                Vector3 wp = Vector3.Lerp(worldStart, worldEnd, t);
+                SoilPlotPlacer.SampleGroundPointAndNormal(wp, out Vector3 grounded, out _);
+
+                Vector3 localBottom = parent.InverseTransformPoint(grounded + Vector3.up * groundOffset);
+                Vector3 localTop = parent.InverseTransformPoint(grounded + Vector3.up * (groundOffset + height));
+
+                verts.Add(localBottom);
+                verts.Add(localTop);
+
+                float u = t * edgeLen;
+                uvs.Add(new Vector2(u, 0f));
+                uvs.Add(new Vector2(u, 1f));
+
+                if (i < segments)
+                {
+                    int v0 = baseIndex + i * 2;
+                    int v1 = v0 + 1;
+                    int v2 = v0 + 2;
+                    int v3 = v0 + 3;
+
+                    tris.Add(v0);
+                    tris.Add(v1);
+                    tris.Add(v2);
+
+                    tris.Add(v2);
+                    tris.Add(v1);
+                    tris.Add(v3);
+                }
+            }
         }
 
         private static GameObject AddPart(Transform parent, string name, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat)

@@ -158,8 +158,13 @@ namespace FarmASU.Environment
                 }
 
                 // Swap the ruined truck out for the restored drivable truck (tamirli_araba.prefab)
-                if (TrySpawnRepairedDrivableTruck(transform.position, transform.rotation))
+                FarmTruckVehicleController restoredTruck = TrySpawnRepairedDrivableTruck(transform.position, transform.rotation);
+                if (restoredTruck != null)
                 {
+                    if (playFeedback)
+                    {
+                        StoryMilestoneCinematicController.PlayTruckRestoredCinematic(restoredTruck.transform);
+                    }
                     gameObject.SetActive(false);
                     if (Application.isPlaying) Destroy(gameObject);
                     return;

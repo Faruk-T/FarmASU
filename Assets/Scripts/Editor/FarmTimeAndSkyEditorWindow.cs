@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using FarmASU.Core;
 using FarmASU.Environment;
+using FarmASU.UI;
 using UnityEditor;
 using UnityEngine;
 
@@ -17,8 +18,23 @@ namespace FarmASU.Editor
         public static void OpenWindow()
         {
             FarmTimeAndSkyEditorWindow win = GetWindow<FarmTimeAndSkyEditorWindow>("Zaman & Gökyüzü");
-            win.minSize = new Vector2(320f, 340f);
+            win.minSize = new Vector2(320f, 380f);
             win.Show();
+        }
+
+        [MenuItem("FarmASU/Giriş Hikayesini Önizle (Play Mode)")]
+        public static void PreviewOpeningStoryIntro()
+        {
+            if (!Application.isPlaying)
+            {
+                EditorUtility.DisplayDialog(
+                    "FarmASU — Giriş Hikayesi Önizleme",
+                    "Giriş hikayesini (Dedenin Mektubu + 3D Vadi Sinematiği) izlemek için önce Play Mode'a gir.",
+                    "Tamam");
+                return;
+            }
+
+            OpeningStoryIntroController.PlayNewGameIntro();
         }
 
         private void OnInspectorUpdate()
@@ -135,6 +151,26 @@ namespace FarmASU.Editor
             {
                 EditorGUILayout.LabelField("WeatherManager aktif değil.", EditorStyles.miniLabel);
             }
+
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("Hikaye & Sinematik Önizleme", EditorStyles.boldLabel);
+            if (GUILayout.Button("Giriş Hikayesini Oynat (Dedenin Mektubu + 3D Uçuş)"))
+            {
+                OpeningStoryIntroController.PlayNewGameIntro();
+            }
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Kamyonet Tamir Sinematiği"))
+            {
+                FarmTruckVehicleController truck = FarmTruckVehicleController.ActiveTruck != null
+                    ? FarmTruckVehicleController.ActiveTruck
+                    : FindAnyObjectByType<FarmTruckVehicleController>(FindObjectsInactive.Include);
+                if (truck != null) StoryMilestoneCinematicController.PlayTruckRestoredCinematic(truck.transform, forcePreview: true);
+            }
+            if (GUILayout.Button("Bölüm 6 Büyük Final"))
+            {
+                StoryMilestoneCinematicController.PlayGrandFinaleCinematic(forcePreview: true);
+            }
+            EditorGUILayout.EndHorizontal();
         }
 
         private static string GetPhaseLabel(float hour)

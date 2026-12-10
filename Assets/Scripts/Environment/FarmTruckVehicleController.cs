@@ -1,5 +1,6 @@
 using FarmASU.Core;
 using FarmASU.Farming;
+using FarmASU.Inventory;
 using FarmASU.Player;
 using FarmASU.UI;
 using TMPro;
@@ -373,7 +374,6 @@ namespace FarmASU.Environment
             for (int i = 0; i < candidates.Length; i++)
             {
                 Vector3 c = candidates[i];
-                if (LandExpansionManager.IsPositionBlockedByLockedZone(c, out _)) continue;
 
                 SoilPlotPlacer.SampleGroundPointAndNormal(c, out Vector3 groundPos, out _);
                 Vector3 checkCenter = groundPos + Vector3.up * 1.0f;
@@ -521,7 +521,12 @@ namespace FarmASU.Environment
                 float absStep = Mathf.Abs(stepDist);
                 Vector3 proposedPos = transform.position + moveDir * absStep;
 
-                if (LandExpansionManager.IsPositionBlockedByLockedZone(proposedPos, out _))
+                // Allow driving freely across locked expansion zones; only clamp to the outer valley rim
+                float maxValleySpan = LandExpansionManager.OuterHalfExtent - 2.5f;
+                bool outsideValleyRim = Mathf.Abs(proposedPos.x - LandExpansionManager.VillageCenterX) > maxValleySpan ||
+                                        Mathf.Abs(proposedPos.z - LandExpansionManager.VillageCenterZ) > maxValleySpan;
+
+                if (outsideValleyRim)
                 {
                     _forwardSpeed = 0f;
                 }

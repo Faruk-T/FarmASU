@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c4cb13d9edabe54689fce2b21e6e1cf, type: 3}
+  m_Name: RoosterAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.RoosterAssetConfig
+  RoosterPrefab: {fileID: 8802327289697760169, guid: d85cbd8f2b2f4594e8a7150bcd88abc5, type: 3}
+  RoosterIcon: {fileID: 8624191642462315963, guid: 217e386068c62e741b9cd665a9486e23, type: 3}
+  RoosterDefinition: {fileID: 11400000, guid: 430ba4e9714ab4c40a11b71540917f31, type: 2}
+  WorldSize: {x: 0.4731639, y: 0.7027768, z: 0.8723254}
