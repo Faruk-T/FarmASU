@@ -675,7 +675,7 @@ namespace FarmASU.Environment
 
                 // Never punch grass cutout holes under living creatures (chickens, cows, sheep):
                 // they bend the grass dynamically via GPU interaction instead of erasing it!
-                if (id == "farm_chicken" || id == "farm_cow" || id == "farm_sheep" ||
+                if (id == "farm_chicken" || id == "farm_rooster" || id == "farm_cow" || id == "farm_sheep" ||
                     s.GetComponent<FarmAnimalWanderer>() != null ||
                     s.GetComponent<ChickenCoopAI>() != null ||
                     s.GetComponent<CowBarnAI>() != null)
