@@ -1,5 +1,6 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Farming;
 using FarmASU.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -26,10 +27,12 @@ namespace FarmASU.Player
         [Header("Debug Display")]
         [SerializeField] private bool _showDebugPrompt = true;
 
-        private readonly Collider[] _overlapResults = new Collider[16];
+        private readonly Collider[] _overlapResults = new Collider[64];
+        private readonly Collider[] _insideTriggerResults = new Collider[32];
         private IInteractable _currentTarget;
         private FarmASUInputActions _inputActions;
         private bool _pointerInteractHeld;
+        private bool _pointerInteractPressedThisFrame;
         private bool _holdActive;
         private float _holdProgress01;
         private IInteractable _holdTarget;
@@ -54,6 +57,8 @@ namespace FarmASU.Player
         private void OnDisable()
         {
             _inputActions.Disable();
+            _pointerInteractHeld = false;
+            _pointerInteractPressedThisFrame = false;
             CancelHold();
             SetTarget(null);
         }
@@ -62,10 +67,15 @@ namespace FarmASU.Player
         {
             ScanForInteractables();
             UpdateHoldInteraction();
+            _pointerInteractPressedThisFrame = false;
         }
 
         public void SetPointerInteractHeld(bool held)
         {
+            if (held && !_pointerInteractHeld)
+            {
+                _pointerInteractPressedThisFrame = true;
+            }
             _pointerInteractHeld = held;
         }
 
@@ -159,7 +169,22 @@ namespace FarmASU.Player
                 if (col is TerrainCollider) continue;
                 if (col.GetComponentInParent<PlayerController>() != null) continue;
 
-                IInteractable interactable = col.GetComponentInParent<IInteractable>();
+                // Prioritize an interactable directly on the hit collider (e.g. DoorInteractTrigger / StallGateInteract / Barn trigger)
+                IInteractable directInteractable = col.GetComponent<IInteractable>();
+                IInteractable interactable = directInteractable ?? col.GetComponentInParent<IInteractable>();
+
+                // If the ray hit a solid wall/floor/prop of a building while the player is standing INSIDE
+                // a dedicated station trigger zone (Ambar/Değirmen/Mandıra), resolve that station cleanly
+                // (Physics.RaycastAll skips trigger colliders that contain the camera origin!).
+                if (!col.isTrigger && (interactable == null || interactable is HingedDoorInteractable))
+                {
+                    IInteractable containingStation = TryFindContainingStationTrigger(playerPos, col.transform);
+                    if (containingStation != null)
+                    {
+                        return containingStation;
+                    }
+                }
+
                 if (interactable == null || !interactable.CanInteract(gameObject))
                 {
                     // Stop if a solid non-interactable wall blocks the crosshair
@@ -181,6 +206,36 @@ namespace FarmASU.Player
             }
 
             return null;
+        }
+
+        private IInteractable TryFindContainingStationTrigger(Vector3 playerPos, Transform hitTransform)
+        {
+            int count = Physics.OverlapSphereNonAlloc(playerPos, 0.45f, _insideTriggerResults, _interactableLayer, QueryTriggerInteraction.Collide);
+            if (count <= 0) return null;
+
+            Transform hitRoot = hitTransform != null ? hitTransform.root : null;
+            IInteractable fallbackStation = null;
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider c = _insideTriggerResults[i];
+                if (c == null || !c.isTrigger || c.gameObject == gameObject) continue;
+
+                IInteractable st = c.GetComponent<IInteractable>() ?? c.GetComponentInParent<IInteractable>();
+                if (st == null || st is HingedDoorInteractable || !st.CanInteract(gameObject)) continue;
+
+                if (hitRoot != null && c.transform.root == hitRoot)
+                {
+                    return st;
+                }
+
+                if (fallbackStation == null)
+                {
+                    fallbackStation = st;
+                }
+            }
+
+            return fallbackStation;
         }
 
         private void SetTarget(IInteractable newTarget)
@@ -337,9 +392,9 @@ namespace FarmASU.Player
 
         private bool IsInteractPressedThisFrame()
         {
-            if (_pointerInteractHeld)
+            if (_pointerInteractPressedThisFrame)
             {
-                return false;
+                return true;
             }
 
             if (_inputActions.Player.Interact.WasPressedThisFrame())
@@ -348,7 +403,28 @@ namespace FarmASU.Player
             }
 
             Keyboard kb = Keyboard.current;
-            return kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].wasPressedThisFrame;
+            if (kb != null && SettingsUI.InteractKey != Key.None && kb[SettingsUI.InteractKey].wasPressedThisFrame)
+            {
+                return true;
+            }
+
+            return IsInstantClickMousePressedThisFrame();
+        }
+
+        private static bool IsInstantClickMousePressedThisFrame()
+        {
+            Mouse mouse = Mouse.current;
+            if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return false;
+            if (EventSystem.current != null && EventSystem.current.IsPointerOverGameObject()) return false;
+            if (BuildMenuUI.Instance != null && (BuildMenuUI.Instance.IsOpen || BuildMenuUI.Instance.IsPlacing || BuildMenuUI.Instance.IsRemoving))
+            {
+                return false;
+            }
+            if (SoilPlotPlacer.Instance != null && SoilPlotPlacer.Instance.IsPlacementPreviewActive)
+            {
+                return false;
+            }
+            return true;
         }
 
         /// <summary>Instant interact (stations, info toasts). Farming charges use hold in Update.</summary>

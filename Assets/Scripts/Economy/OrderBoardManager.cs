@@ -74,29 +74,25 @@ namespace FarmASU.Economy
 
         private static readonly PoolItem[] OrderItemPool =
         {
-            // Chapter 1 (Sv.1): 100% fulfillable on Day 1 with starter wheat!
+            // Chapter 1 (Sv.1): Rich village starter mix (Wheat + Barley, Corn, Bread, Egg, Apple)
             new PoolItem("wheat",       "Buğday",        1, 14, 2, 5),
+            new PoolItem("barley",      "Arpa",          1, 16, 2, 4),
+            new PoolItem("corn",        "Mısır",         1, 22, 2, 4),
+            new PoolItem("bread",       "Ekmek",         1, 34, 1, 3),
+            new PoolItem("egg",         "Yumurta",       1, 24, 2, 4),
+            new PoolItem("apple",       "Elma",          1, 22, 2, 4),
 
-            // Chapter 2 (Sv.2): Barley, Corn & Village Bakery Bread
-            new PoolItem("barley",      "Arpa",          2, 16, 2, 4),
-            new PoolItem("corn",        "Mısır",         2, 22, 2, 4),
-            new PoolItem("bread",       "Ekmek",         2, 34, 1, 3),
+            // Chapter 2-3 (Sv.2-3): Bakery Pies, Tomato, Sugarcane & Milk
+            new PoolItem("cornbread",   "Mısır Ekmeği",  2, 72, 1, 2),
+            new PoolItem("apple_pie",   "Elmalı Turta",  2, 118, 1, 2),
+            new PoolItem("tomato",      "Domates",       2, 28, 2, 4),
+            new PoolItem("sugarcane",   "Şeker Kamışı",  3, 24, 2, 4),
+            new PoolItem("cow_milk",    "İnek Sütü",     3, 38, 1, 3),
 
-            // Chapter 3 (Sv.3): Chicken Coop Eggs, Apple Orchard, Cornbread & Apple Pie
-            new PoolItem("egg",         "Yumurta",       3, 24, 2, 4),
-            new PoolItem("apple",       "Elma",          3, 22, 2, 4),
-            new PoolItem("cornbread",   "Mısır Ekmeği",  3, 72, 1, 2),
-            new PoolItem("apple_pie",   "Elmalı Turta",  3, 118, 1, 2),
-
-            // Chapter 4 (Sv.4): Tomato, Sugarcane & Animal Barn Holstein Cow Milk
-            new PoolItem("tomato",      "Domates",       4, 28, 2, 4),
-            new PoolItem("sugarcane",   "Şeker Kamışı",  4, 24, 2, 4),
-            new PoolItem("cow_milk",    "İnek Sütü",     4, 38, 1, 3),
-
-            // Chapter 5 (Sv.5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
-            new PoolItem("cream",       "Krema",         5, 60, 1, 2),
-            new PoolItem("butter",      "Tereyağı",      5, 102, 1, 2),
-            new PoolItem("brown_sugar", "Esmer Şeker",   5, 42, 1, 2),
+            // Chapter 4-5 (Sv.4-5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
+            new PoolItem("cream",       "Krema",         4, 60, 1, 2),
+            new PoolItem("butter",      "Tereyağı",      4, 102, 1, 2),
+            new PoolItem("brown_sugar", "Esmer Şeker",   4, 42, 1, 2),
             new PoolItem("white_sugar", "Beyaz Şeker",   5, 75, 1, 2),
             new PoolItem("cherry",      "Kiraz",         5, 30, 2, 4),
             new PoolItem("cookie",      "Kurabiye",      5, 105, 1, 2),
@@ -160,10 +156,28 @@ namespace FarmASU.Economy
 
         private void OnDestroy()
         {
+            if (FarmProgressionManager.Instance != null)
+            {
+                FarmProgressionManager.Instance.OnLevelUp -= HandleFarmLevelUp;
+            }
             if (Instance == this)
             {
                 Instance = null;
             }
+        }
+
+        private void HandleFarmLevelUp(int newLevel, int newMaxPlots)
+        {
+            if (!_initialized) return;
+            // Refresh half of the board immediately with newly unlocked variety!
+            for (int i = 1; i < _slots.Length; i += 2)
+            {
+                if (_slots[i] == null || _slots[i].CooldownRemainingSeconds <= 0f)
+                {
+                    _slots[i] = GenerateOrderForCurrentLevel(i);
+                }
+            }
+            OnOrdersChanged?.Invoke();
         }
 
         private void Update()
@@ -197,6 +211,12 @@ namespace FarmASU.Economy
         {
             if (_initialized) return;
             _initialized = true;
+
+            if (FarmProgressionManager.Instance != null)
+            {
+                FarmProgressionManager.Instance.OnLevelUp -= HandleFarmLevelUp;
+                FarmProgressionManager.Instance.OnLevelUp += HandleFarmLevelUp;
+            }
 
             for (int i = 0; i < _slots.Length; i++)
             {
@@ -248,6 +268,31 @@ namespace FarmASU.Economy
                     _slots[i] = savedOrders[i];
                 }
                 else
+                {
+                    _slots[i] = GenerateOrderForCurrentLevel(i);
+                }
+            }
+
+            // Migrate legacy all-wheat saved boards so existing saves immediately get diverse orders
+            bool allWheatOnly = true;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                FarmOrderEntry entry = _slots[i];
+                if (entry == null || entry.Requirements == null) continue;
+                for (int r = 0; r < entry.Requirements.Length; r++)
+                {
+                    if (!string.Equals(entry.Requirements[r].ItemId, "wheat", StringComparison.OrdinalIgnoreCase))
+                    {
+                        allWheatOnly = false;
+                        break;
+                    }
+                }
+                if (!allWheatOnly) break;
+            }
+
+            if (allWheatOnly)
+            {
+                for (int i = 1; i < _slots.Length; i++)
                 {
                     _slots[i] = GenerateOrderForCurrentLevel(i);
                 }

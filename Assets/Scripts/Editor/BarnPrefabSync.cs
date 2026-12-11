@@ -26,24 +26,37 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/BarnAssetConfig.asset";
 
-        private const int PrefabVersion = 3;
+        private const int PrefabVersion = 4;
         private const string VersionPrefKey = "FarmASU_NewBarnPrefabVersion";
 
         [InitializeOnLoadMethod]
         private static void AutoSyncOnEditorLoad()
         {
-            EditorApplication.delayCall += () =>
+            EditorApplication.playModeStateChanged -= OnPlayModeStateChanged;
+            EditorApplication.playModeStateChanged += OnPlayModeStateChanged;
+            EditorApplication.delayCall += EnsureSyncedIfNeeded;
+        }
+
+        private static void OnPlayModeStateChanged(PlayModeStateChange state)
+        {
+            if (state == PlayModeStateChange.ExitingEditMode || state == PlayModeStateChange.EnteredEditMode)
             {
-                if (Application.isPlaying || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                bool needsVersionRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
-                if (needsVersionRebuild ||
-                    AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
-                    AssetDatabase.LoadAssetAtPath<BarnAssetConfig>(ConfigAssetPath) == null)
-                {
-                    BuildAll(logAlways: true);
-                    EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
-                }
-            };
+                EnsureSyncedIfNeeded();
+            }
+        }
+
+        private static void EnsureSyncedIfNeeded()
+        {
+            if (Application.isPlaying) return;
+            bool needsVersionRebuild = EditorPrefs.GetInt(VersionPrefKey, 0) < PrefabVersion;
+            if (needsVersionRebuild ||
+                AssetDatabase.LoadAssetAtPath<GameObject>(PrefabAssetPath) == null ||
+                AssetDatabase.LoadAssetAtPath<BarnAssetConfig>(ConfigAssetPath) == null)
+            {
+                if (AssetDatabase.LoadAssetAtPath<GameObject>(FbxAssetPath) == null) return;
+                BuildAll(logAlways: true);
+                EditorPrefs.SetInt(VersionPrefKey, PrefabVersion);
+            }
         }
 
         [MenuItem("FarmASU/Setup New Barn Prefab")]
@@ -187,17 +200,18 @@ namespace FarmASU.Editor
                     l.shadows = LightShadows.None;
                 }
 
-                // Walkable interior floor, perimeter walls, wide open front doorway & built-in entrance ramp collider
-                AddBoxCol(root, "FloorCol", new Vector3(0f, 0.25f, 0f), new Vector3(6.10f, 0.50f, 8.15f), isTrigger: false);
+                // Walkable interior floor (solid into ground so player never clips underneath), perimeter walls & entrance ramp
+                AddBoxCol(root, "FloorCol", new Vector3(0f, 0.06f, 0f), new Vector3(6.24f, 0.90f, 8.24f), isTrigger: false);
                 AddBoxCol(root, "BackWallCol", new Vector3(0f, 2.75f, -4.05f), new Vector3(6.20f, 5.50f, 0.28f), isTrigger: false);
                 AddBoxCol(root, "LeftWallCol", new Vector3(-3.02f, 2.75f, 0f), new Vector3(0.28f, 5.50f, 8.20f), isTrigger: false);
                 AddBoxCol(root, "RightWallCol", new Vector3(3.02f, 2.75f, 0f), new Vector3(0.28f, 5.50f, 8.20f), isTrigger: false);
                 AddBoxCol(root, "FrontWallLeftCol", new Vector3(-2.16f, 2.75f, 4.02f), new Vector3(1.80f, 5.50f, 0.30f), isTrigger: false);
                 AddBoxCol(root, "FrontWallRightCol", new Vector3(2.16f, 2.75f, 4.02f), new Vector3(1.80f, 5.50f, 0.30f), isTrigger: false);
 
-                AddSlopedRampCollider(root, "EntranceRampCol", width: 2.55f, yTop: 0.50f, zTop: 4.00f, zBottom: 6.38f);
+                AddSlopedRampCollider(root, "EntranceRampCol", width: 2.65f, yTop: 0.51f, zTop: 3.95f, zBottom: 6.45f);
 
-                // Wire smooth HingedDoorInteractable animation on DoorLeaf_Left & DoorLeaf_Right
+                // Wire smooth HingedDoorInteractable animation on DoorInteractTrigger child (not root!)
+                // so side/back walls & interior resolve to FarmBarn storage while the doorway opens/closes doors.
                 var leaves = new List<HingedDoorInteractable.DoorLeaf>();
                 TryBuildDoorLeafHinge(root.transform, visual.transform, "DoorLeaf_Left", "Hinge_DoorLeft", leaves);
                 TryBuildDoorLeafHinge(root.transform, visual.transform, "DoorLeaf_Right", "Hinge_DoorRight", leaves);
@@ -205,15 +219,19 @@ namespace FarmASU.Editor
                 if (leaves.Count > 0)
                 {
                     BoxCollider doorBlocker = AddBoxCol(root, "DoorBlocker", new Vector3(0f, 1.65f, 4.02f), new Vector3(2.42f, 2.30f, 0.28f), isTrigger: false);
-                    AddBoxCol(root, "DoorInteractTrigger", new Vector3(0f, 1.55f, 4.45f), new Vector3(2.75f, 2.50f, 1.85f), isTrigger: true);
-                    HingedDoorInteractable doorCtrl = root.AddComponent<HingedDoorInteractable>();
+                    BoxCollider doorTrig = AddBoxCol(root, "DoorInteractTrigger", new Vector3(0f, 1.55f, 4.45f), new Vector3(2.75f, 2.50f, 1.85f), isTrigger: true);
+                    HingedDoorInteractable doorCtrl = doorTrig.gameObject.AddComponent<HingedDoorInteractable>();
                     doorCtrl.Configure("Ambar Kapısını Aç", "Ambar Kapısını Kapat", leaves.ToArray(), new Collider[] { doorBlocker }, startOpen: false);
                 }
 
-                // Generous FarmBarn storage interaction triggers (interior + side walls; front ramp reserved for door open/close)
+                WorldStationInteractable rootBarnStation = root.AddComponent<WorldStationInteractable>();
+                rootBarnStation.Configure(WorldStationKind.FarmBarn);
+
+                // Generous FarmBarn storage interaction triggers (interior + side & back walls; front ramp reserved for door open/close)
                 AddBarnTriggerZone(root, "AmbarDepoEtkilesim", new Vector3(0f, 1.80f, -0.35f), new Vector3(5.40f, 3.60f, 6.20f));
                 AddBarnTriggerZone(root, "AmbarDepoYanSol", new Vector3(-3.60f, 1.60f, 0f), new Vector3(1.30f, 3.20f, 7.60f));
                 AddBarnTriggerZone(root, "AmbarDepoYanSag", new Vector3(3.60f, 1.60f, 0f), new Vector3(1.30f, 3.20f, 7.60f));
+                AddBarnTriggerZone(root, "AmbarDepoArka", new Vector3(0f, 1.60f, -4.60f), new Vector3(5.80f, 3.20f, 1.30f));
 
                 GameObject savedPrefab = PrefabUtility.SaveAsPrefabAsset(root, PrefabAssetPath);
                 if (savedPrefab == null)
@@ -440,13 +458,13 @@ namespace FarmASU.Editor
         private static void AddSlopedRampCollider(GameObject parent, string name, float width, float yTop, float zTop, float zBottom)
         {
             Vector3 topPt = new Vector3(0f, yTop, zTop);
-            Vector3 botPt = new Vector3(0f, 0f, zBottom);
+            Vector3 botPt = new Vector3(0f, -0.05f, zBottom);
             Vector3 dir = botPt - topPt;
             float len = dir.magnitude;
             if (len < 0.05f) return;
 
             Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            float thickness = 0.14f;
+            float thickness = 0.45f;
             Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
 
             GameObject go = new GameObject(name);

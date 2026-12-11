@@ -332,6 +332,31 @@ namespace FarmASU.Core
 
         private static void GroundLegacyWorldStationTriggers()
         {
+            // Keep ONLY the 5 core [Farmstead] objects (Witchs_house, well, Broom, Board, Stones);
+            // hide all other clutter props (table, stool, vessels, frewood, axe, vat, scoop, Pointer).
+            GameObject farmstead = GameObject.Find("[Farmstead]");
+            if (farmstead != null)
+            {
+                Transform ft = farmstead.transform;
+                for (int i = 0; i < ft.childCount; i++)
+                {
+                    Transform child = ft.GetChild(i);
+                    if (child == null) continue;
+                    string n = child.name;
+                    bool keep =
+                        string.Equals(n, "Witchs_house", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "well", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Broom", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Board", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Stones", System.StringComparison.OrdinalIgnoreCase);
+
+                    if (!keep)
+                    {
+                        child.gameObject.SetActive(false);
+                    }
+                }
+            }
+
             // Ensure legacy scene triggers (like Cottage_SleepDoor_Trigger left at elevated hillside Y)
             // sit cleanly at ground height so players can always interact with them on flat terrain!
             WorldStationInteractable[] stations = Object.FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);

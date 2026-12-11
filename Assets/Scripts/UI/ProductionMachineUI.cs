@@ -205,6 +205,7 @@ namespace FarmASU.UI
 
         public void Open()
         {
+            EnsureActiveHostCanvas();
             _openAnimTime = 0f;
             _uiRefreshTimer = 0f;
             if (_windowRoot != null)
@@ -215,6 +216,23 @@ namespace FarmASU.UI
                 if (_panelRt != null) _panelRt.localScale = new Vector3(0.95f, 0.95f, 1f);
             }
             RefreshAll();
+        }
+
+        private void EnsureActiveHostCanvas()
+        {
+            Canvas currentCanvas = GetComponentInParent<Canvas>(true);
+            if (currentCanvas != null && currentCanvas.gameObject.activeInHierarchy && currentCanvas.enabled)
+            {
+                return;
+            }
+
+            Canvas activeHud = FindBestHudCanvas();
+            if (activeHud != null && activeHud != currentCanvas)
+            {
+                transform.SetParent(activeHud.transform, false);
+                RectTransform rt = GetComponent<RectTransform>();
+                if (rt != null) Stretch(rt, 0f, 0f, 0f, 0f);
+            }
         }
 
         public void Close()
@@ -1070,16 +1088,20 @@ namespace FarmASU.UI
             if (ClockAndGoldHUD.Instance != null)
             {
                 Canvas hudCanvas = ClockAndGoldHUD.Instance.GetComponentInParent<Canvas>();
-                if (hudCanvas != null && hudCanvas.renderMode != RenderMode.WorldSpace) return hudCanvas;
+                if (hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled && hudCanvas.renderMode != RenderMode.WorldSpace)
+                {
+                    return hudCanvas;
+                }
             }
 
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include);
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
             for (int i = 0; i < canvases.Length; i++)
             {
-                if (canvases[i] != null && canvases[i].renderMode == RenderMode.ScreenSpaceOverlay && canvases[i].isRootCanvas)
-                {
-                    return canvases[i];
-                }
+                Canvas cand = canvases[i];
+                if (cand == null || !cand.isRootCanvas || !cand.enabled || !cand.gameObject.activeInHierarchy) continue;
+                if (cand.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                if (cand.name.Contains("Cinematic") || cand.name.Contains("Intro")) continue;
+                return cand;
             }
 
             GameObject canvasGo = new GameObject("ProductionMachineCanvas",

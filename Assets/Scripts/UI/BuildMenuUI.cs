@@ -942,7 +942,7 @@ namespace FarmASU.UI
                 Renderer r = rends[i];
                 if (r == null) continue;
                 string rName = r.gameObject.name;
-                if (rName == "EntranceRamp" || rName == "StoneFoundationPlinth") continue;
+                if (ShouldExcludeFromGroundingBounds(rName)) continue;
                 if (!hasBounds)
                 {
                     b = r.bounds;
@@ -1194,6 +1194,12 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return true;
 
+            float activeYawForBounds = yawOverride ?? _lastGhostEffectiveYaw;
+            if (IsFootprintBlockedByLockedZone(groundedGridPos, _selectedBuildItem, activeYawForBounds, out _))
+            {
+                return true;
+            }
+
             if (_selectedBuildItem.Id == "soil_plot")
             {
                 return SoilPlotPlacer.IsPlacementBlocked(groundedGridPos);
@@ -1216,6 +1222,94 @@ namespace FarmASU.UI
                 float activeYaw = yawOverride ?? _lastGhostEffectiveYaw;
                 Vector3 visualCenter = groundedGridPos + GetGhostCenterOffsetXZ(activeYaw);
                 return FenceSegmentEndpoints.IsDuplicateSegment(visualCenter, GetGhostSpanAxisXZ(activeYaw), isGateCandidate: isGate);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Checks whether ANY part of the building's rotated XZ footprint (center, 4 corners, 4 edge midpoints)
+        /// touches or crosses into a locked expansion zone. Guarantees structures can NEVER overflow past the red boundary.
+        /// </summary>
+        private bool IsFootprintBlockedByLockedZone(Vector3 pos, BuildItemDef item, float yawDegrees, out LandExpansionZoneDef lockedZone)
+        {
+            if (LandExpansionManager.IsPositionBlockedByLockedZone(pos, out lockedZone))
+            {
+                return true;
+            }
+
+            if (item == null) return false;
+
+            float halfX = Mathf.Max(0.45f, item.WorldSize.x * 0.5f);
+            float halfZ = Mathf.Max(0.45f, item.WorldSize.z * 0.5f);
+
+            // If we have a live ghost preview for this item, use its real mesh renderer bounds
+            // so wide roofs, porches, or custom Blender models never poke over the red line.
+            if (_ghostPreview != null && _ghostPreview.activeInHierarchy && _selectedBuildItem == item)
+            {
+                Renderer[] renderers = _ghostPreview.GetComponentsInChildren<Renderer>(false);
+                if (renderers != null && renderers.Length > 0)
+                {
+                    Bounds b = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++)
+                    {
+                        if (renderers[i] != null) b.Encapsulate(renderers[i].bounds);
+                    }
+
+                    // Translate ghost bounds to the tested world position
+                    Vector3 delta = pos - _ghostPreview.transform.position;
+                    float minX = b.min.x + delta.x - 0.12f;
+                    float maxX = b.max.x + delta.x + 0.12f;
+                    float minZ = b.min.z + delta.z - 0.12f;
+                    float maxZ = b.max.z + delta.z + 0.12f;
+                    float midX = (minX + maxX) * 0.5f;
+                    float midZ = (minZ + maxZ) * 0.5f;
+
+                    Vector3[] worldSamples =
+                    {
+                        new Vector3(minX, pos.y, minZ),
+                        new Vector3(maxX, pos.y, minZ),
+                        new Vector3(maxX, pos.y, maxZ),
+                        new Vector3(minX, pos.y, maxZ),
+                        new Vector3(midX, pos.y, minZ),
+                        new Vector3(midX, pos.y, maxZ),
+                        new Vector3(minX, pos.y, midZ),
+                        new Vector3(maxX, pos.y, midZ)
+                    };
+
+                    for (int i = 0; i < worldSamples.Length; i++)
+                    {
+                        if (LandExpansionManager.IsPositionBlockedByLockedZone(worldSamples[i], out lockedZone))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+
+            // Fallback: rotated WorldSize footprint (4 corners + 4 edge midpoints)
+            Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
+            Vector3[] localOffsets =
+            {
+                new Vector3(-halfX, 0f, -halfZ),
+                new Vector3( halfX, 0f, -halfZ),
+                new Vector3( halfX, 0f,  halfZ),
+                new Vector3(-halfX, 0f,  halfZ),
+                new Vector3(    0f, 0f, -halfZ),
+                new Vector3(    0f, 0f,  halfZ),
+                new Vector3(-halfX, 0f,     0f),
+                new Vector3( halfX, 0f,     0f)
+            };
+
+            for (int i = 0; i < localOffsets.Length; i++)
+            {
+                Vector3 sample = pos + rot * localOffsets[i];
+                if (LandExpansionManager.IsPositionBlockedByLockedZone(sample, out lockedZone))
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -1528,12 +1622,12 @@ namespace FarmASU.UI
                 return false;
             }
 
-            if (LandExpansionManager.IsPositionBlockedByLockedZone(spawnPos, out LandExpansionZoneDef lockedZone))
+            if (IsFootprintBlockedByLockedZone(spawnPos, _selectedBuildItem, _placementRotationY, out LandExpansionZoneDef lockedZone))
             {
                 if (!silentToast)
                 {
                     ToastNotificationUI.Show(
-                        $"Bu bölge kilitli ({lockedZone.DisplayName})! Satılık tabelasına [E] ile basıp araziyi açabilirsin.",
+                        $"Yapı kırmızı sınırın dışına taşıyor ({lockedZone.DisplayName})! Önce kırmızı sınıra yaklaşıp [E] ile araziyi aç veya yapıyı içeri çek.",
                         ToastType.Warning);
                 }
                 return false;
@@ -1755,6 +1849,17 @@ namespace FarmASU.UI
             return true;
         }
 
+        private static bool ShouldExcludeFromGroundingBounds(string rendererName)
+        {
+            if (string.IsNullOrEmpty(rendererName)) return false;
+            return rendererName == "EntranceRamp" ||
+                   rendererName == "StoneFoundationPlinth" ||
+                   rendererName == "On_Giris_Rampasi" ||
+                   rendererName == "Gevsek_Saman_Yiginlari" ||
+                   rendererName == "Dis_On_Sol_Saman_Balyasi" ||
+                   rendererName.StartsWith("Dis_Pado_Saman_Balyasi", System.StringComparison.Ordinal);
+        }
+
         private static void GroundStructureBottomAndEnsureCollider(GameObject instance, Vector3 targetGroundPos, bool isFlatGroundTile)
         {
             Renderer[] allRenderers = instance.GetComponentsInChildren<Renderer>();
@@ -1773,7 +1878,7 @@ namespace FarmASU.UI
                     if (plinthMat == null) plinthMat = r.sharedMaterial;
                     continue;
                 }
-                if (rName == "StoneFoundationPlinth") continue;
+                if (ShouldExcludeFromGroundingBounds(rName)) continue;
                 bodyRenderers.Add(r);
             }
 
@@ -2584,11 +2689,12 @@ namespace FarmASU.UI
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.AppleTreeSpec);
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.CherryTreeSpec);
 
-            // Register custom 3D Cow ("İnek"), Chicken ("Tavuk"), Sheep ("Koyun") & Rooster ("Horoz") under HAYVANLAR (Animals)
+            // Register custom 3D Cow ("İnek"), Chicken ("Tavuk"), Rooster ("Horoz"), Sheep ("Koyun") & Beehive ("Arı Kovanı") under HAYVANLAR (Animals)
             EnsureCowBuildEntry(catalogList);
             EnsureChickenBuildEntry(catalogList);
             EnsureRoosterBuildEntry(catalogList);
             EnsureSheepBuildEntry(catalogList);
+            EnsureBeehiveBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -2653,6 +2759,10 @@ namespace FarmASU.UI
                         break;
                     case "farm_sheep":
                         def.GoldCost = 110;
+                        def.Category = BuildCategory.Animals;
+                        break;
+                    case "bee_hive_custom":
+                        def.GoldCost = 140;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "barn_custom": def.GoldCost = 260; break;
@@ -3065,6 +3175,49 @@ namespace FarmASU.UI
             existing.IsUserAddedModel = true;
         }
 
+        private void EnsureBeehiveBuildEntry(List<BuildItemDef> catalogList)
+        {
+            BeehiveAssetConfig hiveCfg = Resources.Load<BeehiveAssetConfig>("Environment/BeehiveAssetConfig");
+            if (hiveCfg == null || hiveCfg.BeehivePrefab == null) return;
+
+            GameObject template = Instantiate(hiveCfg.BeehivePrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_bee_hive_custom";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            template.SetActive(false);
+
+            Vector3 size = hiveCfg.WorldSize.sqrMagnitude > 0.05f
+                ? hiveCfg.WorldSize
+                : new Vector3(0.77f, 1.12f, 0.82f);
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == "bee_hive_custom")
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = "bee_hive_custom";
+            existing.DisplayName = "Arı Kovanı";
+            existing.Category = BuildCategory.Animals;
+            existing.Icon = hiveCfg.BeehiveIcon;
+            existing.GoldCost = 140;
+            existing.WorldSize = size;
+            existing.StructureColor = new Color32(188, 138, 78, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
+        }
+
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
         {
             for (int d = 0; d < doors.Length; d++)
@@ -3336,12 +3489,31 @@ namespace FarmASU.UI
             }
             else if (itemId == "barn_custom")
             {
+                // Migrate legacy root HingedDoorInteractable onto DoorInteractTrigger so walls/floor
+                // resolve to Ambar Deposu while aiming at the front doorway still opens/closes the door.
+                HingedDoorInteractable rootDoor = instance.GetComponent<HingedDoorInteractable>();
+                Transform doorTrig = instance.transform.Find("DoorInteractTrigger");
+                if (rootDoor != null && doorTrig != null)
+                {
+                    HingedDoorInteractable childDoor = doorTrig.GetComponent<HingedDoorInteractable>();
+                    if (childDoor == null) childDoor = doorTrig.gameObject.AddComponent<HingedDoorInteractable>();
+                    rootDoor.CopyConfigTo(childDoor);
+                    Destroy(rootDoor);
+                }
+
+                WorldStationInteractable rootBarnStation = instance.GetComponent<WorldStationInteractable>();
+                if (rootBarnStation == null) rootBarnStation = instance.AddComponent<WorldStationInteractable>();
+                rootBarnStation.Configure(WorldStationKind.FarmBarn);
+
                 if (instance.transform.Find("AmbarDepoEtkilesim") == null)
                 {
                     AddBarnStorageTriggerZone(instance, "AmbarDepoEtkilesim", new Vector3(0f, 1.30f, -0.50f), new Vector3(4.20f, 2.60f, 3.90f));
                     AddBarnStorageTriggerZone(instance, "AmbarDepoYanSol", new Vector3(-2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
                     AddBarnStorageTriggerZone(instance, "AmbarDepoYanSag", new Vector3(2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
-                    AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.30f, -2.85f), new Vector3(4.80f, 2.60f, 1.10f));
+                }
+                if (instance.transform.Find("AmbarDepoArka") == null)
+                {
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.60f, -4.60f), new Vector3(5.80f, 3.20f, 1.30f));
                 }
             }
             else if (itemId == "farm_cow")
@@ -3468,6 +3640,13 @@ namespace FarmASU.UI
                     instance.AddComponent<ChickenCoopController>();
                 }
             }
+            else if (itemId == "bee_hive_custom")
+            {
+                if (instance.GetComponent<BeehiveColonyController>() == null)
+                {
+                    instance.AddComponent<BeehiveColonyController>();
+                }
+            }
             else if (itemId == "silo")
             {
                 AddBoxCol(instance, "SiloInteractTrigger", new Vector3(0f, 2.0f, 0f), new Vector3(4.2f, 4.0f, 4.2f), isTrigger: true);
@@ -3516,16 +3695,21 @@ namespace FarmASU.UI
                      itemId == ProductionMachineCatalog.DairyId ||
                      itemId == ProductionMachineCatalog.SugarMillId)
             {
-                GameObject machineTarget = instance;
+                // Attach ProductionMachine on building root so interacting from outside walls/porch OR inside works reliably
+                // (DoorInteractTrigger child keeps its own HingedDoorInteractable which wins when aiming directly at the door).
                 string zoneName = ProductionMachineCatalog.GetInteriorInteractionZoneName(itemId);
                 if (!string.IsNullOrEmpty(zoneName))
                 {
                     Transform interiorZone = instance.transform.Find(zoneName);
-                    if (interiorZone != null) machineTarget = interiorZone.gameObject;
+                    if (interiorZone != null)
+                    {
+                        ProductionMachine legacyChildMachine = interiorZone.GetComponent<ProductionMachine>();
+                        if (legacyChildMachine != null) Destroy(legacyChildMachine);
+                    }
                 }
 
-                ProductionMachine machine = machineTarget.GetComponent<ProductionMachine>();
-                if (machine == null) machine = machineTarget.AddComponent<ProductionMachine>();
+                ProductionMachine machine = instance.GetComponent<ProductionMachine>();
+                if (machine == null) machine = instance.AddComponent<ProductionMachine>();
                 ProductionMachineCatalog.ConfigureMachine(machine, itemId);
             }
             else if (FruitTreeCatalog.IsFruitTreeId(itemId))
@@ -3677,6 +3861,17 @@ namespace FarmASU.UI
             // Only spawn the world shop landmark inside gameplay scenes (where PlayerController exists)
             if (FindAnyObjectByType<PlayerController>() == null) return;
             if (GameObject.Find("Merchant_Shop_3D") != null) return;
+
+            // Respect any manually placed MerchantShop already present in the scene (e.g. merchant_shop prefab)
+            WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                if (stations[i] != null && stations[i].StationKind == WorldStationKind.MerchantShop)
+                {
+                    return;
+                }
+            }
+
             if (_catalog == null) return;
 
             BuildItemDef shopDef = null;

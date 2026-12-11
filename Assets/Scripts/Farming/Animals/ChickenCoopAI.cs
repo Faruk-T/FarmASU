@@ -37,6 +37,8 @@ namespace FarmASU.Farming.Animals
         private FarmAnimalWanderer _wanderer;
         private ChickenProceduralAnimator _animator;
         private BoxCollider _bodyCollider;
+        private AudioSource _voiceSource;
+        private static AudioClip s_sharedChickenLoopClip;
 
         private float _pairSearchTimer;
         private float _nextTroughVisitTimer;
@@ -66,6 +68,7 @@ namespace FarmASU.Farming.Animals
         private void Start()
         {
             _nextTroughVisitTimer = Random.Range(14f, 32f);
+            SetupLoopingChickenVoice();
             TryPairWithNearestCoop();
 
             if (_pairedCoop != null)
@@ -88,6 +91,37 @@ namespace FarmASU.Farming.Animals
                 _pairedCoop.UnregisterChicken(this);
                 _pairedCoop = null;
             }
+        }
+
+        private void SetupLoopingChickenVoice()
+        {
+            if (s_sharedChickenLoopClip == null)
+            {
+                s_sharedChickenLoopClip = Resources.Load<AudioClip>("Audio/ChickenLoop");
+            }
+            if (s_sharedChickenLoopClip == null) return;
+
+            _voiceSource = GetComponent<AudioSource>();
+            if (_voiceSource == null)
+            {
+                _voiceSource = gameObject.AddComponent<AudioSource>();
+            }
+
+            _voiceSource.clip = s_sharedChickenLoopClip;
+            _voiceSource.loop = true;
+            _voiceSource.playOnAwake = false;
+            _voiceSource.spatialBlend = 1.0f;
+            _voiceSource.rolloffMode = AudioRolloffMode.Linear;
+            _voiceSource.minDistance = 2.0f;
+            _voiceSource.maxDistance = 18.0f;
+            _voiceSource.volume = 0.42f;
+            _voiceSource.pitch = Random.Range(0.94f, 1.07f);
+
+            if (s_sharedChickenLoopClip.length > 0.1f)
+            {
+                _voiceSource.time = Random.Range(0f, s_sharedChickenLoopClip.length * 0.9f);
+            }
+            _voiceSource.Play();
         }
 
         private void TryPairWithNearestCoop()

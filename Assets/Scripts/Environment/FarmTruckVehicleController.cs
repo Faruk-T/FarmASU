@@ -709,13 +709,25 @@ namespace FarmASU.Environment
 
         private static void BuildDrivingHud()
         {
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             Canvas host = null;
-            for (int i = 0; i < canvases.Length; i++)
+            if (ClockAndGoldHUD.Instance != null)
             {
-                if (canvases[i] != null && canvases[i].isRootCanvas && canvases[i].renderMode == RenderMode.ScreenSpaceOverlay)
+                Canvas hudCanvas = ClockAndGoldHUD.Instance.GetComponentInParent<Canvas>();
+                if (hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled && hudCanvas.renderMode != RenderMode.WorldSpace)
                 {
-                    if (host == null || canvases[i].sortingOrder >= host.sortingOrder) host = canvases[i];
+                    host = hudCanvas;
+                }
+            }
+            if (host == null)
+            {
+                Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
+                for (int i = 0; i < canvases.Length; i++)
+                {
+                    Canvas c = canvases[i];
+                    if (c == null || !c.isRootCanvas || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                    if (c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                    if (c.name.Contains("Cinematic") || c.name.Contains("Intro")) continue;
+                    if (host == null || c.sortingOrder >= host.sortingOrder) host = c;
                 }
             }
             if (host == null) return;
