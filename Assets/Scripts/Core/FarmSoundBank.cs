@@ -12,6 +12,7 @@ namespace FarmASU.Core
         public AudioClip cowBell;
         public AudioClip chickenCluck;
         public AudioClip roosterCrow;
+        public AudioClip menuMusic;
         public AudioClip[] farmMusic;
 
         public static FarmSoundBank Load()

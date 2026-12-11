@@ -17,6 +17,7 @@ MonoBehaviour:
   cowBell: {fileID: 8300000, guid: ee8facab7d728b34b9170ce7edd754a4, type: 3}
   chickenCluck: {fileID: 8300000, guid: a11c4e2b7d9046f8a3c1e5b70982d4f1, type: 3}
   roosterCrow: {fileID: 8300000, guid: b22d5f3c8e0157a9b4d2f6c81093e502, type: 3}
+  menuMusic: {fileID: 8300000, guid: 9a0b1c2d3e4f5061828394a5b6c7d8e9, type: 3}
   farmMusic:
   - {fileID: 8300000, guid: c31e603d9f1268bac5e307d921a4f613, type: 3}
   - {fileID: 8300000, guid: d42f714e0a2379cbd6f418ea032b0724, type: 3}

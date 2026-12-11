@@ -1,4 +1,5 @@
 using UnityEngine;
+using FarmASU.UI;
 
 namespace FarmASU.Core
 {
@@ -69,7 +70,8 @@ namespace FarmASU.Core
 
             int hour = TimeManager.Instance != null ? TimeManager.Instance.Hour : 10;
             bool night = hour < 6 || hour >= 20;
-            float target = night ? NightVolume : DayVolume;
+            bool intro = OpeningStoryIntroController.Instance != null && OpeningStoryIntroController.Instance.IsOpen;
+            float target = intro ? 0f : (night ? NightVolume : DayVolume);
             _volume = Mathf.MoveTowards(_volume, target, Time.deltaTime * 0.12f);
             _source.volume = _volume;
         }
