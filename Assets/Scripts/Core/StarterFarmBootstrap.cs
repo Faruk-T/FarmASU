@@ -331,7 +331,8 @@ namespace FarmASU.Core
 
         private static void GroundLegacyWorldStationTriggers()
         {
-            // Hide unused legacy witch-pack decor props under [Farmstead] (keep Witchs_house & well)
+            // Keep ONLY the 5 core [Farmstead] objects (Witchs_house, well, Broom, Board, Stones);
+            // hide all other clutter props (table, stool, vessels, frewood, axe, vat, scoop, Pointer).
             GameObject farmstead = GameObject.Find("[Farmstead]");
             if (farmstead != null)
             {
@@ -341,9 +342,14 @@ namespace FarmASU.Core
                     Transform child = ft.GetChild(i);
                     if (child == null) continue;
                     string n = child.name;
-                    if (string.Equals(n, "Broom", System.StringComparison.OrdinalIgnoreCase) ||
+                    bool keep =
+                        string.Equals(n, "Witchs_house", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "well", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Broom", System.StringComparison.OrdinalIgnoreCase) ||
                         string.Equals(n, "Board", System.StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(n, "Stones", System.StringComparison.OrdinalIgnoreCase))
+                        string.Equals(n, "Stones", System.StringComparison.OrdinalIgnoreCase);
+
+                    if (!keep)
                     {
                         child.gameObject.SetActive(false);
                     }
