@@ -35,6 +35,7 @@ namespace FarmASU.Farming
         private Transform _plotsRoot;
 
         public GameObject SoilPlotPrefab => _soilPlotPrefab;
+        public bool IsPlacementPreviewActive => _ghostObj != null && _ghostObj.activeSelf;
 
         private void Awake()
         {

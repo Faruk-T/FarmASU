@@ -28,7 +28,7 @@ namespace FarmASU.Editor
         public const string ConfigFolder = "Assets/Resources/Environment";
         public const string ConfigAssetPath = ConfigFolder + "/AnimalBarnAssetConfig.asset";
 
-        private const int PrefabVersion = 4;
+        private const int PrefabVersion = 5;
         private const string VersionPrefKey = "FarmASU_NewAnimalBarnPrefabVersion";
 
         private static readonly string[] LanternMeshNames =
@@ -216,16 +216,17 @@ namespace FarmASU.Editor
                     l.shadows = LightShadows.None;
                 }
 
-                // Walkable interior wooden floor, perimeter walls with clear front doorway and fully sealed solid back wall
-                AddBoxCol(root, "FloorCol", new Vector3(0f, 0.28f, 0f), new Vector3(6.20f, 0.56f, 9.06f), isTrigger: false);
+                // Walkable interior wooden floor (flush above Ahir_Ahsap_Zemin planks & solid down into ground so player never sinks),
+                // perimeter walls with clear front doorway and fully sealed solid back wall
+                AddBoxCol(root, "FloorCol", new Vector3(0f, 0.09f, 0f), new Vector3(6.36f, 0.98f, 9.16f), isTrigger: false);
                 AddBoxCol(root, "LeftWallCol", new Vector3(-3.20f, 2.75f, 0f), new Vector3(0.26f, 5.50f, 8.90f), isTrigger: false);
                 AddBoxCol(root, "RightWallCol", new Vector3(3.20f, 2.75f, 0f), new Vector3(0.26f, 5.50f, 8.90f), isTrigger: false);
                 AddBoxCol(root, "FrontWallLeftCol", new Vector3(-2.28f, 2.75f, 4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
                 AddBoxCol(root, "FrontWallRightCol", new Vector3(2.28f, 2.75f, 4.43f), new Vector3(1.96f, 5.50f, 0.26f), isTrigger: false);
                 AddBoxCol(root, "BackWallCol", new Vector3(0f, 2.75f, -4.43f), new Vector3(6.56f, 5.50f, 0.28f), isTrigger: false);
 
-                // Built-in sloped entrance ramp (front +Z only; back door permanently sealed)
-                AddSlopedRampCollider(root, "EntranceRampCol", width: 2.60f, yTop: 0.56f, zTop: 4.43f, zBottom: 6.18f);
+                // Built-in solid sloped entrance ramp (wide & deep into ground so player climbs smoothly onto FloorCol with zero gap)
+                AddSlopedRampCollider(root, "EntranceRampCol", width: 2.84f, yTop: 0.58f, zTop: 4.35f, zBottom: 6.28f);
 
                 // Outdoor paddock wooden fence colliders derived directly from aligned mesh bounds
                 Transform padoTf = FindDeepChild(visual.transform, "Dis_Pado_Ahsap_Citi");
@@ -615,13 +616,13 @@ namespace FarmASU.Editor
         private static void AddSlopedRampCollider(GameObject parent, string name, float width, float yTop, float zTop, float zBottom)
         {
             Vector3 topPt = new Vector3(0f, yTop, zTop);
-            Vector3 botPt = new Vector3(0f, 0f, zBottom);
+            Vector3 botPt = new Vector3(0f, -0.06f, zBottom);
             Vector3 dir = botPt - topPt;
             float len = dir.magnitude;
             if (len < 0.05f) return;
 
             Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
-            float thickness = 0.14f;
+            float thickness = 0.45f;
             Vector3 mid = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
 
             GameObject go = new GameObject(name);

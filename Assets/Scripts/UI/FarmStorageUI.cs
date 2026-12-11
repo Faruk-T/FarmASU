@@ -192,8 +192,36 @@ namespace FarmASU.UI
 
         public void Open()
         {
-            if (_windowRoot != null) _windowRoot.SetActive(true);
+            EnsureActiveHostCanvas();
+            if (_windowRoot != null)
+            {
+                transform.SetAsLastSibling();
+                _windowRoot.SetActive(true);
+            }
             RefreshAll();
+        }
+
+        private void EnsureActiveHostCanvas()
+        {
+            Canvas currentCanvas = GetComponentInParent<Canvas>(true);
+            if (currentCanvas != null && currentCanvas.gameObject.activeInHierarchy && currentCanvas.enabled)
+            {
+                return;
+            }
+
+            Canvas activeHud = FindBestHudCanvas();
+            if (activeHud != null && activeHud != currentCanvas)
+            {
+                transform.SetParent(activeHud.transform, false);
+                RectTransform rt = GetComponent<RectTransform>();
+                if (rt != null)
+                {
+                    rt.anchorMin = Vector2.zero;
+                    rt.anchorMax = Vector2.one;
+                    rt.offsetMin = Vector2.zero;
+                    rt.offsetMax = Vector2.zero;
+                }
+            }
         }
 
         public void Close()
@@ -1332,15 +1360,35 @@ namespace FarmASU.UI
 
         private static Canvas FindBestHudCanvas()
         {
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
-            for (int i = 0; i < canvases.Length; i++)
+            if (ClockAndGoldHUD.Instance != null)
             {
-                if (canvases[i] != null && canvases[i].renderMode == RenderMode.ScreenSpaceOverlay && canvases[i].isRootCanvas)
+                Canvas hudCanvas = ClockAndGoldHUD.Instance.GetComponentInParent<Canvas>();
+                if (hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled && hudCanvas.renderMode != RenderMode.WorldSpace)
                 {
-                    return canvases[i];
+                    return hudCanvas;
                 }
             }
-            return canvases.Length > 0 ? canvases[0] : null;
+
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
+            for (int i = 0; i < canvases.Length; i++)
+            {
+                Canvas c = canvases[i];
+                if (c == null || !c.isRootCanvas || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                if (c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                if (c.name.Contains("Cinematic") || c.name.Contains("Intro")) continue;
+                return c;
+            }
+
+            GameObject canvasGo = new GameObject("FarmStorageCanvas",
+                typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            Canvas created = canvasGo.GetComponent<Canvas>();
+            created.renderMode = RenderMode.ScreenSpaceOverlay;
+            created.sortingOrder = 140;
+            CanvasScaler cs = canvasGo.GetComponent<CanvasScaler>();
+            cs.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            cs.referenceResolution = new Vector2(1920f, 1080f);
+            cs.matchWidthOrHeight = 0.5f;
+            return created;
         }
     }
 }
