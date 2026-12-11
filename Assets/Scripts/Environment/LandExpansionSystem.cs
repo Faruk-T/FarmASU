@@ -722,25 +722,9 @@ namespace FarmASU.Environment
             SoilPlotPlacer.SampleGroundPointAndNormal(def.Center, out Vector3 groundedCenter, out _);
             root.transform.position = groundedCenter;
 
-            // 1. Proximity-fading soft red terrain-conforming boundary curtain (only on edges bordering unlocked land)
+            // 1. Proximity-fading soft red terrain-conforming boundary curtain + start/end parcel divider ticks
+            //    + full-edge [E] interaction triggers on EVERY unlocked-facing edge!
             BuildTerrainBoundaryRibbon(root.transform, def);
-
-            // 2. Invisible [E] interaction trigger along the unlocked-facing red boundary (no physical signpost clutter)
-            Vector3 signWorldPos = def.SignWorldPosition;
-            SoilPlotPlacer.SampleGroundPointAndNormal(signWorldPos, out Vector3 groundedSignPos, out _);
-
-            GameObject borderTriggerRoot = new GameObject($"BorderTrigger_{def.ZoneId}");
-            borderTriggerRoot.transform.SetParent(root.transform, false);
-            borderTriggerRoot.transform.position = groundedSignPos;
-            borderTriggerRoot.transform.rotation = Quaternion.Euler(0f, def.SignYaw, 0f);
-
-            BoxCollider trigger = borderTriggerRoot.AddComponent<BoxCollider>();
-            trigger.isTrigger = true;
-            trigger.center = new Vector3(0f, 1.25f, 0.25f);
-            trigger.size = new Vector3(12.5f, 2.5f, 2.8f);
-
-            LandExpansionSignInteractable interactable = borderTriggerRoot.AddComponent<LandExpansionSignInteractable>();
-            interactable.Configure(def.ZoneId, null);
 
             return root;
         }
@@ -750,22 +734,52 @@ namespace FarmASU.Environment
             float hx = def.SizeXZ.x * 0.5f;
             float hz = def.SizeXZ.y * 0.5f;
             const float ribbonHeight = 1.38f;
+            const float dividerHeight = 1.72f;
+            const float dividerInwardLen = 1.55f;
             const float groundOffset = 0.04f;
             const int segmentsPerEdge = 10;
 
-            List<Vector3> verts = new List<Vector3>(128);
-            List<Vector2> uvs = new List<Vector2>(128);
-            List<int> tris = new List<int>(256);
+            List<Vector3> verts = new List<Vector3>(192);
+            List<Vector2> uvs = new List<Vector2>(192);
+            List<int> tris = new List<int>(384);
 
-            // Only generate edges that directly face unlocked land so locked borders never double-stack
+            // Generate edges + full-edge [E] triggers + start/end corner divider ticks on EVERY unlocked-facing edge
             if (IsTileUnlockedByCoords(def.GridX, def.GridZ + 1))
-                AppendBoundaryEdge(parent, def.Center + new Vector3(-hx, 0f, hz), def.Center + new Vector3(hx, 0f, hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            {
+                Vector3 a = def.Center + new Vector3(-hx, 0f, hz);
+                Vector3 b = def.Center + new Vector3( hx, 0f, hz);
+                Vector3 inward = new Vector3(0f, 0f, -1f);
+                AppendBoundaryEdge(parent, a, b, segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+                AppendCornerDividers(parent, a, b, inward, dividerInwardLen, dividerHeight, groundOffset, verts, uvs, tris);
+                AddEdgeInteractTrigger(parent, def.ZoneId, "North", (a + b) * 0.5f, new Vector3(def.SizeXZ.x - 0.35f, 2.6f, 2.8f));
+            }
             if (IsTileUnlockedByCoords(def.GridX, def.GridZ - 1))
-                AppendBoundaryEdge(parent, def.Center + new Vector3(hx, 0f, -hz), def.Center + new Vector3(-hx, 0f, -hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            {
+                Vector3 a = def.Center + new Vector3( hx, 0f, -hz);
+                Vector3 b = def.Center + new Vector3(-hx, 0f, -hz);
+                Vector3 inward = new Vector3(0f, 0f, 1f);
+                AppendBoundaryEdge(parent, a, b, segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+                AppendCornerDividers(parent, a, b, inward, dividerInwardLen, dividerHeight, groundOffset, verts, uvs, tris);
+                AddEdgeInteractTrigger(parent, def.ZoneId, "South", (a + b) * 0.5f, new Vector3(def.SizeXZ.x - 0.35f, 2.6f, 2.8f));
+            }
             if (IsTileUnlockedByCoords(def.GridX + 1, def.GridZ))
-                AppendBoundaryEdge(parent, def.Center + new Vector3(hx, 0f, hz), def.Center + new Vector3(hx, 0f, -hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            {
+                Vector3 a = def.Center + new Vector3(hx, 0f,  hz);
+                Vector3 b = def.Center + new Vector3(hx, 0f, -hz);
+                Vector3 inward = new Vector3(-1f, 0f, 0f);
+                AppendBoundaryEdge(parent, a, b, segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+                AppendCornerDividers(parent, a, b, inward, dividerInwardLen, dividerHeight, groundOffset, verts, uvs, tris);
+                AddEdgeInteractTrigger(parent, def.ZoneId, "East", (a + b) * 0.5f, new Vector3(2.8f, 2.6f, def.SizeXZ.y - 0.35f));
+            }
             if (IsTileUnlockedByCoords(def.GridX - 1, def.GridZ))
-                AppendBoundaryEdge(parent, def.Center + new Vector3(-hx, 0f, -hz), def.Center + new Vector3(-hx, 0f, hz), segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+            {
+                Vector3 a = def.Center + new Vector3(-hx, 0f, -hz);
+                Vector3 b = def.Center + new Vector3(-hx, 0f,  hz);
+                Vector3 inward = new Vector3(1f, 0f, 0f);
+                AppendBoundaryEdge(parent, a, b, segmentsPerEdge, ribbonHeight, groundOffset, verts, uvs, tris);
+                AppendCornerDividers(parent, a, b, inward, dividerInwardLen, dividerHeight, groundOffset, verts, uvs, tris);
+                AddEdgeInteractTrigger(parent, def.ZoneId, "West", (a + b) * 0.5f, new Vector3(2.8f, 2.6f, def.SizeXZ.y - 0.35f));
+            }
 
             if (verts.Count == 0) return;
 
@@ -787,6 +801,42 @@ namespace FarmASU.Environment
             mr.sharedMaterial = _sharedBoundaryCurtainMat;
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             mr.receiveShadows = false;
+        }
+
+        private static void AppendCornerDividers(
+            Transform parent,
+            Vector3 cornerA,
+            Vector3 cornerB,
+            Vector3 inwardDir,
+            float inwardLen,
+            float height,
+            float groundOffset,
+            List<Vector3> verts,
+            List<Vector2> uvs,
+            List<int> tris)
+        {
+            // Short perpendicular divider ticks at the start and end of each parcel edge
+            // so the player can clearly distinguish where the left parcel ends and the right parcel begins.
+            AppendBoundaryEdge(parent, cornerA, cornerA + inwardDir * inwardLen, 2, height, groundOffset, verts, uvs, tris);
+            AppendBoundaryEdge(parent, cornerB, cornerB + inwardDir * inwardLen, 2, height, groundOffset, verts, uvs, tris);
+        }
+
+        private static void AddEdgeInteractTrigger(Transform parent, string zoneId, string edgeTag, Vector3 worldCenter, Vector3 boxSize)
+        {
+            SoilPlotPlacer.SampleGroundPointAndNormal(worldCenter, out Vector3 grounded, out _);
+
+            GameObject triggerGo = new GameObject($"BorderTrigger_{zoneId}_{edgeTag}");
+            triggerGo.transform.SetParent(parent, false);
+            triggerGo.transform.position = grounded;
+            triggerGo.transform.rotation = Quaternion.identity;
+
+            BoxCollider trigger = triggerGo.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = new Vector3(0f, boxSize.y * 0.5f, 0f);
+            trigger.size = boxSize;
+
+            LandExpansionSignInteractable interactable = triggerGo.AddComponent<LandExpansionSignInteractable>();
+            interactable.Configure(zoneId, null);
         }
 
         private bool IsTileUnlockedByCoords(int gx, int gz)
