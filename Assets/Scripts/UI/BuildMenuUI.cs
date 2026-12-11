@@ -942,7 +942,7 @@ namespace FarmASU.UI
                 Renderer r = rends[i];
                 if (r == null) continue;
                 string rName = r.gameObject.name;
-                if (rName == "EntranceRamp" || rName == "StoneFoundationPlinth") continue;
+                if (ShouldExcludeFromGroundingBounds(rName)) continue;
                 if (!hasBounds)
                 {
                     b = r.bounds;
@@ -1849,6 +1849,17 @@ namespace FarmASU.UI
             return true;
         }
 
+        private static bool ShouldExcludeFromGroundingBounds(string rendererName)
+        {
+            if (string.IsNullOrEmpty(rendererName)) return false;
+            return rendererName == "EntranceRamp" ||
+                   rendererName == "StoneFoundationPlinth" ||
+                   rendererName == "On_Giris_Rampasi" ||
+                   rendererName == "Gevsek_Saman_Yiginlari" ||
+                   rendererName == "Dis_On_Sol_Saman_Balyasi" ||
+                   rendererName.StartsWith("Dis_Pado_Saman_Balyasi", System.StringComparison.Ordinal);
+        }
+
         private static void GroundStructureBottomAndEnsureCollider(GameObject instance, Vector3 targetGroundPos, bool isFlatGroundTile)
         {
             Renderer[] allRenderers = instance.GetComponentsInChildren<Renderer>();
@@ -1867,7 +1878,7 @@ namespace FarmASU.UI
                     if (plinthMat == null) plinthMat = r.sharedMaterial;
                     continue;
                 }
-                if (rName == "StoneFoundationPlinth") continue;
+                if (ShouldExcludeFromGroundingBounds(rName)) continue;
                 bodyRenderers.Add(r);
             }
 
@@ -2678,11 +2689,12 @@ namespace FarmASU.UI
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.AppleTreeSpec);
             EnsureFruitTreeBuildEntry(catalogList, FruitTreeCatalog.CherryTreeSpec);
 
-            // Register custom 3D Cow ("İnek"), Chicken ("Tavuk"), Sheep ("Koyun") & Rooster ("Horoz") under HAYVANLAR (Animals)
+            // Register custom 3D Cow ("İnek"), Chicken ("Tavuk"), Rooster ("Horoz"), Sheep ("Koyun") & Beehive ("Arı Kovanı") under HAYVANLAR (Animals)
             EnsureCowBuildEntry(catalogList);
             EnsureChickenBuildEntry(catalogList);
             EnsureRoosterBuildEntry(catalogList);
             EnsureSheepBuildEntry(catalogList);
+            EnsureBeehiveBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -2747,6 +2759,10 @@ namespace FarmASU.UI
                         break;
                     case "farm_sheep":
                         def.GoldCost = 110;
+                        def.Category = BuildCategory.Animals;
+                        break;
+                    case "bee_hive_custom":
+                        def.GoldCost = 140;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "barn_custom": def.GoldCost = 260; break;
@@ -3159,6 +3175,49 @@ namespace FarmASU.UI
             existing.IsUserAddedModel = true;
         }
 
+        private void EnsureBeehiveBuildEntry(List<BuildItemDef> catalogList)
+        {
+            BeehiveAssetConfig hiveCfg = Resources.Load<BeehiveAssetConfig>("Environment/BeehiveAssetConfig");
+            if (hiveCfg == null || hiveCfg.BeehivePrefab == null) return;
+
+            GameObject template = Instantiate(hiveCfg.BeehivePrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_bee_hive_custom";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            template.SetActive(false);
+
+            Vector3 size = hiveCfg.WorldSize.sqrMagnitude > 0.05f
+                ? hiveCfg.WorldSize
+                : new Vector3(0.77f, 1.12f, 0.82f);
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == "bee_hive_custom")
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = "bee_hive_custom";
+            existing.DisplayName = "Arı Kovanı";
+            existing.Category = BuildCategory.Animals;
+            existing.Icon = hiveCfg.BeehiveIcon;
+            existing.GoldCost = 140;
+            existing.WorldSize = size;
+            existing.StructureColor = new Color32(188, 138, 78, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
+        }
+
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
         {
             for (int d = 0; d < doors.Length; d++)
@@ -3430,12 +3489,31 @@ namespace FarmASU.UI
             }
             else if (itemId == "barn_custom")
             {
+                // Migrate legacy root HingedDoorInteractable onto DoorInteractTrigger so walls/floor
+                // resolve to Ambar Deposu while aiming at the front doorway still opens/closes the door.
+                HingedDoorInteractable rootDoor = instance.GetComponent<HingedDoorInteractable>();
+                Transform doorTrig = instance.transform.Find("DoorInteractTrigger");
+                if (rootDoor != null && doorTrig != null)
+                {
+                    HingedDoorInteractable childDoor = doorTrig.GetComponent<HingedDoorInteractable>();
+                    if (childDoor == null) childDoor = doorTrig.gameObject.AddComponent<HingedDoorInteractable>();
+                    rootDoor.CopyConfigTo(childDoor);
+                    Destroy(rootDoor);
+                }
+
+                WorldStationInteractable rootBarnStation = instance.GetComponent<WorldStationInteractable>();
+                if (rootBarnStation == null) rootBarnStation = instance.AddComponent<WorldStationInteractable>();
+                rootBarnStation.Configure(WorldStationKind.FarmBarn);
+
                 if (instance.transform.Find("AmbarDepoEtkilesim") == null)
                 {
                     AddBarnStorageTriggerZone(instance, "AmbarDepoEtkilesim", new Vector3(0f, 1.30f, -0.50f), new Vector3(4.20f, 2.60f, 3.90f));
                     AddBarnStorageTriggerZone(instance, "AmbarDepoYanSol", new Vector3(-2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
                     AddBarnStorageTriggerZone(instance, "AmbarDepoYanSag", new Vector3(2.75f, 1.30f, 0f), new Vector3(1.10f, 2.60f, 4.80f));
-                    AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.30f, -2.85f), new Vector3(4.80f, 2.60f, 1.10f));
+                }
+                if (instance.transform.Find("AmbarDepoArka") == null)
+                {
+                    AddBarnStorageTriggerZone(instance, "AmbarDepoArka", new Vector3(0f, 1.60f, -4.60f), new Vector3(5.80f, 3.20f, 1.30f));
                 }
             }
             else if (itemId == "farm_cow")
@@ -3562,6 +3640,13 @@ namespace FarmASU.UI
                     instance.AddComponent<ChickenCoopController>();
                 }
             }
+            else if (itemId == "bee_hive_custom")
+            {
+                if (instance.GetComponent<BeehiveColonyController>() == null)
+                {
+                    instance.AddComponent<BeehiveColonyController>();
+                }
+            }
             else if (itemId == "silo")
             {
                 AddBoxCol(instance, "SiloInteractTrigger", new Vector3(0f, 2.0f, 0f), new Vector3(4.2f, 4.0f, 4.2f), isTrigger: true);
@@ -3610,16 +3695,21 @@ namespace FarmASU.UI
                      itemId == ProductionMachineCatalog.DairyId ||
                      itemId == ProductionMachineCatalog.SugarMillId)
             {
-                GameObject machineTarget = instance;
+                // Attach ProductionMachine on building root so interacting from outside walls/porch OR inside works reliably
+                // (DoorInteractTrigger child keeps its own HingedDoorInteractable which wins when aiming directly at the door).
                 string zoneName = ProductionMachineCatalog.GetInteriorInteractionZoneName(itemId);
                 if (!string.IsNullOrEmpty(zoneName))
                 {
                     Transform interiorZone = instance.transform.Find(zoneName);
-                    if (interiorZone != null) machineTarget = interiorZone.gameObject;
+                    if (interiorZone != null)
+                    {
+                        ProductionMachine legacyChildMachine = interiorZone.GetComponent<ProductionMachine>();
+                        if (legacyChildMachine != null) Destroy(legacyChildMachine);
+                    }
                 }
 
-                ProductionMachine machine = machineTarget.GetComponent<ProductionMachine>();
-                if (machine == null) machine = machineTarget.AddComponent<ProductionMachine>();
+                ProductionMachine machine = instance.GetComponent<ProductionMachine>();
+                if (machine == null) machine = instance.AddComponent<ProductionMachine>();
                 ProductionMachineCatalog.ConfigureMachine(machine, itemId);
             }
             else if (FruitTreeCatalog.IsFruitTreeId(itemId))

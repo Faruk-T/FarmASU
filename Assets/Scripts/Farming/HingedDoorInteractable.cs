@@ -41,6 +41,12 @@ namespace FarmASU.Farming
             ApplyDoorStateImmediate();
         }
 
+        public void CopyConfigTo(HingedDoorInteractable target)
+        {
+            if (target == null) return;
+            target.Configure(_openPrompt, _closePrompt, _leaves, _doorBlockers, _isOpen);
+        }
+
         public bool CanInteract(GameObject interactor)
         {
             return _leaves != null && _leaves.Length > 0;

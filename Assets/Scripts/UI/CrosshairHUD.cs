@@ -171,13 +171,23 @@ namespace FarmASU.UI
 
         private static Canvas FindRootOverlayCanvas()
         {
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (ClockAndGoldHUD.Instance != null)
+            {
+                Canvas hudCanvas = ClockAndGoldHUD.Instance.GetComponentInParent<Canvas>();
+                if (hudCanvas != null && hudCanvas.gameObject.activeInHierarchy && hudCanvas.enabled && hudCanvas.renderMode != RenderMode.WorldSpace)
+                {
+                    return hudCanvas;
+                }
+            }
+
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude);
             for (int i = 0; i < canvases.Length; i++)
             {
-                if (canvases[i] != null && canvases[i].renderMode == RenderMode.ScreenSpaceOverlay && canvases[i].isRootCanvas)
-                {
-                    return canvases[i];
-                }
+                Canvas c = canvases[i];
+                if (c == null || !c.isRootCanvas || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+                if (c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                if (c.name.Contains("Cinematic") || c.name.Contains("Intro")) continue;
+                return c;
             }
             return canvases.Length > 0 ? canvases[0] : null;
         }

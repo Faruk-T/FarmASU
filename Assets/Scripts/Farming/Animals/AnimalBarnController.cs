@@ -28,6 +28,8 @@ namespace FarmASU.Farming.Animals
         private HingedDoorInteractable _frontDoor;
         private readonly List<StallSlot> _stalls = new List<StallSlot>();
         private bool _scanned;
+        private float _floorLocalTopY = 0.58f;
+        private CharacterController _cachedPlayerCC;
 
         public bool IsFrontDoorOpen => _frontDoor == null || _frontDoor.IsOpen;
         public int StallCount
@@ -89,16 +91,114 @@ namespace FarmASU.Farming.Animals
         {
             if (!ActiveBarns.Contains(this)) ActiveBarns.Add(this);
             EnsureScanned();
+            EnsureWalkableFloorAndRamp();
         }
 
         private void Start()
         {
             EnsureScanned();
+            EnsureWalkableFloorAndRamp();
+        }
+
+        private void LateUpdate()
+        {
+            KeepPlayerAboveBarnFloor();
         }
 
         private void OnDisable()
         {
             ActiveBarns.Remove(this);
+        }
+
+        /// <summary>
+        /// Guarantees FloorCol matches or slightly clears the actual wooden plank top (Ahir_Ahsap_Zemin)
+        /// and extends solid below terrain, and widens/thickens EntranceRampCol so the player never
+        /// sinks under the barn floor or clips through the threshold ramp even on existing prefabs/saves.
+        /// </summary>
+        private void EnsureWalkableFloorAndRamp()
+        {
+            float targetFloorTopY = 0.58f;
+            Transform floorMesh = FindDeepChild(transform, "Ahir_Ahsap_Zemin");
+            if (floorMesh != null)
+            {
+                Renderer r = floorMesh.GetComponent<Renderer>();
+                if (r != null)
+                {
+                    float measuredTopLocalY = transform.InverseTransformPoint(new Vector3(r.bounds.center.x, r.bounds.max.y, r.bounds.center.z)).y;
+                    if (measuredTopLocalY > 0.25f && measuredTopLocalY < 1.50f)
+                    {
+                        targetFloorTopY = Mathf.Max(targetFloorTopY, measuredTopLocalY + 0.02f);
+                    }
+                }
+            }
+            _floorLocalTopY = targetFloorTopY;
+
+            // Upgrade or create FloorCol so it is solid from below terrain (-0.45) up to targetFloorTopY
+            Transform floorColTf = transform.Find("FloorCol");
+            BoxCollider floorCol = floorColTf != null ? floorColTf.GetComponent<BoxCollider>() : null;
+            if (floorCol == null)
+            {
+                GameObject go = new GameObject("FloorCol");
+                go.transform.SetParent(transform, false);
+                floorCol = go.AddComponent<BoxCollider>();
+            }
+            floorCol.isTrigger = false;
+            float bottomY = -0.45f;
+            float height = targetFloorTopY - bottomY;
+            floorCol.center = new Vector3(0f, bottomY + height * 0.5f, 0f);
+            floorCol.size = new Vector3(6.36f, height, 9.16f);
+
+            // Upgrade EntranceRampCol to be thick, wide, and anchored into terrain (-0.06) up to targetFloorTopY
+            Transform rampTf = transform.Find("EntranceRampCol");
+            if (rampTf != null)
+            {
+                BoxCollider rampCol = rampTf.GetComponent<BoxCollider>();
+                if (rampCol != null)
+                {
+                    Vector3 topPt = new Vector3(0f, targetFloorTopY, 4.35f);
+                    Vector3 botPt = new Vector3(0f, -0.06f, 6.28f);
+                    Vector3 dir = botPt - topPt;
+                    float len = dir.magnitude;
+                    Quaternion rot = Quaternion.LookRotation(dir.normalized, Vector3.up);
+                    float thickness = 0.45f;
+                    rampTf.localPosition = 0.5f * (topPt + botPt) - (rot * Vector3.up) * (thickness * 0.5f);
+                    rampTf.localRotation = rot;
+                    rampCol.isTrigger = false;
+                    rampCol.center = Vector3.zero;
+                    rampCol.size = new Vector3(2.84f, thickness, len);
+                }
+            }
+        }
+
+        private void KeepPlayerAboveBarnFloor()
+        {
+            if (_cachedPlayerCC == null)
+            {
+                GameObject playerGo = GameObject.FindWithTag("Player");
+                if (playerGo != null)
+                {
+                    _cachedPlayerCC = playerGo.GetComponent<CharacterController>();
+                }
+            }
+            if (_cachedPlayerCC == null || !_cachedPlayerCC.enabled) return;
+
+            Transform pt = _cachedPlayerCC.transform;
+            Vector3 lp = transform.InverseTransformPoint(pt.position);
+            // Strictly inside barn interior footprint (between walls and inside front/back thresholds)
+            if (Mathf.Abs(lp.x) > 3.12f || lp.z < -4.35f || lp.z > 4.35f) return;
+
+            float ccBottomOffset = _cachedPlayerCC.center.y - (_cachedPlayerCC.height * 0.5f) - _cachedPlayerCC.skinWidth;
+            float playerFeetWorldY = pt.position.y + ccBottomOffset;
+            float barnFloorWorldY = transform.TransformPoint(new Vector3(0f, _floorLocalTopY, 0f)).y;
+
+            // If the player somehow entered below the raised wooden floor, smoothly lift them flush onto the floor
+            if (playerFeetWorldY < barnFloorWorldY - 0.12f && playerFeetWorldY > barnFloorWorldY - 1.25f)
+            {
+                float targetPlayerY = barnFloorWorldY - ccBottomOffset + 0.02f;
+                _cachedPlayerCC.enabled = false;
+                pt.position = new Vector3(pt.position.x, targetPlayerY, pt.position.z);
+                _cachedPlayerCC.enabled = true;
+            }
         }
 
         private void EnsureScanned()
