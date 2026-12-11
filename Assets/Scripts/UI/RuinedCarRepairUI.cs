@@ -128,14 +128,20 @@ namespace FarmASU.UI
                 return;
             }
 
-            if (_activeCar.TryRepair())
+            if (!_activeCar.CanAffordRepair(out _))
             {
-                CloseViaManager();
-            }
-            else
-            {
+                _activeCar.TryRepair(); // Shows warning toast
                 RefreshContent();
+                return;
             }
+
+            RuinedCarInteractable car = _activeCar;
+            _activeCar = null;
+
+            // Close the repair modal FIRST so UIManager's modal stack is completely clean
+            // before TryRepair() swaps the truck and starts the 3D restoration mini-cinematic.
+            CloseViaManager();
+            car.TryRepair();
         }
 
         private void RefreshContent()
