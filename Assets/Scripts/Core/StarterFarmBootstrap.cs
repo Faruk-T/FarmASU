@@ -331,6 +331,25 @@ namespace FarmASU.Core
 
         private static void GroundLegacyWorldStationTriggers()
         {
+            // Hide unused legacy witch-pack decor props under [Farmstead] (keep Witchs_house & well)
+            GameObject farmstead = GameObject.Find("[Farmstead]");
+            if (farmstead != null)
+            {
+                Transform ft = farmstead.transform;
+                for (int i = 0; i < ft.childCount; i++)
+                {
+                    Transform child = ft.GetChild(i);
+                    if (child == null) continue;
+                    string n = child.name;
+                    if (string.Equals(n, "Broom", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Board", System.StringComparison.OrdinalIgnoreCase) ||
+                        string.Equals(n, "Stones", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        child.gameObject.SetActive(false);
+                    }
+                }
+            }
+
             // Ensure legacy scene triggers (like Cottage_SleepDoor_Trigger left at elevated hillside Y)
             // sit cleanly at ground height so players can always interact with them on flat terrain!
             WorldStationInteractable[] stations = Object.FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
