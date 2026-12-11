@@ -362,27 +362,8 @@ namespace FarmASU.UI
 
             // --- PHASE 1B: READING DEDE'S LETTER ---
             PlayWaxSealCrackSfx();
-            FarmAudioAndVfxFeedback.PlayCoinReward();
 
-            // Animate seal breaking & fading out
-            t = 0f;
-            while (t < 0.32f)
-            {
-                t += Time.unscaledDeltaTime;
-                float u = SmoothStep01(t / 0.32f);
-                if (_sealedViewGroup != null)
-                {
-                    _sealedViewGroup.alpha = 1f - u;
-                    _sealedViewGroup.interactable = false;
-                    _sealedViewGroup.blocksRaycasts = false;
-                }
-                if (_waxSealRect != null)
-                {
-                    float s = Mathf.Lerp(1.0f, 1.38f, u);
-                    _waxSealRect.localScale = new Vector3(s, s, 1f);
-                }
-                yield return null;
-            }
+            yield return ShatterWaxSeal();
 
             if (_openLetterGroup != null)
             {
@@ -630,6 +611,114 @@ namespace FarmASU.UI
             {
                 _phase = IntroPhase.ReadingLetter;
             }
+        }
+
+        private IEnumerator ShatterWaxSeal()
+        {
+            if (_waxSealButton != null) _waxSealButton.interactable = false;
+
+            Transform parent = _letterCardRect != null ? _letterCardRect : transform;
+            Vector3 origin = _waxSealRect != null ? _waxSealRect.position : parent.position;
+            if (_waxSealRect != null) _waxSealRect.gameObject.SetActive(false);
+
+            Sprite chip = GetWaxChipSprite();
+            var shards = new List<SealShard>(18);
+            const int count = 18;
+            for (int i = 0; i < count; i++)
+            {
+                GameObject go = new GameObject("WaxShard", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+                go.transform.SetParent(parent, false);
+                RectTransform rt = go.GetComponent<RectTransform>();
+                rt.position = origin;
+                float size = UnityEngine.Random.Range(16f, 44f);
+                rt.sizeDelta = new Vector2(size, size * UnityEngine.Random.Range(0.5f, 1.2f));
+                rt.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+
+                Image img = go.GetComponent<Image>();
+                img.sprite = chip;
+                img.color = Color.Lerp(new Color(0.42f, 0.05f, 0.04f, 1f), new Color(0.86f, 0.22f, 0.14f, 1f), UnityEngine.Random.value);
+                img.raycastTarget = false;
+
+                float ang = (i / (float)count) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.3f, 0.3f);
+                float speed = UnityEngine.Random.Range(380f, 920f);
+                shards.Add(new SealShard
+                {
+                    Rect = rt,
+                    Velocity = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * speed + new Vector2(UnityEngine.Random.Range(-40f, 40f), UnityEngine.Random.Range(40f, 220f)),
+                    Spin = UnityEngine.Random.Range(-480f, 480f)
+                });
+            }
+
+            float duration = 0.78f;
+            float elapsed = 0f;
+            while (elapsed < duration)
+            {
+                float dt = Time.unscaledDeltaTime;
+                elapsed += dt;
+                float u = SmoothStep01(elapsed / duration);
+                for (int i = 0; i < shards.Count; i++)
+                {
+                    SealShard shard = shards[i];
+                    if (shard.Rect == null) continue;
+                    shard.Velocity += new Vector2(0f, -1500f) * dt;
+                    shard.Rect.anchoredPosition += shard.Velocity * dt;
+                    shard.Rect.Rotate(0f, 0f, shard.Spin * dt);
+                    Image img = shard.Rect.GetComponent<Image>();
+                    if (img != null)
+                    {
+                        Color c = img.color;
+                        c.a = 1f - u;
+                        img.color = c;
+                    }
+                }
+
+                if (_sealedViewGroup != null)
+                {
+                    float fade = SmoothStep01(Mathf.Clamp01((elapsed - 0.16f) / 0.42f));
+                    _sealedViewGroup.alpha = 1f - fade;
+                    _sealedViewGroup.interactable = false;
+                    _sealedViewGroup.blocksRaycasts = false;
+                }
+                yield return null;
+            }
+
+            for (int i = 0; i < shards.Count; i++)
+            {
+                if (shards[i].Rect != null) Destroy(shards[i].Rect.gameObject);
+            }
+            if (_sealedViewGroup != null) _sealedViewGroup.alpha = 0f;
+        }
+
+        private sealed class SealShard
+        {
+            public RectTransform Rect;
+            public Vector2 Velocity;
+            public float Spin;
+        }
+
+        private static Sprite s_waxChipSprite;
+
+        private static Sprite GetWaxChipSprite()
+        {
+            if (s_waxChipSprite != null) return s_waxChipSprite;
+            const int s = 32;
+            Texture2D tex = new Texture2D(s, s, TextureFormat.RGBA32, false);
+            tex.wrapMode = TextureWrapMode.Clamp;
+            Vector2 center = new Vector2(s * 0.5f, s * 0.5f);
+            for (int y = 0; y < s; y++)
+            {
+                for (int x = 0; x < s; x++)
+                {
+                    Vector2 d = new Vector2(x, y) - center;
+                    float ang = Mathf.Atan2(d.y, d.x);
+                    float edge = 11.5f + Mathf.Sin(ang * 3f) * 2.4f + Mathf.Cos(ang * 5f) * 1.4f;
+                    float a = Mathf.Clamp01(edge - d.magnitude);
+                    tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+            tex.Apply();
+            s_waxChipSprite = Sprite.Create(tex, new Rect(0, 0, s, s), new Vector2(0.5f, 0.5f), 100f);
+            return s_waxChipSprite;
         }
 
         private void OnStartJourneyClicked()
@@ -1634,7 +1723,13 @@ namespace FarmASU.UI
             _sfxSource.spatialBlend = 0f;
             _sfxSource.volume = 0.55f;
 
-            if (s_dawnMusicClip == null) s_dawnMusicClip = SynthesizeDawnArpeggioClip();
+            if (s_dawnMusicClip == null)
+            {
+                FarmSoundBank bank = FarmSoundBank.Load();
+                s_dawnMusicClip = bank != null && bank.menuMusic != null
+                    ? bank.menuMusic
+                    : SynthesizeDawnArpeggioClip();
+            }
             if (s_waxCrackClip == null) s_waxCrackClip = SynthesizeWaxSealCrackClip();
         }
 

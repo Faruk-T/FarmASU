@@ -15,3 +15,13 @@ MonoBehaviour:
   birdsong: {fileID: 8300000, guid: 5e471dacfd922d94daead9c8f7bc7e20, type: 3}
   cowMoo: {fileID: 8300000, guid: 86119e6790e544247892b7c8ffedaf0c, type: 3}
   cowBell: {fileID: 8300000, guid: ee8facab7d728b34b9170ce7edd754a4, type: 3}
+  chickenCluck: {fileID: 8300000, guid: a11c4e2b7d9046f8a3c1e5b70982d4f1, type: 3}
+  roosterCrow: {fileID: 8300000, guid: b22d5f3c8e0157a9b4d2f6c81093e502, type: 3}
+  menuMusic: {fileID: 8300000, guid: 9a0b1c2d3e4f5061828394a5b6c7d8e9, type: 3}
+  farmMusic:
+  - {fileID: 8300000, guid: c31e603d9f1268bac5e307d921a4f613, type: 3}
+  - {fileID: 8300000, guid: d42f714e0a2379cbd6f418ea032b0724, type: 3}
+  - {fileID: 8300000, guid: e530825f1b3480dce70529fb143c1835, type: 3}
+  - {fileID: 8300000, guid: f64193602c4591edf8163a0c254d2946, type: 3}
+  - {fileID: 8300000, guid: 0752a4713d5602fe892741bd365e3a57, type: 3}
+  - {fileID: 8300000, guid: 1863b5824e67130f9a3852ce476f4b68, type: 3}
