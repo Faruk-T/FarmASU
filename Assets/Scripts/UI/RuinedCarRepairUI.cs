@@ -59,15 +59,24 @@ namespace FarmASU.UI
 
         private static Canvas FindHostCanvas()
         {
-            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            if (ClockAndGoldHUD.Instance != null)
+            {
+                Canvas hudCanvas = ClockAndGoldHUD.Instance.GetComponentInParent<Canvas>();
+                if (hudCanvas != null && hudCanvas.gameObject.activeInHierarchy)
+                {
+                    return hudCanvas;
+                }
+            }
+
+            Canvas[] canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             Canvas best = null;
             for (int i = 0; i < canvases.Length; i++)
             {
                 Canvas c = canvases[i];
-                if (c == null || !c.isRootCanvas || c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                if (c == null || !c.isRootCanvas || !c.gameObject.activeInHierarchy || c.renderMode != RenderMode.ScreenSpaceOverlay) continue;
                 if (best == null || c.sortingOrder >= best.sortingOrder) best = c;
             }
-            return best ?? FindAnyObjectByType<Canvas>();
+            return best ?? FindAnyObjectByType<Canvas>(FindObjectsInactive.Exclude);
         }
 
         private void Awake()
