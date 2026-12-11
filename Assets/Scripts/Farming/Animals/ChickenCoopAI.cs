@@ -59,6 +59,10 @@ namespace FarmASU.Farming.Animals
             _wanderer = GetComponent<FarmAnimalWanderer>();
             _animator = GetComponent<ChickenProceduralAnimator>();
             _bodyCollider = GetComponent<BoxCollider>();
+            if (GetComponent<ChickenVoice>() == null)
+            {
+                gameObject.AddComponent<ChickenVoice>();
+            }
         }
 
         private void Start()

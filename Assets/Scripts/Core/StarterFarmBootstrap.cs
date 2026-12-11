@@ -37,6 +37,7 @@ namespace FarmASU.Core
             WeatherManager.EnsureInstance();
             ValleyBirdFlock.EnsureInstance();
             ValleyBirdsong.EnsureInstance();
+            FarmDayMusic.EnsureInstance();
             DayNightAtmosphereController.EnsureInstance();
             LivingWorldNatureSpawner.EnsureInstance();
             InteractiveGrassSystem.EnsureInstance();

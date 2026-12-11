@@ -99,6 +99,21 @@ namespace FarmASU.UI
 
             CloseOverlays();
             RefreshContinueButton();
+            PlayMenuMusic();
+        }
+
+        private void PlayMenuMusic()
+        {
+            FarmASU.Core.FarmSoundBank bank = FarmASU.Core.FarmSoundBank.Load();
+            if (bank == null || bank.menuMusic == null) return;
+
+            AudioSource source = gameObject.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.loop = true;
+            source.spatialBlend = 0f;
+            source.volume = 0.34f;
+            source.clip = bank.menuMusic;
+            source.Play();
         }
 
         private void RefreshContinueButton()
