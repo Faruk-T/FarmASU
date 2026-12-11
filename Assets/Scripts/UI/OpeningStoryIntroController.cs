@@ -631,22 +631,22 @@ namespace FarmASU.UI
                 go.transform.SetParent(parent, false);
                 RectTransform rt = go.GetComponent<RectTransform>();
                 rt.position = origin;
-                float size = Random.Range(16f, 44f);
-                rt.sizeDelta = new Vector2(size, size * Random.Range(0.5f, 1.2f));
-                rt.localRotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+                float size = UnityEngine.Random.Range(16f, 44f);
+                rt.sizeDelta = new Vector2(size, size * UnityEngine.Random.Range(0.5f, 1.2f));
+                rt.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
 
                 Image img = go.GetComponent<Image>();
                 img.sprite = chip;
-                img.color = Color.Lerp(new Color(0.42f, 0.05f, 0.04f, 1f), new Color(0.86f, 0.22f, 0.14f, 1f), Random.value);
+                img.color = Color.Lerp(new Color(0.42f, 0.05f, 0.04f, 1f), new Color(0.86f, 0.22f, 0.14f, 1f), UnityEngine.Random.value);
                 img.raycastTarget = false;
 
-                float ang = (i / (float)count) * Mathf.PI * 2f + Random.Range(-0.3f, 0.3f);
-                float speed = Random.Range(380f, 920f);
+                float ang = (i / (float)count) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.3f, 0.3f);
+                float speed = UnityEngine.Random.Range(380f, 920f);
                 shards.Add(new SealShard
                 {
                     Rect = rt,
-                    Velocity = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * speed + new Vector2(Random.Range(-40f, 40f), Random.Range(40f, 220f)),
-                    Spin = Random.Range(-480f, 480f)
+                    Velocity = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * speed + new Vector2(UnityEngine.Random.Range(-40f, 40f), UnityEngine.Random.Range(40f, 220f)),
+                    Spin = UnityEngine.Random.Range(-480f, 480f)
                 });
             }
 
