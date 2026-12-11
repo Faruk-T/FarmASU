@@ -273,6 +273,31 @@ namespace FarmASU.Economy
                 }
             }
 
+            // Migrate legacy all-wheat saved boards so existing saves immediately get diverse orders
+            bool allWheatOnly = true;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                FarmOrderEntry entry = _slots[i];
+                if (entry == null || entry.Requirements == null) continue;
+                for (int r = 0; r < entry.Requirements.Length; r++)
+                {
+                    if (!string.Equals(entry.Requirements[r].ItemId, "wheat", StringComparison.OrdinalIgnoreCase))
+                    {
+                        allWheatOnly = false;
+                        break;
+                    }
+                }
+                if (!allWheatOnly) break;
+            }
+
+            if (allWheatOnly)
+            {
+                for (int i = 1; i < _slots.Length; i++)
+                {
+                    _slots[i] = GenerateOrderForCurrentLevel(i);
+                }
+            }
+
             OnOrdersChanged?.Invoke();
         }
 
