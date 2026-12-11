@@ -1194,6 +1194,12 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return true;
 
+            float activeYawForBounds = yawOverride ?? _lastGhostEffectiveYaw;
+            if (IsFootprintBlockedByLockedZone(groundedGridPos, _selectedBuildItem, activeYawForBounds, out _))
+            {
+                return true;
+            }
+
             if (_selectedBuildItem.Id == "soil_plot")
             {
                 return SoilPlotPlacer.IsPlacementBlocked(groundedGridPos);
@@ -1216,6 +1222,94 @@ namespace FarmASU.UI
                 float activeYaw = yawOverride ?? _lastGhostEffectiveYaw;
                 Vector3 visualCenter = groundedGridPos + GetGhostCenterOffsetXZ(activeYaw);
                 return FenceSegmentEndpoints.IsDuplicateSegment(visualCenter, GetGhostSpanAxisXZ(activeYaw), isGateCandidate: isGate);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Checks whether ANY part of the building's rotated XZ footprint (center, 4 corners, 4 edge midpoints)
+        /// touches or crosses into a locked expansion zone. Guarantees structures can NEVER overflow past the red boundary.
+        /// </summary>
+        private bool IsFootprintBlockedByLockedZone(Vector3 pos, BuildItemDef item, float yawDegrees, out LandExpansionZoneDef lockedZone)
+        {
+            if (LandExpansionManager.IsPositionBlockedByLockedZone(pos, out lockedZone))
+            {
+                return true;
+            }
+
+            if (item == null) return false;
+
+            float halfX = Mathf.Max(0.45f, item.WorldSize.x * 0.5f);
+            float halfZ = Mathf.Max(0.45f, item.WorldSize.z * 0.5f);
+
+            // If we have a live ghost preview for this item, use its real mesh renderer bounds
+            // so wide roofs, porches, or custom Blender models never poke over the red line.
+            if (_ghostPreview != null && _ghostPreview.activeInHierarchy && _selectedBuildItem == item)
+            {
+                Renderer[] renderers = _ghostPreview.GetComponentsInChildren<Renderer>(false);
+                if (renderers != null && renderers.Length > 0)
+                {
+                    Bounds b = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++)
+                    {
+                        if (renderers[i] != null) b.Encapsulate(renderers[i].bounds);
+                    }
+
+                    // Translate ghost bounds to the tested world position
+                    Vector3 delta = pos - _ghostPreview.transform.position;
+                    float minX = b.min.x + delta.x - 0.12f;
+                    float maxX = b.max.x + delta.x + 0.12f;
+                    float minZ = b.min.z + delta.z - 0.12f;
+                    float maxZ = b.max.z + delta.z + 0.12f;
+                    float midX = (minX + maxX) * 0.5f;
+                    float midZ = (minZ + maxZ) * 0.5f;
+
+                    Vector3[] worldSamples =
+                    {
+                        new Vector3(minX, pos.y, minZ),
+                        new Vector3(maxX, pos.y, minZ),
+                        new Vector3(maxX, pos.y, maxZ),
+                        new Vector3(minX, pos.y, maxZ),
+                        new Vector3(midX, pos.y, minZ),
+                        new Vector3(midX, pos.y, maxZ),
+                        new Vector3(minX, pos.y, midZ),
+                        new Vector3(maxX, pos.y, midZ)
+                    };
+
+                    for (int i = 0; i < worldSamples.Length; i++)
+                    {
+                        if (LandExpansionManager.IsPositionBlockedByLockedZone(worldSamples[i], out lockedZone))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+            }
+
+            // Fallback: rotated WorldSize footprint (4 corners + 4 edge midpoints)
+            Quaternion rot = Quaternion.Euler(0f, yawDegrees, 0f);
+            Vector3[] localOffsets =
+            {
+                new Vector3(-halfX, 0f, -halfZ),
+                new Vector3( halfX, 0f, -halfZ),
+                new Vector3( halfX, 0f,  halfZ),
+                new Vector3(-halfX, 0f,  halfZ),
+                new Vector3(    0f, 0f, -halfZ),
+                new Vector3(    0f, 0f,  halfZ),
+                new Vector3(-halfX, 0f,     0f),
+                new Vector3( halfX, 0f,     0f)
+            };
+
+            for (int i = 0; i < localOffsets.Length; i++)
+            {
+                Vector3 sample = pos + rot * localOffsets[i];
+                if (LandExpansionManager.IsPositionBlockedByLockedZone(sample, out lockedZone))
+                {
+                    return true;
+                }
             }
 
             return false;
@@ -1528,12 +1622,12 @@ namespace FarmASU.UI
                 return false;
             }
 
-            if (LandExpansionManager.IsPositionBlockedByLockedZone(spawnPos, out LandExpansionZoneDef lockedZone))
+            if (IsFootprintBlockedByLockedZone(spawnPos, _selectedBuildItem, _placementRotationY, out LandExpansionZoneDef lockedZone))
             {
                 if (!silentToast)
                 {
                     ToastNotificationUI.Show(
-                        $"Bu bölge kilitli ({lockedZone.DisplayName})! Satılık tabelasına [E] ile basıp araziyi açabilirsin.",
+                        $"Yapı kırmızı sınırın dışına taşıyor ({lockedZone.DisplayName})! Önce kırmızı sınıra yaklaşıp [E] ile araziyi aç veya yapıyı içeri çek.",
                         ToastType.Warning);
                 }
                 return false;
