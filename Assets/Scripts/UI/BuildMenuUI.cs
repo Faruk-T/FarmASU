@@ -3771,6 +3771,17 @@ namespace FarmASU.UI
             // Only spawn the world shop landmark inside gameplay scenes (where PlayerController exists)
             if (FindAnyObjectByType<PlayerController>() == null) return;
             if (GameObject.Find("Merchant_Shop_3D") != null) return;
+
+            // Respect any manually placed MerchantShop already present in the scene (e.g. merchant_shop prefab)
+            WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                if (stations[i] != null && stations[i].StationKind == WorldStationKind.MerchantShop)
+                {
+                    return;
+                }
+            }
+
             if (_catalog == null) return;
 
             BuildItemDef shopDef = null;
