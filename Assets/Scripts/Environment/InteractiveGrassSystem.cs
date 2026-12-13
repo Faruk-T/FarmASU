@@ -49,12 +49,12 @@ namespace FarmASU.Environment
         [SerializeField] private float _farFadeStartRadius = 92.0f;
         [SerializeField] private float _farCellStep = 2.05f;
         [SerializeField] private float _farWidthScale = 2.10f;
-        [SerializeField] private float _farHeightScale = 1.15f;
+        [SerializeField] private float _farHeightScale = 1.22f;
         [SerializeField] private float _rebuildMoveThreshold = 3.6f;
         [SerializeField] private float _obstacleRefreshInterval = 2.2f;
 
         [Header("Cozy Farm Proportions")]
-        [SerializeField] private float _targetGrassHeight = 0.44f;
+        [SerializeField] private float _targetGrassHeight = 0.54f;
         [SerializeField] private float _targetPatchWidth = 1.38f;
         [SerializeField] private float _rootSinkOffset = 0.02f;
         [Range(0.2f, 0.85f)]
