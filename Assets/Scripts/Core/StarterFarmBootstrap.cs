@@ -53,6 +53,7 @@ namespace FarmASU.Core
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();
             ValleyMapUI.EnsureCreated();
+            SeasonAtmosphereController.EnsureInstance();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
