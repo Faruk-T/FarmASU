@@ -153,6 +153,15 @@ namespace FarmASU.Editor
             }
 
             EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("Mevsim Atmosferi (Bahar / Yaz / Güz / Kış)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Bahar")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Spring);
+            if (GUILayout.Button("Yaz")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Summer);
+            if (GUILayout.Button("Güz")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Autumn);
+            if (GUILayout.Button("Kış")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Winter);
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(8);
             EditorGUILayout.LabelField("Hikaye & Sinematik Önizleme", EditorStyles.boldLabel);
             if (GUILayout.Button("Giriş Hikayesini Oynat (Dedenin Mektubu + 3D Uçuş)"))
             {
