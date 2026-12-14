@@ -277,6 +277,13 @@ namespace FarmASU.Core
                     saveData.World.ClearedNatureIds = nature.ExportClearedNatureIds();
                 }
 
+                VillageRelationshipManager relMgr = VillageRelationshipManager.Instance;
+                if (relMgr != null)
+                {
+                    saveData.World.VillagerTrustPoints = relMgr.ExportTrustPointsForSave();
+                }
+                saveData.World.SeenStoryMilestonesMask = StoryMilestoneCinematicController.ExportSeenMaskForSave();
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -392,9 +399,7 @@ namespace FarmASU.Core
                 }
                 saveData.World.LivestockShelters = savedShelters.ToArray();
 
-                // 7e. Chicken Coops, Placed Animal Pens (Cows/Sheep), Compost Barrels & Story Milestones
-                saveData.World.SeenStoryMilestonesMask = StoryMilestoneCinematicController.ExportSeenMask();
-
+                // 7e. Chicken Coops, Placed Animal Pens (Cows/Sheep) & Compost Barrels
                 ChickenCoopController[] coops = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
                 List<ChickenCoopSaveData> savedCoops = new List<ChickenCoopSaveData>(coops.Length);
                 for (int i = 0; i < coops.Length; i++)
@@ -617,6 +622,15 @@ namespace FarmASU.Core
                         expansion.LoadUnlockedZones(saveData.World.UnlockedExpansionZones);
                     }
 
+                    VillageRelationshipManager relMgr = VillageRelationshipManager.EnsureInstance();
+                    if (relMgr != null)
+                    {
+                        relMgr.LoadTrustPointsFromSave(saveData.World.VillagerTrustPoints);
+                    }
+                    StoryMilestoneCinematicController.LoadSeenMaskFromSave(saveData.World.SeenStoryMilestonesMask);
+                    SeasonAtmosphereController.EnsureInstance().ClearSeasonPreview();
+                    VillageEventManager.EnsureInstance().SyncForLoadedSave();
+
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();
                     if (storage != null)
                     {
@@ -642,7 +656,6 @@ namespace FarmASU.Core
                     RestoreChickenCoopStates(saveData.World.ChickenCoops);
                     RestorePlacedAnimalPenStates(saveData.World.PlacedAnimalPens, offlineSeconds);
                     RestoreCompostBarrelStates(saveData.World.CompostBarrels);
-                    StoryMilestoneCinematicController.LoadSeenMask(saveData.World.SeenStoryMilestonesMask);
 
                     // Restore wild trees AFTER all saved buildings are placed so no tree ever spawns inside a structure!
                     LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();

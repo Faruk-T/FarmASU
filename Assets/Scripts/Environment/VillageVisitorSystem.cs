@@ -189,19 +189,39 @@ namespace FarmASU.Environment
                 ConsumeWantedItems(WantedItemId, WantedQuantity);
             }
 
+            float goldMult = 1f;
+            float xpMult = 1f;
+            VillageRelationshipManager rel = VillageRelationshipManager.EnsureInstance();
+            if (rel != null)
+            {
+                goldMult *= rel.GetGoldBonusMultiplier(WantedItemId);
+                xpMult *= rel.GetXpBonusMultiplier();
+            }
+            VillageEventManager ev = VillageEventManager.Instance;
+            if (ev != null)
+            {
+                goldMult *= ev.GetEventGoldMultiplier(WantedItemId);
+                xpMult *= ev.GetEventXpMultiplier(WantedItemId);
+            }
+
+            int finalGold = Mathf.Max(1, Mathf.RoundToInt(OfferGold * goldMult));
+            int finalXp = Mathf.Max(1, Mathf.RoundToInt(OfferXP * xpMult));
+
             if (ClockAndGoldHUD.Instance != null)
             {
-                ClockAndGoldHUD.Instance.AddGold(OfferGold);
+                ClockAndGoldHUD.Instance.AddGold(finalGold);
             }
-            FarmProgressionManager.EnsureInstance()?.AddXP(OfferXP);
+            FarmProgressionManager.EnsureInstance()?.AddXP(finalXp);
             FarmAudioAndVfxFeedback.PlayCoinReward();
-            FarmJournalAndAchievementsManager.EnsureInstance()?.RecordVillagerSale(OfferGold);
+            FarmJournalAndAchievementsManager.EnsureInstance()?.RecordVillagerSale(finalGold);
 
+            string bonusTag = goldMult > 1.02f ? " ★Bonus!" : "";
             ToastNotificationUI.Show(
-                $"{VillagerName}: \"{AcceptLine}\" (+{OfferGold}g, +{OfferXP} XP)",
+                $"{VillagerName}: \"{AcceptLine}\" (+{finalGold}g, +{finalXp} XP, +25 Güven{bonusTag})",
                 ToastType.Success,
-                duration: 4.0f);
+                duration: 4.2f);
 
+            rel?.AddTrustByName(VillagerName, 25);
             SendHome();
             return true;
         }
