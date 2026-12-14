@@ -45,8 +45,24 @@ namespace FarmASU.UI
             public DealDeliveryKind Delivery;
         }
 
-        private static readonly Color32 InkEspresso = new Color32(46, 24, 10, 255);
-        private static readonly Color32 InkWarm = new Color32(94, 58, 28, 255);
+        private const string ResourceFolder = "UI/VillageRelations/";
+        private static readonly Dictionary<string, Sprite> SpriteCache = new Dictionary<string, Sprite>();
+
+        private static readonly Color32 WoodOuterBg       = new Color32(91, 56, 32, 255);
+        private static readonly Color32 WoodPlaqueBg      = new Color32(82, 50, 26, 255);
+        private static readonly Color32 GoldBorder        = new Color32(216, 173, 86, 255);
+        private static readonly Color32 GoldTitle         = new Color32(246, 216, 140, 255);
+        private static readonly Color32 ParchmentPage     = new Color32(244, 232, 205, 255);
+        private static readonly Color32 ParchmentHairline = new Color32(204, 180, 138, 255);
+        private static readonly Color32 CardCream         = new Color32(251, 244, 228, 255);
+        private static readonly Color32 CardBorderOuter   = new Color32(194, 166, 119, 255);
+        private static readonly Color32 CardBorderInner   = new Color32(219, 200, 160, 255);
+        private static readonly Color32 CardPinDot        = new Color32(166, 134, 86, 255);
+        private static readonly Color32 CloseBtnBg        = new Color32(158, 53, 42, 255);
+        private static readonly Color32 BuyBtnGreen       = new Color32(63, 124, 70, 255);
+        private static readonly Color32 BuyBtnGoldBorder  = new Color32(201, 167, 90, 255);
+        private static readonly Color32 InkEspresso       = new Color32(43, 24, 10, 255);
+        private static readonly Color32 InkWarm           = new Color32(92, 62, 34, 255);
 
         private Canvas _canvas;
         private GameObject _panelRoot;
@@ -345,12 +361,7 @@ namespace FarmASU.UI
                 case DealDeliveryKind.InventorySeed:
                 {
                     InventoryController inv = FindAnyObjectByType<InventoryController>(FindObjectsInactive.Include);
-                    ItemDatabase db = Resources.Load<ItemDatabase>("ItemDatabase");
-                    if (db == null)
-                    {
-                        ItemDatabase[] dbs = Resources.FindObjectsOfTypeAll<ItemDatabase>();
-                        if (dbs != null && dbs.Length > 0) db = dbs[0];
-                    }
+                    ItemDatabase db = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase();
                     ItemDefinition def = db != null ? db.GetItem(deal.ItemId) : null;
                     if (inv == null || def == null) return false;
                     int unadded = inv.TryAddItem(def, deal.Quantity);
@@ -361,32 +372,34 @@ namespace FarmASU.UI
                 {
                     FarmStorageManager st = FarmStorageManager.Instance;
                     if (st == null) return false;
-                    return st.TryDeposit(FarmStorageKind.Barn, deal.ItemId, deal.Quantity) > 0;
+                    int rem = st.TryDeposit(FarmStorageKind.Barn, deal.ItemId, deal.Quantity);
+                    return rem < deal.Quantity;
                 }
 
                 case DealDeliveryKind.SiloStorage:
                 {
                     FarmStorageManager st = FarmStorageManager.Instance;
                     if (st == null) return false;
-                    return st.TryDeposit(FarmStorageKind.Silo, deal.ItemId, deal.Quantity) > 0;
+                    int rem = st.TryDeposit(FarmStorageKind.Silo, deal.ItemId, deal.Quantity);
+                    return rem < deal.Quantity;
                 }
 
                 case DealDeliveryKind.BarnNailAndScrewPack:
                 {
                     FarmStorageManager st = FarmStorageManager.Instance;
                     if (st == null) return false;
-                    int a = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.NailItemId, deal.Quantity);
-                    int b = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.ScrewItemId, deal.Quantity);
-                    return (a + b) > 0;
+                    int remA = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.NailItemId, deal.Quantity);
+                    int remB = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.ScrewItemId, deal.Quantity);
+                    return (remA + remB) < (deal.Quantity * 2);
                 }
 
                 case DealDeliveryKind.BarnPlankAndBoltPack:
                 {
                     FarmStorageManager st = FarmStorageManager.Instance;
                     if (st == null) return false;
-                    int a = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.PlankItemId, deal.Quantity);
-                    int b = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.BoltItemId, deal.Quantity);
-                    return (a + b) > 0;
+                    int remA = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.PlankItemId, deal.Quantity);
+                    int remB = st.TryDeposit(FarmStorageKind.Barn, FarmStorageManager.BoltItemId, deal.Quantity);
+                    return (remA + remB) < (deal.Quantity * 2);
                 }
             }
             return false;
@@ -413,46 +426,110 @@ namespace FarmASU.UI
 
             _panelRoot = CreateUI("FestivalShopBackdrop", canvasGo.transform);
             StretchFull(_panelRoot.GetComponent<RectTransform>());
-            _panelRoot.AddComponent<Image>().color = new Color(0.05f, 0.03f, 0.02f, 0.78f);
+            _panelRoot.AddComponent<Image>().color = new Color32(16, 10, 6, 182);
+            Button backdropBtn = _panelRoot.AddComponent<Button>();
+            backdropBtn.transition = Selectable.Transition.None;
+            backdropBtn.onClick.AddListener(CloseViaManager);
 
+            // Outer Carved Walnut Book Frame (1120 x 744)
             GameObject frame = CreateUI("WoodFrame", _panelRoot.transform);
             RectTransform fRt = frame.GetComponent<RectTransform>();
             fRt.anchorMin = new Vector2(0.5f, 0.5f);
             fRt.anchorMax = new Vector2(0.5f, 0.5f);
             fRt.pivot = new Vector2(0.5f, 0.5f);
-            fRt.sizeDelta = new Vector2(1060f, 710f);
-            frame.AddComponent<Image>().color = new Color32(78, 48, 24, 255);
+            fRt.sizeDelta = new Vector2(1120f, 744f);
+            frame.AddComponent<Image>().color = WoodOuterBg;
+
+            Shadow outerShadow = frame.AddComponent<Shadow>();
+            outerShadow.effectColor = new Color32(10, 5, 2, 200);
+            outerShadow.effectDistance = new Vector2(0f, -8f);
+
             Outline fo = frame.AddComponent<Outline>();
-            fo.effectColor = new Color32(236, 186, 78, 240);
+            fo.effectColor = GoldBorder;
             fo.effectDistance = new Vector2(3f, -3f);
 
-            _headerTitleText = CreateTMP("HeaderTitle", frame.transform, "FESTİVAL PAZARI • İNDİRİMLİ TEZGAH", 26f, FontStyles.Bold, new Color32(252, 224, 146, 255), TextAlignmentOptions.Left);
-            SetTopLeft(_headerTitleText.rectTransform, 26f, -16f, 620f, 40f);
+            CreateCornerBrass(frame.transform, new Vector2(0f, 1f), new Vector2(10f, -10f));
+            CreateCornerBrass(frame.transform, new Vector2(1f, 1f), new Vector2(-10f, -10f));
+            CreateCornerBrass(frame.transform, new Vector2(0f, 0f), new Vector2(10f, 10f));
+            CreateCornerBrass(frame.transform, new Vector2(1f, 0f), new Vector2(-10f, 10f));
 
-            _goldDisplayText = CreateTMP("GoldText", frame.transform, "Altın: 150g", 21f, FontStyles.Bold, new Color32(252, 218, 92, 255), TextAlignmentOptions.Right);
-            SetTopRight(_goldDisplayText.rectTransform, -172f, -18f, 220f, 36f);
+            // Header Title
+            _headerTitleText = CreateTMP("HeaderTitle", frame.transform, "KÖY PAZARI GÜNÜ • İNDİRİMLİ PAZAR", 27f, FontStyles.Bold, GoldTitle, TextAlignmentOptions.MidlineLeft);
+            SetTopLeft(_headerTitleText.rectTransform, 30f, -14f, 670f, 46f);
+            Shadow titleSh = _headerTitleText.gameObject.AddComponent<Shadow>();
+            titleSh.effectColor = new Color32(34, 18, 6, 220);
+            titleSh.effectDistance = new Vector2(1.5f, -2f);
 
+            // Gold Coin Pill Plaque (right-center)
+            GameObject goldPill = CreateUI("GoldPill", frame.transform);
+            SetTopRight(goldPill.GetComponent<RectTransform>(), -182f, -16f, 198f, 42f);
+            goldPill.AddComponent<Image>().color = WoodPlaqueBg;
+            Outline gpOut = goldPill.AddComponent<Outline>();
+            gpOut.effectColor = new Color32(194, 152, 74, 220);
+            gpOut.effectDistance = new Vector2(1.5f, -1.5f);
+
+            HorizontalLayoutGroup gpHlg = goldPill.AddComponent<HorizontalLayoutGroup>();
+            gpHlg.childAlignment = TextAnchor.MiddleCenter;
+            gpHlg.spacing = 8f;
+            gpHlg.childControlWidth = false;
+            gpHlg.childControlHeight = false;
+
+            Sprite coinSpr = LoadResourceSprite("Icon_GoldCoin");
+            if (coinSpr != null)
+            {
+                GameObject cIcon = CreateUI("CoinIcon", goldPill.transform);
+                Image ciImg = cIcon.AddComponent<Image>();
+                ciImg.sprite = coinSpr;
+                ciImg.preserveAspect = true;
+                ciImg.raycastTarget = false;
+                cIcon.GetComponent<RectTransform>().sizeDelta = new Vector2(24f, 24f);
+            }
+
+            _goldDisplayText = CreateTMP("GoldText", goldPill.transform, "Altın: 150g", 19f, FontStyles.Bold, new Color32(252, 232, 178, 255), TextAlignmentOptions.MidlineLeft);
+            _goldDisplayText.textWrappingMode = TextWrappingModes.NoWrap;
+            ContentSizeFitter gCsf = _goldDisplayText.gameObject.AddComponent<ContentSizeFitter>();
+            gCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            gCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            // Crimson-Wood "Kapat [Esc]" Button
             GameObject closeGo = CreateUI("CloseBtn", frame.transform);
-            SetTopRight(closeGo.GetComponent<RectTransform>(), -20f, -15f, 134f, 40f);
+            SetTopRight(closeGo.GetComponent<RectTransform>(), -24f, -15f, 142f, 44f);
             Image cImg = closeGo.AddComponent<Image>();
-            cImg.color = new Color32(158, 46, 36, 255);
+            cImg.color = CloseBtnBg;
+            Outline cOut = closeGo.AddComponent<Outline>();
+            cOut.effectColor = GoldBorder;
+            cOut.effectDistance = new Vector2(2f, -2f);
             Button cBtn = closeGo.AddComponent<Button>();
             cBtn.targetGraphic = cImg;
             cBtn.onClick.AddListener(CloseViaManager);
-            TextMeshProUGUI cTxt = CreateTMP("CloseTxt", closeGo.transform, "Kapat [Esc]", 17f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+            TextMeshProUGUI cTxt = CreateTMP("CloseTxt", closeGo.transform, "Kapat [Esc]", 17.5f, FontStyles.Bold, new Color32(255, 244, 222, 255), TextAlignmentOptions.Center);
             StretchFull(cTxt.rectTransform);
 
+            // Inner Antique Parchment Page
             GameObject sheet = CreateUI("ParchmentSheet", frame.transform);
-            StretchFull(sheet.GetComponent<RectTransform>(), 20f, 20f, 20f, 70f);
-            sheet.AddComponent<Image>().color = new Color32(239, 226, 196, 255);
+            StretchFull(sheet.GetComponent<RectTransform>(), 22f, 22f, 22f, 74f);
+            sheet.AddComponent<Image>().color = ParchmentPage;
+            Outline sheetOut = sheet.AddComponent<Outline>();
+            sheetOut.effectColor = new Color32(142, 104, 62, 220);
+            sheetOut.effectDistance = new Vector2(2f, -2f);
 
+            GameObject pageHl = CreateUI("PageHairline", sheet.transform);
+            StretchFull(pageHl.GetComponent<RectTransform>(), 7f, 7f, 7f, 7f);
+            Image phImg = pageHl.AddComponent<Image>();
+            phImg.color = new Color32(0, 0, 0, 0);
+            phImg.raycastTarget = false;
+            Outline phOut = pageHl.AddComponent<Outline>();
+            phOut.effectColor = ParchmentHairline;
+            phOut.effectDistance = new Vector2(1.5f, -1.5f);
+
+            // 2x3 Grid of 6 Deal Cards
             GameObject gridGo = CreateUI("DealsGrid", sheet.transform);
-            StretchFull(gridGo.GetComponent<RectTransform>(), 22f, 22f, 22f, 22f);
+            StretchFull(gridGo.GetComponent<RectTransform>(), 22f, 20f, 22f, 20f);
             GridLayoutGroup grid = gridGo.AddComponent<GridLayoutGroup>();
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 2;
-            grid.cellSize = new Vector2(476f, 180f);
-            grid.spacing = new Vector2(22f, 18f);
+            grid.cellSize = new Vector2(506f, 192f);
+            grid.spacing = new Vector2(20f, 16f);
             grid.childAlignment = TextAnchor.UpperCenter;
             _dealsGridRoot = gridGo.transform;
 
@@ -476,61 +553,235 @@ namespace FarmASU.UI
             }
             _dealCards.Clear();
 
+            Sprite coinSpr = LoadResourceSprite("Icon_GoldCoin");
+
             for (int i = 0; i < _activeDeals.Count; i++)
             {
                 FestivalDeal deal = _activeDeals[i];
-                GameObject card = CreateUI($"Deal_{i}", _dealsGridRoot);
-                card.AddComponent<Image>().color = new Color32(248, 240, 218, 255);
-                Outline co = card.AddComponent<Outline>();
-                co.effectColor = new Color32(126, 88, 48, 210);
-                co.effectDistance = new Vector2(2f, -2f);
+                GameObject card = CreateAntiqueDealCard($"Deal_{i}", _dealsGridRoot);
 
-                // Discount Badge
+                // Top-left: 1:1 Illustrated Wood-Framed Deal Icon (84x84)
+                GameObject iconGo = CreateUI("DealIcon", card.transform);
+                SetTopLeft(iconGo.GetComponent<RectTransform>(), 14f, -14f, 84f, 84f);
+                Image iconImg = iconGo.AddComponent<Image>();
+                Sprite dealSpr = ResolveDealIconSprite(deal);
+                if (dealSpr != null)
+                {
+                    iconImg.sprite = dealSpr;
+                    iconImg.preserveAspect = true;
+                    iconImg.color = Color.white;
+                }
+                else
+                {
+                    iconImg.color = new Color32(236, 220, 186, 255);
+                    Outline io = iconGo.AddComponent<Outline>();
+                    io.effectColor = CardBorderOuter;
+                    io.effectDistance = new Vector2(2f, -2f);
+                }
+
+                // Top-right: Colored Ribbon Badge
                 GameObject badge = CreateUI("Badge", card.transform);
-                SetTopRight(badge.GetComponent<RectTransform>(), -12f, -12f, 134f, 26f);
-                badge.AddComponent<Image>().color = deal.BadgeColor;
-                TextMeshProUGUI bTxt = CreateTMP("BTxt", badge.transform, deal.BadgeText, 13f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+                SetTopRight(badge.GetComponent<RectTransform>(), 2f, -12f, 152f, 30f);
+                Image bImg = badge.AddComponent<Image>();
+                bImg.color = NormalizeRibbonColor(deal.BadgeText, deal.BadgeColor);
+                Shadow bSh = badge.AddComponent<Shadow>();
+                bSh.effectColor = new Color32(28, 16, 8, 130);
+                bSh.effectDistance = new Vector2(0f, -2f);
+                TextMeshProUGUI bTxt = CreateTMP("BTxt", badge.transform, deal.BadgeText, 13.5f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
                 StretchFull(bTxt.rectTransform);
 
-                TextMeshProUGUI title = CreateTMP("Title", card.transform, deal.Title, 20f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Left);
-                SetTopLeft(title.rectTransform, 16f, -12f, 310f, 30f);
+                // Deal Title & Subtitle (to the right of icon)
+                TextMeshProUGUI title = CreateTMP("Title", card.transform, deal.Title, 19.5f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.TopLeft);
+                SetTopLeft(title.rectTransform, 110f, -14f, 236f, 48f);
 
-                TextMeshProUGUI sub = CreateTMP("Sub", card.transform, deal.Subtitle, 15f, FontStyles.Italic, InkWarm, TextAlignmentOptions.Left);
-                SetTopLeft(sub.rectTransform, 16f, -44f, 444f, 40f);
+                TextMeshProUGUI sub = CreateTMP("Sub", card.transform, deal.Subtitle, 13.5f, FontStyles.Italic, InkWarm, TextAlignmentOptions.TopLeft);
+                SetTopLeft(sub.rectTransform, 110f, -64f, 378f, 34f);
 
-                // Price + Stock row
-                TextMeshProUGUI priceTxt = CreateTMP(
-                    "Price",
-                    card.transform,
-                    $"<s><color=#8A745E>{deal.NormalPrice}g</color></s>   <color=#236B2A><b>{deal.DiscountPrice}g</b></color>",
-                    22f,
-                    FontStyles.Normal,
-                    InkEspresso,
-                    TextAlignmentOptions.Left);
-                SetTopLeft(priceTxt.rectTransform, 16f, -112f, 210f, 36f);
+                // Bottom-left: Strikethrough Normal Price + Gold Coin + Bold Sale Price
+                GameObject priceRow = CreateUI("PriceRow", card.transform);
+                RectTransform prRt = priceRow.GetComponent<RectTransform>();
+                prRt.anchorMin = new Vector2(0f, 0f);
+                prRt.anchorMax = new Vector2(0f, 0f);
+                prRt.pivot = new Vector2(0f, 0f);
+                prRt.anchoredPosition = new Vector2(18f, 42f);
+                prRt.sizeDelta = new Vector2(220f, 32f);
 
-                TextMeshProUGUI stockTxt = CreateTMP("Stock", card.transform, $"Stok: {deal.RemainingStock}/{deal.MaxStock}", 15f, FontStyles.Bold, InkWarm, TextAlignmentOptions.Left);
-                SetTopLeft(stockTxt.rectTransform, 16f, -146f, 180f, 24f);
+                HorizontalLayoutGroup prHlg = priceRow.AddComponent<HorizontalLayoutGroup>();
+                prHlg.childAlignment = TextAnchor.MiddleLeft;
+                prHlg.spacing = 6f;
+                prHlg.childControlWidth = false;
+                prHlg.childControlHeight = false;
 
-                // Buy button
+                TextMeshProUGUI oldPrice = CreateTMP("OldPrice", priceRow.transform, $"<s>{deal.NormalPrice}g</s>", 17.5f, FontStyles.Normal, new Color32(138, 124, 106, 255), TextAlignmentOptions.MidlineLeft);
+                oldPrice.textWrappingMode = TextWrappingModes.NoWrap;
+                ContentSizeFitter opCsf = oldPrice.gameObject.AddComponent<ContentSizeFitter>();
+                opCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                opCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+                if (coinSpr != null)
+                {
+                    GameObject pcGo = CreateUI("PriceCoin", priceRow.transform);
+                    Image pcImg = pcGo.AddComponent<Image>();
+                    pcImg.sprite = coinSpr;
+                    pcImg.preserveAspect = true;
+                    pcImg.raycastTarget = false;
+                    pcGo.GetComponent<RectTransform>().sizeDelta = new Vector2(21f, 21f);
+                }
+
+                TextMeshProUGUI newPrice = CreateTMP("NewPrice", priceRow.transform, $"{deal.DiscountPrice}g", 21.5f, FontStyles.Bold, new Color32(46, 106, 52, 255), TextAlignmentOptions.MidlineLeft);
+                newPrice.textWrappingMode = TextWrappingModes.NoWrap;
+                ContentSizeFitter npCsf = newPrice.gameObject.AddComponent<ContentSizeFitter>();
+                npCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+                npCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+                // Stock line below price
+                TextMeshProUGUI stockTxt = CreateTMP("Stock", card.transform, $"Stok: {deal.RemainingStock}/{deal.MaxStock}", 14.5f, FontStyles.Bold, InkWarm, TextAlignmentOptions.BottomLeft);
+                RectTransform stRt = stockTxt.rectTransform;
+                stRt.anchorMin = new Vector2(0f, 0f);
+                stRt.anchorMax = new Vector2(0f, 0f);
+                stRt.pivot = new Vector2(0f, 0f);
+                stRt.anchoredPosition = new Vector2(18f, 16f);
+                stRt.sizeDelta = new Vector2(180f, 24f);
+
+                // Bottom-right: Beveled Forest-Green "SATIN AL" Button with Gold Border
                 bool canBuy = deal.RemainingStock > 0 && (GameTestMode.UnlimitedResources || gold >= deal.DiscountPrice);
                 GameObject buyGo = CreateUI("BuyBtn", card.transform);
-                SetTopRight(buyGo.GetComponent<RectTransform>(), -16f, -114f, 186f, 48f);
+                RectTransform bRt = buyGo.GetComponent<RectTransform>();
+                bRt.anchorMin = new Vector2(1f, 0f);
+                bRt.anchorMax = new Vector2(1f, 0f);
+                bRt.pivot = new Vector2(1f, 0f);
+                bRt.anchoredPosition = new Vector2(-16f, 18f);
+                bRt.sizeDelta = new Vector2(198f, 48f);
+
                 Image buyImg = buyGo.AddComponent<Image>();
                 buyImg.color = deal.RemainingStock <= 0
                     ? new Color32(126, 114, 98, 220)
-                    : (canBuy ? new Color32(52, 134, 58, 255) : new Color32(148, 108, 72, 220));
+                    : (canBuy ? BuyBtnGreen : new Color32(138, 106, 72, 225));
+
+                Outline buyOut = buyGo.AddComponent<Outline>();
+                buyOut.effectColor = deal.RemainingStock > 0 ? BuyBtnGoldBorder : new Color32(158, 146, 128, 200);
+                buyOut.effectDistance = new Vector2(2f, -2f);
+
+                Shadow buySh = buyGo.AddComponent<Shadow>();
+                buySh.effectColor = new Color32(24, 16, 8, 150);
+                buySh.effectDistance = new Vector2(0f, -2f);
+
                 Button buyBtn = buyGo.AddComponent<Button>();
                 buyBtn.targetGraphic = buyImg;
                 buyBtn.interactable = deal.RemainingStock > 0;
                 FestivalDeal captured = deal;
                 buyBtn.onClick.AddListener(() => TryBuyDeal(captured));
 
-                TextMeshProUGUI buyLbl = CreateTMP("BuyLbl", buyGo.transform, deal.RemainingStock > 0 ? "SATIN AL" : "TÜKENDİ", 18f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
+                TextMeshProUGUI buyLbl = CreateTMP("BuyLbl", buyGo.transform, deal.RemainingStock > 0 ? "SATIN AL" : "TÜKENDİ", 18f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
                 StretchFull(buyLbl.rectTransform);
 
                 _dealCards.Add(card);
             }
+        }
+
+        private static GameObject CreateAntiqueDealCard(string name, Transform parent)
+        {
+            GameObject card = CreateUI(name, parent);
+            card.AddComponent<Image>().color = CardCream;
+
+            Outline outer = card.AddComponent<Outline>();
+            outer.effectColor = CardBorderOuter;
+            outer.effectDistance = new Vector2(1.8f, -1.8f);
+
+            GameObject inner = CreateUI("InnerHairline", card.transform);
+            StretchFull(inner.GetComponent<RectTransform>(), 4f, 4f, 4f, 4f);
+            Image iImg = inner.AddComponent<Image>();
+            iImg.color = new Color32(0, 0, 0, 0);
+            iImg.raycastTarget = false;
+            Outline innerOut = inner.AddComponent<Outline>();
+            innerOut.effectColor = CardBorderInner;
+            innerOut.effectDistance = new Vector2(1f, -1f);
+
+            CreatePinDot(card.transform, new Vector2(0f, 1f), new Vector2(6f, -6f));
+            CreatePinDot(card.transform, new Vector2(1f, 1f), new Vector2(-6f, -6f));
+            CreatePinDot(card.transform, new Vector2(0f, 0f), new Vector2(6f, 6f));
+            CreatePinDot(card.transform, new Vector2(1f, 0f), new Vector2(-6f, 6f));
+
+            return card;
+        }
+
+        private static void CreatePinDot(Transform parent, Vector2 anchor, Vector2 offset)
+        {
+            GameObject dot = CreateUI("PinDot", parent);
+            Image img = dot.AddComponent<Image>();
+            img.color = CardPinDot;
+            img.raycastTarget = false;
+            RectTransform rt = dot.GetComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = new Vector2(4f, 4f);
+        }
+
+        private static void CreateCornerBrass(Transform parent, Vector2 anchor, Vector2 offset)
+        {
+            GameObject br = CreateUI("CornerBrass", parent);
+            Image img = br.AddComponent<Image>();
+            img.color = GoldBorder;
+            img.raycastTarget = false;
+            RectTransform rt = br.GetComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = offset;
+            rt.sizeDelta = new Vector2(9f, 9f);
+        }
+
+        private static Color32 NormalizeRibbonColor(string badgeText, Color32 fallback)
+        {
+            if (string.IsNullOrEmpty(badgeText)) return fallback;
+            if (badgeText.Contains("İNDİRİM")) return new Color32(62, 126, 74, 255);
+            if (badgeText.Contains("NADİR")) return new Color32(154, 106, 62, 255);
+            if (badgeText.Contains("PAZAR")) return new Color32(179, 61, 53, 255);
+            return fallback;
+        }
+
+        private static Sprite ResolveDealIconSprite(FestivalDeal deal)
+        {
+            if (deal == null || string.IsNullOrEmpty(deal.ItemId)) return null;
+            string id = deal.ItemId.ToLowerInvariant();
+            if (id.Contains("wheat") || id.Contains("feed_chicken")) return LoadResourceSprite("Icon_Deal_Wheat");
+            if (id.Contains("corn") || id.Contains("feed_cow")) return LoadResourceSprite("Icon_Deal_Corn");
+            if (id.Contains("plank")) return LoadResourceSprite("Icon_Deal_Plank");
+            if (id.Contains("bolt") || id.Contains("nail") || id.Contains("screw")) return LoadResourceSprite("Icon_Deal_Bolt");
+            if (id.Contains("tomato") || id.Contains("apple") || id.Contains("cherry")) return LoadResourceSprite("Icon_Deal_Tomato");
+            if (id.Contains("sugar")) return LoadResourceSprite("Icon_Deal_Sugarcane");
+            return LoadResourceSprite("Icon_Deal_Wheat");
+        }
+
+        private static Sprite LoadResourceSprite(string fileNameWithoutExt)
+        {
+            if (string.IsNullOrEmpty(fileNameWithoutExt)) return null;
+            if (SpriteCache.TryGetValue(fileNameWithoutExt, out Sprite cached) && cached != null)
+            {
+                return cached;
+            }
+
+            string path = ResourceFolder + fileNameWithoutExt;
+            Sprite s = Resources.Load<Sprite>(path);
+            if (s == null)
+            {
+                Texture2D tex = Resources.Load<Texture2D>(path);
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Bilinear;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    s = Sprite.Create(
+                        tex,
+                        new Rect(0f, 0f, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f),
+                        100f);
+                }
+            }
+
+            if (s != null) SpriteCache[fileNameWithoutExt] = s;
+            return s;
         }
 
         private void ResolveFont()
