@@ -52,6 +52,7 @@ namespace FarmASU.Core
             LivestockShelterUI.EnsureCreated();
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();
+            ValleyMapUI.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
