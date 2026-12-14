@@ -126,6 +126,43 @@ namespace FarmASU.Farming.Animals
             {
                 _animals.Add(new AnimalSlotRuntime());
             }
+            if (_animals.Count > target)
+            {
+                _animals.RemoveRange(target, _animals.Count - target);
+            }
+        }
+
+        public void ExportStateForSave(out int[] states, out float[] elapsedSeconds)
+        {
+            EnsureAnimalListInitialized();
+            states = new int[_animals.Count];
+            elapsedSeconds = new float[_animals.Count];
+            for (int i = 0; i < _animals.Count; i++)
+            {
+                states[i] = (int)_animals[i].State;
+                elapsedSeconds[i] = _animals[i].ElapsedSeconds;
+            }
+        }
+
+        public void RestoreSavedState(int[] states, float[] elapsedSeconds, float offlineSeconds)
+        {
+            EnsureAnimalListInitialized();
+            if (states != null)
+            {
+                int count = Mathf.Min(_animals.Count, states.Length);
+                for (int i = 0; i < count; i++)
+                {
+                    _animals[i].State = (AnimalState)Mathf.Clamp(states[i], 0, 2);
+                    _animals[i].ElapsedSeconds = (elapsedSeconds != null && i < elapsedSeconds.Length)
+                        ? Mathf.Max(0f, elapsedSeconds[i])
+                        : 0f;
+                }
+            }
+            if (offlineSeconds > 0f)
+            {
+                AdvanceProduction(offlineSeconds);
+            }
+            OnPenChanged?.Invoke(this);
         }
 
         public bool CanInteract(GameObject interactor) => _animalDefinition != null;
@@ -309,7 +346,7 @@ namespace FarmASU.Farming.Animals
                         prod.Icon);
 
                     // Bonus upgrade material chance on animal collection too (authentic Hay Day feel!)
-                    ItemDatabase itemDb = Resources.Load<ItemDatabase>("ItemDatabase");
+                    ItemDatabase itemDb = FruitTreeCatalog.ResolveItemDatabase();
                     ItemDefinition bonusMat = storage != null ? storage.RollHarvestBonusMaterial(inv, itemDb) : null;
                     if (bonusMat != null)
                     {

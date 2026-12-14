@@ -428,7 +428,8 @@ namespace FarmASU.Environment
         /// </summary>
         public bool IsAdjacentToUnlockedLand(LandExpansionZoneDef def)
         {
-            if (def.Ring <= 1) return true;
+            // Require true orthogonal adjacency to unlocked land (so diagonal Ring-1 corner tiles
+            // appear with a real red border & [E] trigger once either adjacent Ring-1 edge tile is unlocked).
             return IsTileUnlocked(def.GridX + 1, def.GridZ) ||
                    IsTileUnlocked(def.GridX - 1, def.GridZ) ||
                    IsTileUnlocked(def.GridX, def.GridZ + 1) ||
@@ -455,6 +456,14 @@ namespace FarmASU.Environment
                 }
             }
 
+            if (!IsInsideExpansionGridBounds(worldPos))
+            {
+                lockedZone = new LandExpansionZoneDef(
+                    "outer_valley_rim", "Vadi Sınırı", "Bu alan çiftlik sınırlarının dışındadır.",
+                    0, 0, 5, worldPos, Vector2.zero, Vector3.zero, 0f, 1, 0, 0, null);
+                return true;
+            }
+
             lockedZone = default;
             return false;
         }
@@ -465,6 +474,14 @@ namespace FarmASU.Environment
             {
                 return Instance.IsPositionInLockedZone(worldPos, out lockedZone);
             }
+            if (!IsInsideExpansionGridBounds(worldPos))
+            {
+                lockedZone = new LandExpansionZoneDef(
+                    "outer_valley_rim", "Vadi Sınırı", "Bu alan çiftlik sınırlarının dışındadır.",
+                    0, 0, 5, worldPos, Vector2.zero, Vector3.zero, 0f, 1, 0, 0, null);
+                return true;
+            }
+
             lockedZone = default;
             return false;
         }
@@ -587,6 +604,7 @@ namespace FarmASU.Environment
             {
                 if (kvp.Value != null)
                 {
+                    DestroyProceduralBarrierMeshes(kvp.Value);
                     if (Application.isPlaying) Destroy(kvp.Value);
                     else DestroyImmediate(kvp.Value);
                 }
@@ -631,10 +649,26 @@ namespace FarmASU.Environment
         {
             if (_zoneBarrierVisuals.TryGetValue(zoneId, out GameObject go) && go != null)
             {
+                DestroyProceduralBarrierMeshes(go);
                 if (Application.isPlaying) Destroy(go);
                 else DestroyImmediate(go);
             }
             _zoneBarrierVisuals.Remove(zoneId);
+        }
+
+        private static void DestroyProceduralBarrierMeshes(GameObject barrierRoot)
+        {
+            if (barrierRoot == null) return;
+            MeshFilter[] filters = barrierRoot.GetComponentsInChildren<MeshFilter>(true);
+            for (int i = 0; i < filters.Length; i++)
+            {
+                Mesh m = filters[i] != null ? filters[i].sharedMesh : null;
+                if (m != null && string.IsNullOrEmpty(m.name) == false && m.name.StartsWith("Boundary"))
+                {
+                    if (Application.isPlaying) Destroy(m);
+                    else DestroyImmediate(m);
+                }
+            }
         }
 
         private void SpawnBonusOrchardTree(LandExpansionZoneDef def)

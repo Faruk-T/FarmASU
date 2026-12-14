@@ -65,9 +65,16 @@ namespace FarmASU.Farming
         private Image _barFillImage;
         private PlayerController _cachedPlayer;
 
+        public float CurrentFill => _currentFill;
         public float FillNormalized => _maxCapacity > 0.01f ? Mathf.Clamp01(_currentFill / _maxCapacity) : 0f;
         public int FillPercent => Mathf.RoundToInt(FillNormalized * 100f);
         public bool IsReadyToCollect => _currentFill >= _maxCapacity - 0.01f;
+
+        public void SetCurrentFill(float fill)
+        {
+            _currentFill = Mathf.Clamp(fill, 0f, _maxCapacity);
+            RefreshWorldBar();
+        }
 
         public string InteractionPrompt
         {

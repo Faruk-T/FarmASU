@@ -37,7 +37,13 @@ namespace FarmASU.Player
         private float _holdProgress01;
         private IInteractable _holdTarget;
 
-        public IInteractable CurrentTarget => _currentTarget;
+        public IInteractable CurrentTarget => IsAlive(_currentTarget) ? _currentTarget : null;
+
+        private static bool IsAlive(IInteractable target)
+        {
+            if (target == null) return false;
+            return !(target is UnityEngine.Object uo) || uo != null;
+        }
         public float HoldProgress01 => _holdProgress01;
         public bool IsHoldInProgress => _holdActive && _holdProgress01 > 0f;
 
@@ -81,6 +87,8 @@ namespace FarmASU.Player
 
         public void ScanForInteractables()
         {
+            if (!isActiveAndEnabled) return;
+
             // 1. Primary modern FPS/TPS targeting: select the exact interactable under the center crosshair dot!
             IInteractable crosshairTarget = TryFindCrosshairTarget();
             if (crosshairTarget != null)
@@ -168,6 +176,8 @@ namespace FarmASU.Player
                 if (col == null || col.gameObject == gameObject) continue;
                 if (col is TerrainCollider) continue;
                 if (col.GetComponentInParent<PlayerController>() != null) continue;
+                // Ignore obstacles/interactables sitting behind the player (between 3rd-person camera and player)
+                if (Vector3.Dot(hits[i].point - playerPos, ray.direction) < -0.35f) continue;
 
                 // Prioritize an interactable directly on the hit collider (e.g. DoorInteractTrigger / StallGateInteract / Barn trigger)
                 IInteractable directInteractable = col.GetComponent<IInteractable>();
@@ -240,6 +250,9 @@ namespace FarmASU.Player
 
         private void SetTarget(IInteractable newTarget)
         {
+            if (!IsAlive(newTarget)) newTarget = null;
+            if (!IsAlive(_currentTarget)) _currentTarget = null;
+
             if (_currentTarget == newTarget)
             {
                 return;
@@ -258,6 +271,7 @@ namespace FarmASU.Player
         {
             if (IsInteractionBlocked())
             {
+                _pointerInteractHeld = false;
                 CancelHold();
                 return;
             }
@@ -265,8 +279,8 @@ namespace FarmASU.Player
             bool pressed = IsInteractPressed();
             bool pressedThisFrame = IsInteractPressedThisFrame();
 
-            IInteractable target = _currentTarget;
-            if (target == null || !target.CanInteract(gameObject))
+            IInteractable target = CurrentTarget;
+            if (!IsAlive(target) || !target.CanInteract(gameObject))
             {
                 CancelHold();
                 return;
@@ -325,7 +339,7 @@ namespace FarmASU.Player
         {
             IInteractable target = _holdTarget;
             CancelHold();
-            if (target != null && target.CanInteract(gameObject))
+            if (IsAlive(target) && target.CanInteract(gameObject))
             {
                 ExecuteInteract(target);
             }
@@ -338,14 +352,15 @@ namespace FarmASU.Player
                 return;
             }
 
-            if (_holdTarget is IHoldInteractable holdCancelTarget)
-            {
-                holdCancelTarget.OnHoldCancelled();
-            }
-
+            IInteractable prevTarget = _holdTarget;
             _holdActive = false;
             _holdTarget = null;
             SetHoldProgress(0f);
+
+            if (IsAlive(prevTarget) && prevTarget is IHoldInteractable holdCancelTarget)
+            {
+                holdCancelTarget.OnHoldCancelled();
+            }
         }
 
         private void SetHoldProgress(float value)
@@ -430,24 +445,26 @@ namespace FarmASU.Player
         /// <summary>Instant interact (stations, info toasts). Farming charges use hold in Update.</summary>
         public bool TriggerInteract()
         {
-            if (_currentTarget == null || !_currentTarget.CanInteract(gameObject))
+            IInteractable target = CurrentTarget;
+            if (!IsAlive(target) || !target.CanInteract(gameObject))
             {
                 return false;
             }
 
-            float hold = InteractableHoldRules.GetHoldDurationSeconds(_currentTarget, gameObject);
+            float hold = InteractableHoldRules.GetHoldDurationSeconds(target, gameObject);
             if (hold > 0.01f)
             {
                 return false;
             }
 
-            ExecuteInteract(_currentTarget);
-            ScanForInteractables();
+            ExecuteInteract(target);
             return true;
         }
 
         private void ExecuteInteract(IInteractable target)
         {
+            if (!IsAlive(target)) return;
+
             PlayerController pc = GetComponent<PlayerController>();
             if (pc != null)
             {
@@ -463,17 +480,21 @@ namespace FarmASU.Player
             }
 
             target.Interact(gameObject);
-            ScanForInteractables();
+            if (isActiveAndEnabled)
+            {
+                ScanForInteractables();
+            }
         }
 
         private void OnGUI()
         {
-            if (!_showDebugPrompt || _currentTarget == null)
+            IInteractable target = CurrentTarget;
+            if (!_showDebugPrompt || !IsAlive(target))
             {
                 return;
             }
 
-            string promptText = _currentTarget.InteractionPrompt;
+            string promptText = target.InteractionPrompt;
             if (string.IsNullOrEmpty(promptText))
             {
                 return;

@@ -169,10 +169,12 @@ namespace FarmASU.UI
             _timeManager.OnMinuteChanged -= HandleMinuteChanged;
             _timeManager.OnHourChanged -= HandleHourChanged;
             _timeManager.OnDayChanged -= HandleDayChanged;
+            _timeManager.OnTimeRestored -= HandleTimeRestored;
 
             _timeManager.OnMinuteChanged += HandleMinuteChanged;
             _timeManager.OnHourChanged += HandleHourChanged;
             _timeManager.OnDayChanged += HandleDayChanged;
+            _timeManager.OnTimeRestored += HandleTimeRestored;
         }
 
         private void BindWeatherManager()
@@ -188,6 +190,7 @@ namespace FarmASU.UI
         private void HandleMinuteChanged(int minute, int hour) => RefreshTimeDisplay(force: false);
         private void HandleHourChanged(int hour, int day) => RefreshTimeDisplay(force: false);
         private void HandleDayChanged(int day) => RefreshTimeDisplay(force: true);
+        private void HandleTimeRestored() => RefreshTimeDisplay(force: true);
 
         private void RefreshTimeDisplay(bool force)
         {

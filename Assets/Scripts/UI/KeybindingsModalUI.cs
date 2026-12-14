@@ -131,7 +131,10 @@ namespace FarmASU.UI
             Mouse mouse = Mouse.current;
             if (mouse != null)
             {
-                if (mouse.leftButton.wasPressedThisFrame)
+                // Do not capture Left Click when clicking a UI button (Cancel / Close / Back / Reset)
+                bool overUi = UnityEngine.EventSystems.EventSystem.current != null &&
+                              UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject();
+                if (mouse.leftButton.wasPressedThisFrame && !overUi)
                 {
                     CommitRebind("Mouse0");
                     return;
@@ -151,6 +154,12 @@ namespace FarmASU.UI
             Keyboard kb = Keyboard.current;
             if (kb != null)
             {
+                if (kb.escapeKey.wasPressedThisFrame)
+                {
+                    _waitingAction = null;
+                    RefreshAllRows();
+                    return;
+                }
                 foreach (KeyControl kc in kb.allKeys)
                 {
                     if (kc != null && kc.wasPressedThisFrame)

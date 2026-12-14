@@ -107,6 +107,21 @@ namespace FarmASU.UI
             }
         }
 
+        public static int ExportSeenMask()
+        {
+            return Instance != null ? Instance._seenMask : PlayerPrefs.GetInt(MilestonesPrefsKey, 0);
+        }
+
+        public static void LoadSeenMask(int mask)
+        {
+            PlayerPrefs.SetInt(MilestonesPrefsKey, mask);
+            PlayerPrefs.Save();
+            if (Instance != null)
+            {
+                Instance._seenMask = mask;
+            }
+        }
+
         public static bool HasSeen(StoryMilestoneId id)
         {
             int mask = Instance != null ? Instance._seenMask : PlayerPrefs.GetInt(MilestonesPrefsKey, 0);

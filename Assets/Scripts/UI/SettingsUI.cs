@@ -396,6 +396,8 @@ namespace FarmASU.UI
         public void Close()
         {
             _activeRebind = RebindAction.None;
+            // Always restore committed master volume in case user moved slider and hit [Esc] without Apply
+            AudioListener.volume = MasterVolume;
             if (_resolutionPopupPanel != null) _resolutionPopupPanel.SetActive(false);
 
             if (_windowRoot != null) _windowRoot.SetActive(false);
@@ -519,11 +521,15 @@ namespace FarmASU.UI
                 camTarget.SetSensitivityMultiplier(sensMultiplier);
             }
 
-            // Keybindings
+            // Keybindings (keep KeybindingsModalUI store in sync so editing unrelated keys never reverts these)
             InteractKey = _draftKeyInteract;
             BagKey = _draftKeyBag;
             BuildKey = _draftKeyBuild;
             PauseKey = _draftKeyPause;
+            KeybindingsModalUI.SetKeyBinding(KeybindingsModalUI.BindActionId.Interact, _draftKeyInteract);
+            KeybindingsModalUI.SetKeyBinding(KeybindingsModalUI.BindActionId.Inventory, _draftKeyBag);
+            KeybindingsModalUI.SetKeyBinding(KeybindingsModalUI.BindActionId.BuildMode, _draftKeyBuild);
+            KeybindingsModalUI.SetKeyBinding(KeybindingsModalUI.BindActionId.Pause, _draftKeyPause);
 
             if (saveToDisk)
             {

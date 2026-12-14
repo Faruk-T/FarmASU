@@ -82,6 +82,12 @@ namespace FarmASU.Environment
             {
                 _timeManager.OnDayChanged -= HandleDayChanged;
             }
+            if (_rainMaterial != null)
+            {
+                if (Application.isPlaying) Destroy(_rainMaterial);
+                else DestroyImmediate(_rainMaterial);
+                _rainMaterial = null;
+            }
         }
 
         private void Update()

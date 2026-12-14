@@ -247,7 +247,9 @@ namespace FarmASU.Player
             }
             else if (inVehicle && _isFirstPerson)
             {
-                chestCenter = _targetToFollow.position + Vector3.up * 1.38f;
+                // Account for seated driver's 0.68x cab scale so FP camera sits right behind the windshield, not inside the roof
+                float scaledEye = Mathf.Clamp(_firstPersonEyeHeight * Mathf.Abs(_targetToFollow.lossyScale.y) * 0.88f, 0.85f, 1.25f);
+                chestCenter = _targetToFollow.position + Vector3.up * scaledEye;
             }
             else
             {

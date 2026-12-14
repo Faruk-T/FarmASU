@@ -23,7 +23,7 @@ namespace FarmASU.Player
         public void SetHeldVisualVisible(bool visible)
         {
             _hiddenForVehicle = !visible;
-            if (_handMount != null)
+            if (_handMount != null && _handMount != transform)
             {
                 _handMount.gameObject.SetActive(visible);
             }
@@ -152,7 +152,18 @@ namespace FarmASU.Player
                 }
             }
 
-            _handMount = transform;
+            // Safe fallback child mount (NEVER assign _handMount = transform, or SetHeldVisualVisible(false) deactivates the Player!)
+            Transform fallbackExisting = transform.Find("HeldItemMount");
+            if (fallbackExisting != null)
+            {
+                _handMount = fallbackExisting;
+            }
+            else
+            {
+                GameObject fallbackMount = new GameObject("HeldItemMount");
+                fallbackMount.transform.SetParent(transform, false);
+                _handMount = fallbackMount.transform;
+            }
         }
 
         private void OnSelectedSlotChanged(int slotIndex, InventorySlot slot, ItemDefinition itemDef)
@@ -197,6 +208,7 @@ namespace FarmASU.Player
                 }
 
                 _currentHeldItemId = itemDef.Id;
+                _currentHeldInstance.SetActive(!_hiddenForVehicle);
             }
         }
 

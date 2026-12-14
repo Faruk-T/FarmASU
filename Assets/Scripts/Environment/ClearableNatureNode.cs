@@ -179,22 +179,25 @@ namespace FarmASU.Environment
                 }
             }
 
-            // 2. Deposit reward (Kalas / Civata) into Barn (or Inventory fallback)
+            // 2. Deposit reward (Kalas / Civata) into Barn (or Inventory fallback). TryDeposit returns unfitted remainder.
             bool stored = false;
+            bool storedInBarn = false;
             FarmStorageManager storage = FarmStorageManager.Instance;
             if (storage != null)
             {
-                stored = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, 1) > 0;
+                int rem = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, 1);
+                stored = rem == 0;
+                storedInBarn = stored;
             }
 
             if (!stored && inventory != null)
             {
-                ItemDatabase db = Resources.Load<ItemDatabase>("ItemDatabase");
+                ItemDatabase db = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase();
                 ItemDefinition rewardDef = db != null ? db.GetItem(RewardItemId) : null;
                 if (rewardDef != null)
                 {
                     int unadded = inventory.TryAddItem(rewardDef, 1);
-                    stored = unadded < 1;
+                    stored = unadded == 0;
                 }
             }
 
@@ -204,13 +207,15 @@ namespace FarmASU.Environment
             FarmAudioAndVfxFeedback.PlayHarvestFeedback(fxPos);
 
             string verb = _kind == NatureNodeKind.Tree ? "Ağaç kesildi" : "Kaya kırıldı";
-            string rewardMsg = stored ? $" (+1 {RewardDisplayName} Ambar'a eklendi · +{RewardXP} XP)" : $" (+{RewardXP} XP)";
+            string destLabel = storedInBarn ? "Ambar'a eklendi" : "Çanta'ya eklendi";
+            string rewardMsg = stored ? $" (+1 {RewardDisplayName} {destLabel} · +{RewardXP} XP)" : $" (+{RewardXP} XP)";
             ToastNotificationUI.Show($"{verb}!{rewardMsg}", ToastType.Success);
 
             LivingWorldNatureSpawner.Instance?.MarkNodeCleared(_nodeId);
             StarterQuestManager.Instance?.NotifyNatureCleared(_kind == NatureNodeKind.Tree);
             InteractiveGrassSystem.NotifyObstaclesChanged();
 
+            gameObject.SetActive(false);
             if (Application.isPlaying) Destroy(gameObject);
             else DestroyImmediate(gameObject);
             return true;

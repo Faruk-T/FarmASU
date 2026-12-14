@@ -156,6 +156,7 @@ namespace FarmASU.UI
             mgr.OnOrdersChanged += RefreshAllCards;
 
             _isOpen = true;
+            transform.SetAsLastSibling();
             if (_modalRoot != null)
             {
                 _modalRoot.transform.SetAsLastSibling();

@@ -39,7 +39,7 @@ namespace FarmASU.Production
 
         public static ProductionRecipeDefinition[] ResolveRecipes(string machineId, ItemDatabase db = null)
         {
-            if (db == null) db = Resources.Load<ItemDatabase>("ItemDatabase");
+            db = FruitTreeCatalog.ResolveItemDatabase(db);
             FruitTreeCatalog.EnsureFruitItemsRegistered(db);
             LivestockCatalog.EnsureLivestockItemsRegistered(db);
 
@@ -54,6 +54,10 @@ namespace FarmASU.Production
                     if (allResources[i] != null && allResources[i].RecipeId.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
                     {
                         matched.Add(allResources[i]);
+                        if (db != null && allResources[i].OutputItem != null)
+                        {
+                            db.RegisterRuntimeItem(allResources[i].OutputItem);
+                        }
                     }
                 }
             }
@@ -246,6 +250,7 @@ namespace FarmASU.Production
 
             ItemDefinition runtime = ScriptableObject.CreateInstance<ItemDefinition>();
             runtime.Initialize(id, displayName, 99, null, null, ItemCategory.ProcessedGood, $"{displayName} (işlenmiş çiftlik ürünü).", sellPrice);
+            db?.RegisterRuntimeItem(runtime);
             return runtime;
         }
 

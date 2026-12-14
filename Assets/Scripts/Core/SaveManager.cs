@@ -26,6 +26,14 @@ namespace FarmASU.Core
         public static int PendingLoadSlotOnStart { get; set; } = -1;
         public static bool StartFreshNewGame { get; set; } = false;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticStartFlags()
+        {
+            Instance = null;
+            PendingLoadSlotOnStart = -1;
+            StartFreshNewGame = false;
+        }
+
         [Header("System References")]
         [SerializeField] private PlayerController _playerController;
         [SerializeField] private InventoryController _inventoryController;
@@ -139,14 +147,11 @@ namespace FarmASU.Core
                 _inventoryController = FindAnyObjectByType<InventoryController>();
             }
 
+            _itemDatabase = FruitTreeCatalog.ResolveItemDatabase(_itemDatabase);
             if (_itemDatabase == null)
             {
-                _itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
-                if (_itemDatabase == null)
-                {
-                    HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
-                    if (hb != null) _itemDatabase = hb.ItemDatabase;
-                }
+                HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+                if (hb != null) _itemDatabase = hb.ItemDatabase;
             }
         }
 
@@ -197,6 +202,11 @@ namespace FarmASU.Core
                     saveData.Player.RotationY = _playerController.transform.eulerAngles.y;
                 }
                 saveData.Player.Gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
+                WateringCanState waterCan = FindAnyObjectByType<WateringCanState>(FindObjectsInactive.Include);
+                if (waterCan != null)
+                {
+                    saveData.Player.WateringCanWater = waterCan.CurrentWater;
+                }
 
                 // 2. Inventory State
                 if (_inventoryController != null)
@@ -381,6 +391,55 @@ namespace FarmASU.Core
                         sh.ExportSlotsForSave()));
                 }
                 saveData.World.LivestockShelters = savedShelters.ToArray();
+
+                // 7e. Chicken Coops, Placed Animal Pens (Cows/Sheep), Compost Barrels & Story Milestones
+                saveData.World.SeenStoryMilestonesMask = StoryMilestoneCinematicController.ExportSeenMask();
+
+                ChickenCoopController[] coops = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<ChickenCoopSaveData> savedCoops = new List<ChickenCoopSaveData>(coops.Length);
+                for (int i = 0; i < coops.Length; i++)
+                {
+                    if (coops[i] == null) continue;
+                    coops[i].ExportStateForSave(out float feed, out float water, out int eggs, out float acc);
+                    savedCoops.Add(new ChickenCoopSaveData
+                    {
+                        Position = coops[i].transform.position,
+                        FeedLevel = feed,
+                        WaterLevel = water,
+                        PendingEggs = eggs,
+                        EggHourAccumulator = acc
+                    });
+                }
+                saveData.World.ChickenCoops = savedCoops.ToArray();
+
+                FarmAnimalPen[] placedPens = FindObjectsByType<FarmAnimalPen>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<PlacedAnimalPenSaveData> savedPens = new List<PlacedAnimalPenSaveData>(placedPens.Length);
+                for (int i = 0; i < placedPens.Length; i++)
+                {
+                    if (placedPens[i] == null) continue;
+                    placedPens[i].ExportStateForSave(out int[] states, out float[] elapsed);
+                    savedPens.Add(new PlacedAnimalPenSaveData
+                    {
+                        Position = placedPens[i].transform.position,
+                        States = states,
+                        ElapsedSeconds = elapsed
+                    });
+                }
+                saveData.World.PlacedAnimalPens = savedPens.ToArray();
+
+                CompostBarrelInteractable[] barrels = FindObjectsByType<CompostBarrelInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<CompostBarrelSaveData> savedBarrels = new List<CompostBarrelSaveData>(barrels.Length);
+                for (int i = 0; i < barrels.Length; i++)
+                {
+                    if (barrels[i] == null) continue;
+                    savedBarrels.Add(new CompostBarrelSaveData
+                    {
+                        Position = barrels[i].transform.position,
+                        CurrentFill = barrels[i].CurrentFill
+                    });
+                }
+                saveData.World.CompostBarrels = savedBarrels.ToArray();
+
                 bool carRepaired = FarmTruckVehicleController.ActiveTruck != null ||
                                    (RuinedCarInteractable.ActiveInstance != null && RuinedCarInteractable.ActiveInstance.IsRepaired);
                 saveData.World.RuinedCarRepaired = carRepaired;
@@ -444,6 +503,16 @@ namespace FarmASU.Core
                 }
                 FruitTreeCatalog.EnsureFruitItemsRegistered(_itemDatabase);
                 LivestockCatalog.EnsureLivestockItemsRegistered(_itemDatabase);
+                ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.BakeryId, _itemDatabase);
+                ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.DairyId, _itemDatabase);
+                ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.SugarMillId, _itemDatabase);
+                ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.FeedMillId, _itemDatabase);
+
+                // Cleanly exit any active vehicle BEFORE restoring player pose or truck state
+                if (FarmTruckVehicleController.ActiveTruck != null && FarmTruckVehicleController.IsPlayerDrivingAnyTruck)
+                {
+                    FarmTruckVehicleController.ActiveTruck.ForceRestoreDriverImmediate();
+                }
 
                 // 1. Time Restoration
                 if (TimeManager.Instance != null && saveData.Time != null)
@@ -499,6 +568,14 @@ namespace FarmASU.Core
                 if (ClockAndGoldHUD.Instance != null && saveData.Player != null && saveData.Player.Gold >= 0)
                 {
                     ClockAndGoldHUD.Instance.SetGold(saveData.Player.Gold);
+                }
+                if (saveData.Player != null && saveData.Player.WateringCanWater >= 0)
+                {
+                    WateringCanState waterCan = FindAnyObjectByType<WateringCanState>(FindObjectsInactive.Include);
+                    if (waterCan != null)
+                    {
+                        waterCan.SetWater(saveData.Player.WateringCanWater);
+                    }
                 }
 
                 // 4. World Restoration (v2: Progression, Silo/Barn, Placed Structures, Soil Plots + Crops)
@@ -562,6 +639,10 @@ namespace FarmASU.Core
                     RestoreFruitTrees(buildMenu, saveData.World.FruitTrees, offlineSeconds);
                     RestoreProductionMachines(buildMenu, saveData.World.ProductionMachines, _itemDatabase, offlineSeconds);
                     RestoreLivestockShelters(buildMenu, saveData.World.LivestockShelters, offlineSeconds);
+                    RestoreChickenCoopStates(saveData.World.ChickenCoops);
+                    RestorePlacedAnimalPenStates(saveData.World.PlacedAnimalPens, offlineSeconds);
+                    RestoreCompostBarrelStates(saveData.World.CompostBarrels);
+                    StoryMilestoneCinematicController.LoadSeenMask(saveData.World.SeenStoryMilestonesMask);
 
                     // Restore wild trees AFTER all saved buildings are placed so no tree ever spawns inside a structure!
                     LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();
@@ -586,9 +667,23 @@ namespace FarmASU.Core
                         }
                         RuinedCarInteractable.TrySpawnRepairedDrivableTruck(truckPos, truckRot);
                     }
-                    else if (RuinedCarInteractable.ActiveInstance != null)
+                    else
                     {
-                        RuinedCarInteractable.ActiveInstance.SetRepairedState(false, playFeedback: false);
+                        if (FarmTruckVehicleController.ActiveTruck != null)
+                        {
+                            FarmTruckVehicleController oldTruck = FarmTruckVehicleController.ActiveTruck;
+                            oldTruck.ForceRestoreDriverImmediate();
+                            oldTruck.gameObject.SetActive(false);
+                            Destroy(oldTruck.gameObject);
+                        }
+                        if (RuinedCarInteractable.ActiveInstance != null)
+                        {
+                            RuinedCarInteractable.ActiveInstance.SetRepairedState(false, playFeedback: false);
+                        }
+                        else if (nature != null)
+                        {
+                            nature.EnsureRuinedCarSpawned();
+                        }
                     }
                 }
 
@@ -761,6 +856,81 @@ namespace FarmASU.Core
                     {
                         plot.AdvanceGrowth(offlineElapsedSeconds);
                     }
+                }
+            }
+        }
+
+        private static void RestoreChickenCoopStates(ChickenCoopSaveData[] savedCoops)
+        {
+            if (savedCoops == null || savedCoops.Length == 0) return;
+            ChickenCoopController[] live = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            bool[] used = new bool[live.Length];
+            for (int i = 0; i < savedCoops.Length; i++)
+            {
+                ChickenCoopSaveData s = savedCoops[i];
+                if (s == null) continue;
+                int best = -1;
+                float bestDist = 4.0f;
+                for (int j = 0; j < live.Length; j++)
+                {
+                    if (used[j] || live[j] == null) continue;
+                    float d = Vector3.Distance(live[j].transform.position, s.Position);
+                    if (d < bestDist) { bestDist = d; best = j; }
+                }
+                if (best >= 0)
+                {
+                    used[best] = true;
+                    live[best].RestoreSavedState(s.FeedLevel, s.WaterLevel, s.PendingEggs, s.EggHourAccumulator);
+                }
+            }
+        }
+
+        private static void RestorePlacedAnimalPenStates(PlacedAnimalPenSaveData[] savedPens, float offlineSeconds)
+        {
+            if (savedPens == null || savedPens.Length == 0) return;
+            FarmAnimalPen[] live = FindObjectsByType<FarmAnimalPen>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            bool[] used = new bool[live.Length];
+            for (int i = 0; i < savedPens.Length; i++)
+            {
+                PlacedAnimalPenSaveData s = savedPens[i];
+                if (s == null) continue;
+                int best = -1;
+                float bestDist = 4.0f;
+                for (int j = 0; j < live.Length; j++)
+                {
+                    if (used[j] || live[j] == null) continue;
+                    float d = Vector3.Distance(live[j].transform.position, s.Position);
+                    if (d < bestDist) { bestDist = d; best = j; }
+                }
+                if (best >= 0)
+                {
+                    used[best] = true;
+                    live[best].RestoreSavedState(s.States, s.ElapsedSeconds, offlineSeconds);
+                }
+            }
+        }
+
+        private static void RestoreCompostBarrelStates(CompostBarrelSaveData[] savedBarrels)
+        {
+            if (savedBarrels == null || savedBarrels.Length == 0) return;
+            CompostBarrelInteractable[] live = FindObjectsByType<CompostBarrelInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            bool[] used = new bool[live.Length];
+            for (int i = 0; i < savedBarrels.Length; i++)
+            {
+                CompostBarrelSaveData s = savedBarrels[i];
+                if (s == null) continue;
+                int best = -1;
+                float bestDist = 3.0f;
+                for (int j = 0; j < live.Length; j++)
+                {
+                    if (used[j] || live[j] == null) continue;
+                    float d = Vector3.Distance(live[j].transform.position, s.Position);
+                    if (d < bestDist) { bestDist = d; best = j; }
+                }
+                if (best >= 0)
+                {
+                    used[best] = true;
+                    live[best].SetCurrentFill(s.CurrentFill);
                 }
             }
         }

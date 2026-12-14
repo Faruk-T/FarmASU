@@ -32,6 +32,7 @@ namespace FarmASU.Core
         public Vector3 Position;
         public float RotationY;
         public int Gold;
+        public int WateringCanWater = -1;
 
         public PlayerSaveData()
         {
@@ -138,6 +139,10 @@ namespace FarmASU.Core
         public bool RepairedCarHasSavedPose = false;
         public Vector3 RepairedCarPosition;
         public float RepairedCarRotationY;
+        public int SeenStoryMilestonesMask = 0;
+        public ChickenCoopSaveData[] ChickenCoops = Array.Empty<ChickenCoopSaveData>();
+        public PlacedAnimalPenSaveData[] PlacedAnimalPens = Array.Empty<PlacedAnimalPenSaveData>();
+        public CompostBarrelSaveData[] CompostBarrels = Array.Empty<CompostBarrelSaveData>();
     }
 
     [Serializable]
@@ -238,5 +243,30 @@ namespace FarmASU.Core
             RotationY = rotationY;
             Animals = animals ?? Array.Empty<LivestockSlotData>();
         }
+    }
+
+    [Serializable]
+    public class ChickenCoopSaveData
+    {
+        public Vector3 Position;
+        public float FeedLevel = 1f;
+        public float WaterLevel = 1f;
+        public int PendingEggs = 0;
+        public float EggHourAccumulator = 0f;
+    }
+
+    [Serializable]
+    public class PlacedAnimalPenSaveData
+    {
+        public Vector3 Position;
+        public int[] States = Array.Empty<int>();
+        public float[] ElapsedSeconds = Array.Empty<float>();
+    }
+
+    [Serializable]
+    public class CompostBarrelSaveData
+    {
+        public Vector3 Position;
+        public float CurrentFill = 0f;
     }
 }

@@ -137,7 +137,7 @@ namespace FarmASU.Environment
         {
             if (IsOccupied)
             {
-                ForceRestoreDriverImmediate();
+                ForceRestoreDriverImmediate(skipReparentIfSceneUnloading: true);
             }
             if (ActiveTruck == this) ActiveTruck = null;
             SetDrivingHudVisible(false);
@@ -246,10 +246,14 @@ namespace FarmASU.Environment
             _driver.SetVehicleSteeringWheelTarget(_steeringWheelAnchor, _steeringWheelRadius);
 
             // Guarantee driver character meshes stay 100% visible through the transparent windshield & side windows
-            SkinnedMeshRenderer[] skins = _driver.GetComponentsInChildren<SkinnedMeshRenderer>(true);
-            for (int i = 0; i < skins.Length; i++)
+            // (unless player toggled First-Person camera during the entering transition)
+            if (_driverCamTarget == null || !_driverCamTarget.IsFirstPerson)
             {
-                if (skins[i] != null) skins[i].enabled = true;
+                SkinnedMeshRenderer[] skins = _driver.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+                for (int i = 0; i < skins.Length; i++)
+                {
+                    if (skins[i] != null) skins[i].enabled = true;
+                }
             }
 
             CalibrateSeatedDriverVisibility();
@@ -339,12 +343,16 @@ namespace FarmASU.Environment
             SetDrivingHudVisible(false);
         }
 
-        private void ForceRestoreDriverImmediate()
+        public void ForceRestoreDriverImmediate(bool skipReparentIfSceneUnloading = false)
         {
             if (_driver != null)
             {
-                _driver.transform.SetParent(null, worldPositionStays: true);
-                _driver.transform.position = ResolveSafeExitWorldPosition();
+                if (!skipReparentIfSceneUnloading || gameObject.scene.isLoaded)
+                {
+                    _driver.transform.SetParent(null, worldPositionStays: true);
+                    _driver.transform.position = ResolveSafeExitWorldPosition();
+                    _driver.transform.rotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+                }
                 _driver.transform.localScale = _savedDriverScale;
                 _driver.SetVehicleSteeringWheelTarget(null, 0.185f);
                 _driver.SetVehicleDrivingState(false, 0f);
@@ -358,7 +366,14 @@ namespace FarmASU.Environment
             }
             if (_driverCamTarget != null) _driverCamTarget.SetVehicleCameraMode(null);
             _driver = null;
+            _driverCC = null;
+            _driverDetector = null;
+            _driverHeldHandler = null;
+            _driverCamTarget = null;
+            _forwardSpeed = 0f;
+            _smoothedSteer = 0f;
             _state = SeatTransitionState.Parked;
+            SetDrivingHudVisible(false);
         }
 
         private Vector3 ResolveSafeExitWorldPosition()
@@ -584,6 +599,21 @@ namespace FarmASU.Environment
                 if (col.transform == transform || col.transform.IsChildOf(transform)) continue;
                 if (_driver != null && (col.transform == _driver.transform || col.transform.IsChildOf(_driver.transform))) continue;
                 if (col is TerrainCollider) continue;
+
+                if (_sweepBuffer[i].distance <= 0.0001f)
+                {
+                    // Initial overlap: allow backing/driving AWAY from an obstacle behind/beside our movement direction
+                    // so turning near a fence/tree/building NEVER glues the truck permanently in place!
+                    Vector3 closest = (col is BoxCollider || col is SphereCollider || col is CapsuleCollider || (col is MeshCollider mc && mc.convex))
+                        ? col.ClosestPoint(boxCenter)
+                        : col.bounds.ClosestPoint(boxCenter);
+                    Vector3 toObstacle = closest - boxCenter;
+                    toObstacle.y = 0f;
+                    if (toObstacle.sqrMagnitude > 0.0001f && Vector3.Dot(toObstacle.normalized, moveDir) <= 0.05f)
+                    {
+                        continue;
+                    }
+                }
 
                 if (_sweepBuffer[i].distance < minHit)
                 {

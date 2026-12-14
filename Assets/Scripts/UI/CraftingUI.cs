@@ -425,23 +425,28 @@ namespace FarmASU.UI
                 }
             }
 
-            // Grant crafted output
-            int totalOut = Mathf.Max(1, recipe.OutputQuantity) * _batchCount;
+            // Grant crafted output and refund ingredients proportionally if inventory overflowed partially or completely
+            int perBatchOut = Mathf.Max(1, recipe.OutputQuantity);
+            int totalOut = perBatchOut * _batchCount;
             int unadded = _inventory.TryAddItem(recipe.OutputItem, totalOut);
 
-            if (unadded == totalOut)
+            if (unadded > 0)
             {
-                // Refund ingredients if inventory had zero space
-                if (recipe.Ingredients != null)
+                int batchesToRefund = Mathf.CeilToInt(unadded / (float)perBatchOut);
+                if (!GameTestMode.UnlimitedResources && recipe.Ingredients != null && batchesToRefund > 0)
                 {
                     for (int i = 0; i < recipe.Ingredients.Length; i++)
                     {
                         IngredientRequirement req = recipe.Ingredients[i];
                         if (req == null || req.Item == null) continue;
-                        _inventory.TryAddItem(req.Item, Mathf.Max(1, req.Quantity) * _batchCount);
+                        _inventory.TryAddItem(req.Item, Mathf.Max(1, req.Quantity) * batchesToRefund);
                     }
                 }
-                return;
+                if (unadded == totalOut)
+                {
+                    ToastNotificationUI.Show("Çanta dolu! Üretim için yer aç.", ToastType.Warning);
+                    return;
+                }
             }
 
             _batchCount = 1;

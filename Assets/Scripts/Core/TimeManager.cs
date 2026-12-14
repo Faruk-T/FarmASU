@@ -242,11 +242,14 @@ namespace FarmASU.Core
         /// <summary>
         /// Directly sets calendar state (used for save loading, fast-forwarding, or tests).
         /// </summary>
+        public event Action OnTimeRestored;
+
         public void SetState(GameTimeState newState)
         {
             if (newState == null) return;
             _currentState = newState.Clone();
             _fractionalMinuteAccumulator = 0.0f;
+            OnTimeRestored?.Invoke();
         }
 
         /// <summary>

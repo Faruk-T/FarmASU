@@ -191,9 +191,13 @@ namespace FarmASU.UI
         /// </summary>
         public void CloseAllModals()
         {
-            for (int i = _openModals.Count - 1; i >= 0; i--)
+            // Snapshot and clear first so a modal's Close() cannot leave a re-opened modal untracked
+            List<IModalUI> snapshot = new List<IModalUI>(_openModals);
+            _openModals.Clear();
+
+            for (int i = snapshot.Count - 1; i >= 0; i--)
             {
-                IModalUI modal = _openModals[i];
+                IModalUI modal = snapshot[i];
                 if (modal != null && modal.IsOpen)
                 {
                     modal.Close();
@@ -208,9 +212,13 @@ namespace FarmASU.UI
 
         private void HandleEscapePressed()
         {
-            // If BuildMenu has its 20-slot Tab catalog open or is actively placing a 3D ghost, handle Esc there first
-            if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen &&
-                (BuildMenuUI.Instance.IsCatalogOpen || BuildMenuUI.Instance.IsPlacing))
+            // Only route Esc to BuildMenuUI when BuildMenuUI is the actual top-most modal (or no other modal is above it),
+            // so Milestone Cinematics & Level-Up popups triggered while building always receive Esc first!
+            bool buildIsTop = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen &&
+                (_openModals.Count == 0 || ReferenceEquals(_openModals[_openModals.Count - 1], BuildMenuUI.Instance));
+
+            if (buildIsTop &&
+                (BuildMenuUI.Instance.IsCatalogOpen || BuildMenuUI.Instance.IsPlacing || BuildMenuUI.Instance.IsRemoving))
             {
                 BuildMenuUI.Instance.HandleEscape();
                 return;
@@ -222,6 +230,11 @@ namespace FarmASU.UI
             }
 
             if (BuildMenuUI.Instance != null && BuildMenuUI.Instance.HandleEscape())
+            {
+                return;
+            }
+
+            if (MainMenuUI.TryCloseActiveOverlay())
             {
                 return;
             }

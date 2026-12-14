@@ -313,12 +313,28 @@ namespace FarmASU.Environment
             return go;
         }
 
-        private static Material MakeMat(Color c)
+        private readonly List<Material> _ownedMaterials = new List<Material>(5);
+
+        private void OnDestroy()
+        {
+            for (int i = 0; i < _ownedMaterials.Count; i++)
+            {
+                if (_ownedMaterials[i] != null)
+                {
+                    if (Application.isPlaying) Destroy(_ownedMaterials[i]);
+                    else DestroyImmediate(_ownedMaterials[i]);
+                }
+            }
+            _ownedMaterials.Clear();
+        }
+
+        private Material MakeMat(Color c)
         {
             Shader s = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Material m = new Material(s);
             if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", c);
             else m.color = c;
+            _ownedMaterials.Add(m);
             return m;
         }
     }

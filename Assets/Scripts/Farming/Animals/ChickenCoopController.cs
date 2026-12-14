@@ -97,6 +97,7 @@ namespace FarmASU.Farming.Animals
         [SerializeField] private float _eggHourAccumulator = 0f;
 
         private readonly List<ChickenCoopAI> _pairedChickens = new List<ChickenCoopAI>();
+        private ChickenCoopAI[] _perchOccupants;
         private readonly List<Transform> _perchSlots = new List<Transform>();
         private readonly List<GameObject> _eggVisuals = new List<GameObject>();
 
@@ -317,6 +318,11 @@ namespace FarmASU.Farming.Animals
                     _lastTotalGameHours = nowHours;
                     AdvanceGameHours(deltaHours);
                 }
+                else if (nowHours < _lastTotalGameHours - 0.0001)
+                {
+                    // Clock jumped backward (e.g. loading an earlier save) -> re-sync baseline cleanly
+                    _lastTotalGameHours = nowHours;
+                }
             }
         }
 
@@ -335,6 +341,10 @@ namespace FarmASU.Farming.Animals
                 float deltaHours = (float)(nowHours - _lastTotalGameHours);
                 _lastTotalGameHours = nowHours;
                 AdvanceGameHours(deltaHours);
+            }
+            else if (nowHours < _lastTotalGameHours - 0.0001)
+            {
+                _lastTotalGameHours = nowHours;
             }
         }
 
@@ -413,23 +423,70 @@ namespace FarmASU.Farming.Animals
             if (chicken == null) return false;
             PruneDeadChickens();
 
-            int existingIdx = _pairedChickens.IndexOf(chicken);
-            if (existingIdx >= 0)
+            int cap = Mathf.Max(1, _maxChickens);
+            if (_perchOccupants == null || _perchOccupants.Length != cap)
             {
-                assignedPerchIndex = existingIdx;
-                return true;
+                _perchOccupants = new ChickenCoopAI[cap];
+                for (int i = 0; i < _pairedChickens.Count && i < cap; i++)
+                {
+                    _perchOccupants[i] = _pairedChickens[i];
+                }
             }
 
-            if (_pairedChickens.Count >= _maxChickens) return false;
-            _pairedChickens.Add(chicken);
-            assignedPerchIndex = _pairedChickens.Count - 1;
-            return true;
+            // Return existing slot if already registered
+            for (int i = 0; i < _perchOccupants.Length; i++)
+            {
+                if (_perchOccupants[i] == chicken)
+                {
+                    if (!_pairedChickens.Contains(chicken)) _pairedChickens.Add(chicken);
+                    assignedPerchIndex = i;
+                    return true;
+                }
+            }
+
+            // Find lowest free perch slot (prevents stacked/duplicate slots after a chicken is removed)
+            for (int i = 0; i < _perchOccupants.Length; i++)
+            {
+                if (_perchOccupants[i] == null)
+                {
+                    _perchOccupants[i] = chicken;
+                    if (!_pairedChickens.Contains(chicken)) _pairedChickens.Add(chicken);
+                    assignedPerchIndex = i;
+                    return true;
+                }
+            }
+            return false;
         }
 
         public void UnregisterChicken(ChickenCoopAI chicken)
         {
             if (chicken == null) return;
             _pairedChickens.Remove(chicken);
+            if (_perchOccupants != null)
+            {
+                for (int i = 0; i < _perchOccupants.Length; i++)
+                {
+                    if (_perchOccupants[i] == chicken) _perchOccupants[i] = null;
+                }
+            }
+        }
+
+        public void ExportStateForSave(out float feedLevel, out float waterLevel, out int pendingEggs, out float eggHourAccumulator)
+        {
+            feedLevel = _feedLevel;
+            waterLevel = _waterLevel;
+            pendingEggs = _pendingEggs;
+            eggHourAccumulator = _eggHourAccumulator;
+        }
+
+        public void RestoreSavedState(float feedLevel, float waterLevel, int pendingEggs, float eggHourAccumulator)
+        {
+            _feedLevel = Mathf.Clamp01(feedLevel);
+            _waterLevel = Mathf.Clamp01(waterLevel);
+            _pendingEggs = Mathf.Max(0, pendingEggs);
+            _eggHourAccumulator = Mathf.Max(0f, eggHourAccumulator);
+            SyncClockBaseline();
+            RefreshSupplyAndEggVisuals();
         }
 
         public bool GetPerchSlotWorldPose(int slotIndex, out Vector3 worldPos, out Quaternion worldRot)
@@ -471,10 +528,15 @@ namespace FarmASU.Farming.Animals
                         consumed = true;
                         break;
                     }
-                    if (storage != null && storage.TryWithdraw(FarmStorageKind.Barn, id, 1) > 0)
+                    if (storage != null)
                     {
-                        consumed = true;
-                        break;
+                        // feed_chicken is stored in Barn; raw crops (wheat/corn/barley) are stored in Silo!
+                        if (storage.TryWithdraw(FarmStorageKind.Barn, id, 1) > 0 ||
+                            storage.TryWithdraw(FarmStorageKind.Silo, id, 1) > 0)
+                        {
+                            consumed = true;
+                            break;
+                        }
                     }
                 }
             }
@@ -528,6 +590,13 @@ namespace FarmASU.Farming.Animals
                 if (_pairedChickens[i] == null)
                 {
                     _pairedChickens.RemoveAt(i);
+                }
+            }
+            if (_perchOccupants != null)
+            {
+                for (int i = 0; i < _perchOccupants.Length; i++)
+                {
+                    if (_perchOccupants[i] == null) _perchOccupants[i] = null;
                 }
             }
         }

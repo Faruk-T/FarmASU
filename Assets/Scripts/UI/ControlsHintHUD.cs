@@ -160,13 +160,17 @@ namespace FarmASU.UI
         private void Update()
         {
             if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) return;
+            if (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind) return;
 
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
             bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
+            bool anyModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
+            bool invOpen = _inventoryScreen != null && _inventoryScreen.IsOpen;
+            bool journalOpen = FarmJournalUI.Instance != null && FarmJournalUI.Instance.IsOpen;
 
-            bool bagPressed = !buildOpen && (
+            bool bagPressed = !buildOpen && (!anyModalOpen || invOpen) && (
                 (SettingsUI.BagKey != Key.None && kb[SettingsUI.BagKey].wasPressedThisFrame) ||
                 (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame));
 
@@ -174,13 +178,13 @@ namespace FarmASU.UI
             {
                 ToggleInventoryAction();
             }
-            else if (!buildOpen && kb.cKey.wasPressedThisFrame)
+            else if (!buildOpen && (!anyModalOpen || journalOpen) && kb.cKey.wasPressedThisFrame)
             {
                 ToggleCraftingAction();
             }
             else if (SettingsUI.BuildKey != Key.None && kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
-                bool otherModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen && !buildOpen;
+                bool otherModalOpen = anyModalOpen && !buildOpen;
                 if (!otherModalOpen)
                 {
                     ToggleBuildModeAction();

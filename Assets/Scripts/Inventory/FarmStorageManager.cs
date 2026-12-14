@@ -236,7 +236,9 @@ namespace FarmASU.Inventory
 
             int totalMoved = 0;
             int slotCount = inv.SlotCount;
-            for (int i = 0; i < slotCount; i++)
+            // Iterate backward because InventoryState.RemoveItem consumes from the end of the slot array,
+            // ensuring items split across multiple slots are all deposited in one click.
+            for (int i = slotCount - 1; i >= 0; i--)
             {
                 InventorySlot slot = inv.GetSlot(i);
                 if (slot.IsEmpty) continue;
@@ -425,6 +427,7 @@ namespace FarmASU.Inventory
             _barnLevel = Mathf.Max(1, barnLevel);
             _siloItems.Clear();
             _barnItems.Clear();
+            _harvestsSinceLastBonus = 0;
 
             if (siloItems != null)
             {

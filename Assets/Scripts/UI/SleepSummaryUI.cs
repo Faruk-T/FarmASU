@@ -139,7 +139,7 @@ namespace FarmASU.UI
         public void TriggerSleepSequence()
         {
             if (_isTransitioning || IsOpen) return;
-            StartCoroutine(SleepTransitionRoutine());
+            _transitionRoutine = StartCoroutine(SleepTransitionRoutine());
         }
 
         /// <summary>
@@ -180,18 +180,22 @@ namespace FarmASU.UI
             if (_cardGroup != null) _cardGroup.alpha = 1f;
         }
 
+        private Coroutine _transitionRoutine;
+
         public void Close()
         {
+            if (_transitionRoutine != null)
+            {
+                StopCoroutine(_transitionRoutine);
+                _transitionRoutine = null;
+            }
+            _isTransitioning = false;
+
             if (_windowRoot != null) _windowRoot.SetActive(false);
             else gameObject.SetActive(false);
 
             _dailyEarnedGold = 0;
             _dailySpentGold = 0;
-
-            if (TimeManager.Instance != null)
-            {
-                TimeManager.Instance.Resume();
-            }
         }
 
         public void StartNewDayClicked()
@@ -205,16 +209,8 @@ namespace FarmASU.UI
             else
             {
                 Close();
-            }
-
-            if (Time.timeScale == 0f)
-            {
-                Time.timeScale = 1f;
-            }
-
-            if (TimeManager.Instance != null && TimeManager.Instance.IsPaused)
-            {
-                TimeManager.Instance.Resume();
+                if (Time.timeScale == 0f) Time.timeScale = 1f;
+                if (TimeManager.Instance != null && TimeManager.Instance.IsPaused) TimeManager.Instance.Resume();
             }
 
             ToastNotificationUI.Show($"Gün {nextDay} Başladı!", ToastType.Info);
@@ -224,6 +220,12 @@ namespace FarmASU.UI
         {
             _isTransitioning = true;
             InitializeIfNeeded();
+
+            // Register modal BEFORE the 0.4s fade so PauseMenuUI cannot stack underneath during the fade
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.OpenModal(this);
+            }
 
             int completedDay = TimeManager.Instance != null ? TimeManager.Instance.Day : _currentDisplayDay;
             int growingCrops = CountGrowingCropsInScene();
@@ -267,12 +269,7 @@ namespace FarmASU.UI
             _currentDisplayDay = completedDay;
             ApplySummaryTexts(completedDay, growingCrops, _dailyEarnedGold, _dailySpentGold);
 
-            // 3. Open modal and fade card in
-            if (UIManager.Instance != null)
-            {
-                UIManager.Instance.OpenModal(this);
-            }
-
+            // 3. Fade summary card in
             t = 0f;
             float cardDur = 0.25f;
             while (t < cardDur)
@@ -287,6 +284,7 @@ namespace FarmASU.UI
 
             if (_cardGroup != null) _cardGroup.alpha = 1f;
             _isTransitioning = false;
+            _transitionRoutine = null;
         }
 
         private void ApplySummaryTexts(int completedDay, int growingCrops, int earned, int spent)

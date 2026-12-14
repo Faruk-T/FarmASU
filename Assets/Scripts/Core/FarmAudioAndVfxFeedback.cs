@@ -1,4 +1,5 @@
 using FarmASU.Player;
+using FarmASU.UI;
 using UnityEngine;
 
 namespace FarmASU.Core
@@ -111,7 +112,11 @@ namespace FarmASU.Core
         {
             if (_sfxSource != null && clip != null)
             {
-                _sfxSource.PlayOneShot(clip, volume);
+                float scaled = volume * SettingsUI.SfxVolume;
+                if (scaled > 0.001f)
+                {
+                    _sfxSource.PlayOneShot(clip, scaled);
+                }
             }
         }
 

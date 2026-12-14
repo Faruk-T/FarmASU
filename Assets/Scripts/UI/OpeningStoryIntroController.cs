@@ -208,6 +208,7 @@ namespace FarmASU.UI
                 StopCoroutine(_activeRoutine);
                 _activeRoutine = null;
             }
+            CleanupActiveWaxShards();
 
             RestoreCameraAndHudImmediate();
 
@@ -309,6 +310,8 @@ namespace FarmASU.UI
             // --- PHASE 1A: WAX-SEALED ENVELOPE ---
             _phase = IntroPhase.SealedEnvelope;
             SetAllVisualsHidden();
+            if (_waxSealRect != null) _waxSealRect.gameObject.SetActive(true);
+            if (_waxSealButton != null) _waxSealButton.interactable = true;
 
             if (_skipGroup != null)
             {
@@ -472,7 +475,7 @@ namespace FarmASU.UI
             SetLetterboxHeight(96f);
 
             // SHOT 1 (4.6s): Mountain Dawn Sweep over the valley & swaying grass
-            yield return StartCoroutine(PlayCinematicShot(
+            yield return PlayCinematicShot(
                 duration: 4.6f,
                 startPos: s1Start,
                 endPos: s1End,
@@ -480,7 +483,7 @@ namespace FarmASU.UI
                 endLook: s1LookEnd,
                 arcLift: 2.2f,
                 subtitle: "Yıllar sonra, dedenden miras kalan vadi yeniden uyanıyor..."
-            ));
+            );
 
             // SHOT 2 (4.4s): Low scenic glide past the starter plots, Order Board, and distant red truck
             Vector3 s2Start = GroundSafePoint(boardPos + new Vector3(11.5f, 4.8f, -10.5f), 2.5f);
@@ -488,7 +491,7 @@ namespace FarmASU.UI
             Vector3 s2LookStart = boardPos + Vector3.up * 1.5f;
             Vector3 s2LookEnd = Vector3.Lerp(farmCenter, truckPos, 0.45f) + Vector3.up * 1.5f;
 
-            yield return StartCoroutine(PlayCinematicShot(
+            yield return PlayCinematicShot(
                 duration: 4.4f,
                 startPos: s2Start,
                 endPos: s2End,
@@ -496,7 +499,7 @@ namespace FarmASU.UI
                 endLook: s2LookEnd,
                 arcLift: 1.1f,
                 subtitle: "Soğuyan fırın, boş kalan kümes ve otların arasındaki eski kamyonet seni bekliyor..."
-            ));
+            );
 
             // SHOT 3 (4.0s): Smooth hero descent into the exact gameplay camera pose + Title Card
             Vector3 s3Start = GroundSafePoint(playerPos + new Vector3(0.5f, 7.2f, -11.0f), 3.0f);
@@ -614,6 +617,17 @@ namespace FarmASU.UI
             }
         }
 
+        private readonly List<GameObject> _activeWaxShards = new List<GameObject>();
+
+        private void CleanupActiveWaxShards()
+        {
+            for (int i = 0; i < _activeWaxShards.Count; i++)
+            {
+                if (_activeWaxShards[i] != null) Destroy(_activeWaxShards[i]);
+            }
+            _activeWaxShards.Clear();
+        }
+
         private IEnumerator ShatterWaxSeal()
         {
             if (_waxSealButton != null) _waxSealButton.interactable = false;
@@ -622,6 +636,7 @@ namespace FarmASU.UI
             Vector3 origin = _waxSealRect != null ? _waxSealRect.position : parent.position;
             if (_waxSealRect != null) _waxSealRect.gameObject.SetActive(false);
 
+            CleanupActiveWaxShards();
             Sprite chip = GetWaxChipSprite();
             var shards = new List<SealShard>(18);
             const int count = 18;
@@ -629,6 +644,7 @@ namespace FarmASU.UI
             {
                 GameObject go = new GameObject("WaxShard", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
                 go.transform.SetParent(parent, false);
+                _activeWaxShards.Add(go);
                 RectTransform rt = go.GetComponent<RectTransform>();
                 rt.position = origin;
                 float size = UnityEngine.Random.Range(16f, 44f);
@@ -683,10 +699,7 @@ namespace FarmASU.UI
                 yield return null;
             }
 
-            for (int i = 0; i < shards.Count; i++)
-            {
-                if (shards[i].Rect != null) Destroy(shards[i].Rect.gameObject);
-            }
+            CleanupActiveWaxShards();
             if (_sealedViewGroup != null) _sealedViewGroup.alpha = 0f;
         }
 
@@ -740,6 +753,7 @@ namespace FarmASU.UI
                 StopCoroutine(_activeRoutine);
                 _activeRoutine = null;
             }
+            CleanupActiveWaxShards();
 
             _isPlaying = false;
             _phase = IntroPhase.None;

@@ -165,6 +165,8 @@ namespace FarmASU.UI
         private int _edgeOrientationOverride; // 0 = Auto nearest edge, 1 = Force Horizontal, 2 = Force Vertical
         private readonly List<GameObject> _lineDragGhosts = new List<GameObject>();
         private readonly List<Vector3> _lineDragPositions = new List<Vector3>();
+        private readonly List<(Material mat, Color baseCol)> _ghostInstancedMats = new List<(Material, Color)>();
+        private bool? _lastGhostTintOk;
 
         private void Awake()
         {
@@ -393,6 +395,7 @@ namespace FarmASU.UI
         public void Open()
         {
             InitializeIfNeeded();
+            ClearHotbarPackedGhostIfNeeded();
 
             _isBuildModeOpen = true;
             if (_menuRoot != null) _menuRoot.SetActive(true);
@@ -865,28 +868,46 @@ namespace FarmASU.UI
 
             if (def.StructurePrefab != null)
             {
-                _ghostPreview = Instantiate(def.StructurePrefab);
+                // Instantiate under an inactive holder so ZERO gameplay Awake/OnEnable/Start runs on the preview ghost
+                // (prevents soil_plot ghosts self-blocking placement, barn ghosts adding FloorCol, beehive ghosts spawning bees, etc.)
+                GameObject holder = new GameObject("__GhostInitHolder");
+                holder.SetActive(false);
+                _ghostPreview = Instantiate(def.StructurePrefab, holder.transform);
                 _ghostPreview.name = $"BuildGhost_{def.Id}";
-                _ghostPreview.SetActive(true);
+                _ghostPreview.transform.SetParent(null, false);
                 _ghostPreview.transform.position = Vector3.zero;
                 _ghostPreview.transform.rotation = Quaternion.identity;
+                Destroy(holder);
+
+                // Strip all scripts, colliders, physics, audio, and world-space canvases BEFORE activating
+                MonoBehaviour[] scripts = _ghostPreview.GetComponentsInChildren<MonoBehaviour>(true);
+                for (int i = 0; i < scripts.Length; i++)
+                {
+                    if (scripts[i] != null) DestroyImmediate(scripts[i]);
+                }
 
                 Collider[] cols = _ghostPreview.GetComponentsInChildren<Collider>(true);
                 for (int i = 0; i < cols.Length; i++)
                 {
-                    if (cols[i] != null) Destroy(cols[i]);
+                    if (cols[i] != null) DestroyImmediate(cols[i]);
                 }
 
-                MerchantShopkeeperAnimator[] ghostKeepers = _ghostPreview.GetComponentsInChildren<MerchantShopkeeperAnimator>(true);
-                for (int i = 0; i < ghostKeepers.Length; i++)
+                Rigidbody[] rbs = _ghostPreview.GetComponentsInChildren<Rigidbody>(true);
+                for (int i = 0; i < rbs.Length; i++)
                 {
-                    if (ghostKeepers[i] != null) Destroy(ghostKeepers[i]);
+                    if (rbs[i] != null) DestroyImmediate(rbs[i]);
                 }
 
-                WorldStationInteractable[] ghostStations = _ghostPreview.GetComponentsInChildren<WorldStationInteractable>(true);
-                for (int i = 0; i < ghostStations.Length; i++)
+                AudioSource[] audios = _ghostPreview.GetComponentsInChildren<AudioSource>(true);
+                for (int i = 0; i < audios.Length; i++)
                 {
-                    if (ghostStations[i] != null) Destroy(ghostStations[i]);
+                    if (audios[i] != null) DestroyImmediate(audios[i]);
+                }
+
+                Canvas[] canvases = _ghostPreview.GetComponentsInChildren<Canvas>(true);
+                for (int i = 0; i < canvases.Length; i++)
+                {
+                    if (canvases[i] != null) DestroyImmediate(canvases[i].gameObject);
                 }
 
                 Light[] ghostLights = _ghostPreview.GetComponentsInChildren<Light>(true);
@@ -895,11 +916,17 @@ namespace FarmASU.UI
                     if (ghostLights[i] != null) ghostLights[i].enabled = false;
                 }
 
+                _ghostPreview.SetActive(true);
+
                 // Measure exact unrotated bottom lift & panel span so EVERY ghost sits flush ON TOP of ground
                 // and multi-post fence panels (wood_fence) chain end-to-end with zero overlap!
                 CacheGhostBoundsMetrics(_ghostPreview, def);
 
-                Color tint = CanAfford(def) ? new Color(0.72f, 1.0f, 0.76f, 1.0f) : new Color(1.0f, 0.45f, 0.42f, 1.0f);
+                bool initialOk = CanAfford(def);
+                Color tint = initialOk ? new Color(0.72f, 1.0f, 0.76f, 1.0f) : new Color(1.0f, 0.42f, 0.38f, 1.0f);
+                _ghostInstancedMats.Clear();
+                _lastGhostTintOk = initialOk;
+
                 Renderer[] renderers = _ghostPreview.GetComponentsInChildren<Renderer>(true);
                 for (int i = 0; i < renderers.Length; i++)
                 {
@@ -912,10 +939,11 @@ namespace FarmASU.UI
                         if (srcMats[m] == null) continue;
                         Material gm = new Material(srcMats[m]);
                         Color baseCol = gm.HasProperty("_BaseColor") ? gm.GetColor("_BaseColor") : gm.color;
-                        Color tinted = new Color(baseCol.r * tint.r, baseCol.g * tint.g, baseCol.b * tint.b, 1f);
+                        Color tinted = new Color(baseCol.r * tint.r, baseCol.g * tint.g, baseCol.b * tint.b, baseCol.a);
                         gm.color = tinted;
                         if (gm.HasProperty("_BaseColor")) gm.SetColor("_BaseColor", tinted);
                         instMats[m] = gm;
+                        _ghostInstancedMats.Add((gm, baseCol));
                     }
                     r.sharedMaterials = instMats;
                 }
@@ -996,6 +1024,15 @@ namespace FarmASU.UI
         private void DestroyGhostPreview()
         {
             CancelLineDrag();
+            for (int i = 0; i < _ghostInstancedMats.Count; i++)
+            {
+                if (_ghostInstancedMats[i].mat != null)
+                {
+                    Destroy(_ghostInstancedMats[i].mat);
+                }
+            }
+            _ghostInstancedMats.Clear();
+            _lastGhostTintOk = null;
             if (_ghostPreview != null)
             {
                 Destroy(_ghostPreview);
@@ -1197,7 +1234,20 @@ namespace FarmASU.UI
             bool placementOk = CanAfford(_selectedBuildItem)
                 && PlacementReach.IsWithinRange(groundPos, maxReach)
                 && !IsSelectedPlacementBlocked(groundPos, activeYaw);
-            if (_ghostRenderer != null && _ghostRenderer.sharedMaterial != null)
+            if (_ghostInstancedMats.Count > 0 && (!_lastGhostTintOk.HasValue || _lastGhostTintOk.Value != placementOk))
+            {
+                _lastGhostTintOk = placementOk;
+                Color tint = placementOk ? new Color(0.72f, 1.0f, 0.76f, 1.0f) : new Color(1.0f, 0.36f, 0.32f, 1.0f);
+                for (int i = 0; i < _ghostInstancedMats.Count; i++)
+                {
+                    var entry = _ghostInstancedMats[i];
+                    if (entry.mat == null) continue;
+                    Color tinted = new Color(entry.baseCol.r * tint.r, entry.baseCol.g * tint.g, entry.baseCol.b * tint.b, entry.baseCol.a);
+                    entry.mat.color = tinted;
+                    if (entry.mat.HasProperty("_BaseColor")) entry.mat.SetColor("_BaseColor", tinted);
+                }
+            }
+            else if (_ghostRenderer != null && _ghostRenderer.sharedMaterial != null)
             {
                 Color c = placementOk ? new Color(0.35f, 0.85f, 0.4f, 0.55f) : new Color(0.85f, 0.3f, 0.25f, 0.55f);
                 _ghostRenderer.sharedMaterial.color = c;
@@ -1212,7 +1262,8 @@ namespace FarmASU.UI
         {
             if (_selectedBuildItem == null) return true;
 
-            float activeYawForBounds = yawOverride ?? _lastGhostEffectiveYaw;
+            bool usesEdgeYaw = IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id);
+            float activeYawForBounds = yawOverride ?? (usesEdgeYaw ? _lastGhostEffectiveYaw : _placementRotationY);
             if (IsFootprintBlockedByLockedZone(groundedGridPos, _selectedBuildItem, activeYawForBounds, out _))
             {
                 return true;
@@ -1225,7 +1276,8 @@ namespace FarmASU.UI
 
             if (IsModularPathItem(_selectedBuildItem.Id))
             {
-                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Path, groundedGridPos);
+                return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Path, groundedGridPos)
+                    || FarmSoilPlot.IsGridCellOccupied(groundedGridPos);
             }
 
             if (IsModularFenceItem(_selectedBuildItem.Id))
@@ -1233,16 +1285,48 @@ namespace FarmASU.UI
                 return ModularGridOccupant.IsCellOccupied(ModularGridLayer.Fence, groundedGridPos);
             }
 
-            if (IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id))
+            if (usesEdgeYaw)
             {
                 // Allow 90-degree corners, fence-to-gate joins, AND placing a gate directly onto an existing fence edge!
                 bool isGate = IsModularFenceGateItem(_selectedBuildItem.Id);
-                float activeYaw = yawOverride ?? _lastGhostEffectiveYaw;
-                Vector3 visualCenter = groundedGridPos + GetGhostCenterOffsetXZ(activeYaw);
-                return FenceSegmentEndpoints.IsDuplicateSegment(visualCenter, GetGhostSpanAxisXZ(activeYaw), isGateCandidate: isGate);
+                Vector3 visualCenter = groundedGridPos + GetGhostCenterOffsetXZ(activeYawForBounds);
+                return FenceSegmentEndpoints.IsDuplicateSegment(visualCenter, GetGhostSpanAxisXZ(activeYawForBounds), isGateCandidate: isGate);
+            }
+
+            // Prevent buildings, machines, fruit trees, and props from stacking inside existing structures or planted soil plots
+            if (!IsAnimalBuildId(_selectedBuildItem.Id))
+            {
+                Vector3 sz = _selectedBuildItem.WorldSize;
+                Vector3 halfExtents = new Vector3(
+                    Mathf.Max(0.35f, sz.x * 0.42f),
+                    Mathf.Max(0.50f, sz.y * 0.42f),
+                    Mathf.Max(0.35f, sz.z * 0.42f));
+                Vector3 boxCenter = groundedGridPos + Vector3.up * (halfExtents.y + 0.15f);
+                Quaternion rot = Quaternion.Euler(0f, activeYawForBounds, 0f);
+
+                Collider[] overlaps = Physics.OverlapBox(boxCenter, halfExtents, rot, ~0, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < overlaps.Length; i++)
+                {
+                    Collider col = overlaps[i];
+                    if (col == null || col is TerrainCollider) continue;
+                    if (col.GetComponentInParent<PlayerController>() != null) continue;
+                    if (col.GetComponentInParent<FarmAnimalWanderer>() != null) continue;
+                    return true;
+                }
+
+                // Also verify no FarmSoilPlot lies under the building footprint
+                if (FarmSoilPlot.AnyPlotInRotatedFootprint(groundedGridPos, halfExtents, rot))
+                {
+                    return true;
+                }
             }
 
             return false;
+        }
+
+        private static bool IsAnimalBuildId(string id)
+        {
+            return id == "farm_chicken" || id == "farm_rooster" || id == "farm_cow" || id == "farm_sheep";
         }
 
         /// <summary>
@@ -1640,7 +1724,10 @@ namespace FarmASU.UI
                 return false;
             }
 
-            if (IsFootprintBlockedByLockedZone(spawnPos, _selectedBuildItem, _placementRotationY, out LandExpansionZoneDef lockedZone))
+            bool usesEdgeYaw = IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id);
+            float finalYaw = usesEdgeYaw ? _lastGhostEffectiveYaw : _placementRotationY;
+
+            if (IsFootprintBlockedByLockedZone(spawnPos, _selectedBuildItem, finalYaw, out LandExpansionZoneDef lockedZone))
             {
                 if (!silentToast)
                 {
@@ -1651,11 +1738,9 @@ namespace FarmASU.UI
                 return false;
             }
 
-            bool usesEdgeYaw = IsPanelFenceItem(_selectedBuildItem.Id) || IsModularFenceGateItem(_selectedBuildItem.Id);
-            float finalYaw = usesEdgeYaw ? _lastGhostEffectiveYaw : _placementRotationY;
             if (IsSelectedPlacementBlocked(spawnPos, finalYaw))
             {
-                if (!silentToast) ToastNotificationUI.Show("Bu noktada zaten başka bir parça var!", ToastType.Warning);
+                if (!silentToast) ToastNotificationUI.Show("Bu noktada zaten başka bir parça veya engel var!", ToastType.Warning);
                 return false;
             }
 
@@ -4143,10 +4228,10 @@ namespace FarmASU.UI
             if (string.IsNullOrEmpty(_hotbarPackedIdActive)) return;
             _hotbarPackedIdActive = null;
             _selectedBuildItem = null;
-            if (_ghostPreview != null)
+            DestroyGhostPreview();
+            if (_placementHintBarRoot != null)
             {
-                Destroy(_ghostPreview);
-                _ghostPreview = null;
+                _placementHintBarRoot.SetActive(false);
             }
         }
 
@@ -4377,11 +4462,19 @@ namespace FarmASU.UI
             GameObject target = _highlightedTarget;
             ClearRemoveHighlight();
 
-            ItemDatabase itemDb = _hotbarRef != null ? _hotbarRef.ItemDatabase : Resources.Load<ItemDatabase>("ItemDatabase");
+            ItemDatabase itemDb = FruitTreeCatalog.ResolveItemDatabase(_hotbarRef != null ? _hotbarRef.ItemDatabase : null);
 
             RemovableStructure rem = target.GetComponent<RemovableStructure>();
             if (rem != null)
             {
+                // Guard Production Machines so players never accidentally destroy active production queues or uncollected goods
+                ProductionMachine machine = target.GetComponent<ProductionMachine>();
+                if (machine != null && (machine.IsWorking || machine.HasReadyOutputs))
+                {
+                    ToastNotificationUI.Show("Bu makinede aktif üretim veya bekleyen hazır ürün var! Önce ürünleri topla.", ToastType.Warning);
+                    return;
+                }
+
                 string name = rem.DisplayName;
                 bool packed = rem.PackIntoInventory(this, _inventory, out ItemDefinition packedItem);
                 if (!packed)
@@ -4401,17 +4494,25 @@ namespace FarmASU.UI
             FarmSoilPlot plot = target.GetComponent<FarmSoilPlot>();
             if (plot != null)
             {
+                bool refunded = false;
                 if (_inventory != null && itemDb != null)
                 {
                     ItemDefinition soilDef = itemDb.GetItem(SoilPlotPlacer.DrySoilItemId);
                     if (soilDef != null)
                     {
                         int unadded = _inventory.TryAddItem(soilDef, 1);
-                        if (unadded > 0)
+                        if (unadded > 0 && FarmStorageManager.Instance != null)
                         {
-                            FarmStorageManager.Instance?.TryDeposit(FarmStorageKind.Barn, soilDef.Id, unadded);
+                            unadded = FarmStorageManager.Instance.TryDeposit(FarmStorageKind.Barn, soilDef.Id, unadded);
                         }
+                        refunded = unadded == 0;
                     }
+                }
+
+                if (!refunded)
+                {
+                    ToastNotificationUI.Show("Çanta ve Ambar dolu! Toprağı kaldırmak için önce yer aç.", ToastType.Warning);
+                    return;
                 }
 
                 Destroy(target);

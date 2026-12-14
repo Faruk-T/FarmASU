@@ -152,8 +152,8 @@ namespace FarmASU.Farming
             if (deltaSeconds <= 0f) return;
             if (_stage != FruitTreeStage.Sapling && _stage != FruitTreeStage.Growing) return;
 
-            float mult = Mathf.Max(0.1f, GameTestMode.GrowthSpeedMultiplier);
-            _elapsedSeconds += deltaSeconds * mult;
+            // FarmTickManager already scales deltaSeconds by GameTestMode.GrowthSpeedMultiplier
+            _elapsedSeconds += deltaSeconds;
 
             float duration = Mathf.Max(1f, Spec.GrowthDurationSeconds);
             FruitTreeStage prevStage = _stage;
@@ -204,26 +204,26 @@ namespace FarmASU.Farming
             FruitTreeSpec spec = Spec;
             ItemDefinition fruitDef = FruitTreeCatalog.GetOrCreateFruitItem(spec.FruitItemId);
             int yieldCount = Mathf.Max(1, spec.HarvestYield);
-            int storedTotal = 0;
+            int remaining = yieldCount;
 
-            // Primary Hay Day destination: Silo (since fruits are Crop items)
+            // Primary Hay Day destination: Silo (since fruits are Crop items). TryDeposit returns unfitted remainder.
             FarmStorageManager storage = FarmStorageManager.Instance;
             if (storage != null)
             {
-                storedTotal += storage.TryDeposit(FarmStorageKind.Silo, spec.FruitItemId, yieldCount);
+                remaining = storage.TryDeposit(FarmStorageKind.Silo, spec.FruitItemId, remaining);
             }
 
-            // Overflow fallback into player backpack
+            // Overflow fallback into player backpack. TryAddItem returns unfitted remainder.
             InventoryController inv = overrideInventory != null
                 ? overrideInventory
                 : FindAnyObjectByType<InventoryController>();
 
-            int remaining = yieldCount - storedTotal;
             if (remaining > 0 && inv != null && fruitDef != null)
             {
-                storedTotal += inv.TryAddItem(fruitDef, remaining);
+                remaining = inv.TryAddItem(fruitDef, remaining);
             }
 
+            int storedTotal = yieldCount - remaining;
             if (storedTotal <= 0)
             {
                 ToastNotificationUI.Show(

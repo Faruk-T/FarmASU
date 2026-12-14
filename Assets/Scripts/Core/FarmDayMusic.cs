@@ -61,18 +61,27 @@ namespace FarmASU.Core
         private void Update()
         {
             if (_source == null) return;
-            int day = TimeManager.Instance != null ? TimeManager.Instance.Day : 1;
+
+            // Only play farm music inside active gameplay scenes (mute smoothly in MainMenu so menu music doesn't overlap)
+            if (TimeManager.Instance == null)
+            {
+                _volume = Mathf.MoveTowards(_volume, 0f, Time.unscaledDeltaTime * 1.2f);
+                _source.volume = _volume;
+                return;
+            }
+
+            int day = TimeManager.Instance.Day;
             if (day != _day)
             {
                 _day = day;
                 StartDayTrack(day);
             }
 
-            int hour = TimeManager.Instance != null ? TimeManager.Instance.Hour : 10;
+            int hour = TimeManager.Instance.Hour;
             bool night = hour < 6 || hour >= 20;
             bool intro = OpeningStoryIntroController.Instance != null && OpeningStoryIntroController.Instance.IsOpen;
-            float target = intro ? 0f : (night ? NightVolume : DayVolume);
-            _volume = Mathf.MoveTowards(_volume, target, Time.deltaTime * 0.12f);
+            float target = intro ? 0f : (night ? NightVolume : DayVolume) * SettingsUI.MusicVolume;
+            _volume = Mathf.MoveTowards(_volume, target, Time.deltaTime * 0.25f);
             _source.volume = _volume;
         }
 
