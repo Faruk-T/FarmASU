@@ -366,6 +366,30 @@ namespace FarmASU.Economy
             int xp = order.RewardXP;
             string customer = order.CustomerName;
 
+            // Apply Phase 2 Village Relationship perks & active Village Festival multipliers
+            float goldMult = 1f;
+            float xpMult = 1f;
+            string primaryItemId = (order.Requirements != null && order.Requirements.Length > 0 && order.Requirements[0] != null)
+                ? order.Requirements[0].ItemId
+                : null;
+
+            VillageRelationshipManager rel = VillageRelationshipManager.EnsureInstance();
+            if (rel != null)
+            {
+                goldMult *= rel.GetGoldBonusMultiplier(primaryItemId);
+                xpMult *= rel.GetXpBonusMultiplier();
+            }
+
+            VillageEventManager ev = VillageEventManager.Instance;
+            if (ev != null)
+            {
+                goldMult *= ev.GetEventGoldMultiplier(primaryItemId);
+                xpMult *= ev.GetEventXpMultiplier(primaryItemId);
+            }
+
+            gold = Mathf.Max(1, Mathf.RoundToInt(gold * goldMult));
+            xp = Mathf.Max(1, Mathf.RoundToInt(xp * xpMult));
+
             if (ClockAndGoldHUD.Instance != null && gold > 0)
             {
                 ClockAndGoldHUD.Instance.AddGold(gold);
@@ -380,10 +404,12 @@ namespace FarmASU.Economy
             _totalCompletedOrders++;
             _slots[slotIndex] = GenerateOrderForCurrentLevel(slotIndex);
 
+            string bonusTag = goldMult > 1.02f ? " ★Bonus!" : "";
             ToastNotificationUI.Show(
-                $"{customer} siparişi teslim edildi! (+{gold}g, +{xp} XP)",
+                $"{customer} siparişi teslim edildi! (+{gold}g, +{xp} XP, +18 Güven{bonusTag})",
                 ToastType.Success);
 
+            rel?.AddTrustByName(customer, 18);
             FarmAudioAndVfxFeedback.PlayCoinReward();
             StarterQuestManager.Instance?.NotifyOrderCompleted();
             FarmJournalAndAchievementsManager.Instance?.RecordOrderCompleted(gold);
