@@ -54,6 +54,9 @@ namespace FarmASU.Core
             LandExpansionUI.EnsureCreated();
             ValleyMapUI.EnsureCreated();
             SeasonAtmosphereController.EnsureInstance();
+            VillageRelationshipManager.EnsureInstance();
+            VillageEventManager.EnsureInstance();
+            VillageRelationsUI.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
@@ -102,6 +105,8 @@ namespace FarmASU.Core
             FarmJournalAndAchievementsManager.EnsureInstance().ResetForNewGame();
             LandExpansionManager.EnsureInstance().ResetForNewGame();
             LivingWorldNatureSpawner.EnsureInstance().ResetClearedNodesForNewGame();
+            VillageRelationshipManager.EnsureInstance().ResetForNewGame();
+            VillageEventManager.EnsureInstance().ResetForNewGame();
             StoryMilestoneCinematicController.ResetForNewGame();
 
             // 8. Play Hybrid Opening Story Intro (Wax-Sealed Letter -> 3D Valley Flyover -> Gameplay)
