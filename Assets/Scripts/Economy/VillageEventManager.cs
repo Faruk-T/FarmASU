@@ -227,6 +227,17 @@ namespace FarmASU.Economy
             SetActiveFestivalInternal(VillageFestivalKind.None, announce: false);
         }
 
+        public void SyncForLoadedSave()
+        {
+            _hasManualPreview = false;
+            _manualPreviewKind = VillageFestivalKind.None;
+            _lastCheckedDay = -1;
+            TimeManager tm = TimeManager.Instance;
+            int day = tm != null ? tm.Day : 1;
+            _lastCheckedDay = day;
+            SetActiveFestivalInternal(GetScheduledFestivalForDay(day), announce: false);
+        }
+
         private void SetActiveFestivalInternal(VillageFestivalKind kind, bool announce)
         {
             ActiveFestival = kind;

@@ -267,6 +267,13 @@ namespace FarmASU.Core
                     saveData.World.ClearedNatureIds = nature.ExportClearedNatureIds();
                 }
 
+                VillageRelationshipManager relMgr = VillageRelationshipManager.Instance;
+                if (relMgr != null)
+                {
+                    saveData.World.VillagerTrustPoints = relMgr.ExportTrustPointsForSave();
+                }
+                saveData.World.SeenStoryMilestonesMask = StoryMilestoneCinematicController.ExportSeenMaskForSave();
+
                 // 5. Silo & Barn Storage
                 FarmStorageManager storage = FarmStorageManager.Instance;
                 if (storage != null)
@@ -539,6 +546,15 @@ namespace FarmASU.Core
                     {
                         expansion.LoadUnlockedZones(saveData.World.UnlockedExpansionZones);
                     }
+
+                    VillageRelationshipManager relMgr = VillageRelationshipManager.EnsureInstance();
+                    if (relMgr != null)
+                    {
+                        relMgr.LoadTrustPointsFromSave(saveData.World.VillagerTrustPoints);
+                    }
+                    StoryMilestoneCinematicController.LoadSeenMaskFromSave(saveData.World.SeenStoryMilestonesMask);
+                    SeasonAtmosphereController.EnsureInstance().ClearSeasonPreview();
+                    VillageEventManager.EnsureInstance().SyncForLoadedSave();
 
                     FarmStorageManager storage = FarmStorageManager.EnsureInstance();
                     if (storage != null)

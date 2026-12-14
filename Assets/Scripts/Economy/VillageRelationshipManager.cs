@@ -241,6 +241,25 @@ namespace FarmASU.Economy
             OnRelationshipsChanged?.Invoke();
         }
 
+        public int[] ExportTrustPointsForSave()
+        {
+            int[] copy = new int[_trustPoints.Length];
+            Array.Copy(_trustPoints, copy, _trustPoints.Length);
+            return copy;
+        }
+
+        public void LoadTrustPointsFromSave(int[] savedPoints)
+        {
+            for (int i = 0; i < _trustPoints.Length; i++)
+            {
+                int val = (savedPoints != null && i < savedPoints.Length) ? Mathf.Max(0, savedPoints[i]) : 0;
+                _trustPoints[i] = val;
+                PlayerPrefs.SetInt(PrefsKeyPrefix + i, val);
+            }
+            PlayerPrefs.Save();
+            OnRelationshipsChanged?.Invoke();
+        }
+
         private void LoadFromPrefs()
         {
             for (int i = 0; i < _trustPoints.Length; i++)

@@ -138,6 +138,8 @@ namespace FarmASU.Core
         public bool RepairedCarHasSavedPose = false;
         public Vector3 RepairedCarPosition;
         public float RepairedCarRotationY;
+        public int[] VillagerTrustPoints = Array.Empty<int>();
+        public int SeenStoryMilestonesMask = 0;
     }
 
     [Serializable]
