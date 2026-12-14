@@ -22,6 +22,7 @@ namespace FarmASU.Environment
         }
 
         private readonly Dictionary<ProductionMachine, ChimneyBinding> _bindings = new Dictionary<ProductionMachine, ChimneyBinding>();
+        private readonly List<ProductionMachine> _keyBuffer = new List<ProductionMachine>(16);
         private readonly List<ProductionMachine> _deadKeys = new List<ProductionMachine>();
         private Material _sharedSmokeMat;
         private float _nextScanTime;
@@ -73,10 +74,11 @@ namespace FarmASU.Environment
             }
 
             _deadKeys.Clear();
-            List<ProductionMachine> keys = new List<ProductionMachine>(_bindings.Keys);
-            for (int i = 0; i < keys.Count; i++)
+            _keyBuffer.Clear();
+            foreach (ProductionMachine k in _bindings.Keys) _keyBuffer.Add(k);
+            for (int i = 0; i < _keyBuffer.Count; i++)
             {
-                ProductionMachine key = keys[i];
+                ProductionMachine key = _keyBuffer[i];
                 ChimneyBinding b = _bindings[key];
                 if (b.Machine == null || b.Smoke == null)
                 {

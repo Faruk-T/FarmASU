@@ -83,6 +83,7 @@ namespace FarmASU.Environment
         private readonly List<Light> _steadyLights = new List<Light>();
         private readonly List<Light> _flickerFireLights = new List<Light>();
         private readonly List<Transform> _swayingFlags = new List<Transform>();
+        private Transform _cachedPlayerTransform;
         private float _animTime;
 
         public static FestivalMarketAreaController EnsureInstance()
@@ -139,11 +140,17 @@ namespace FarmASU.Environment
 
             Transform playerTf = null;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck && FarmTruckVehicleController.ActiveTruck != null)
+            {
                 playerTf = FarmTruckVehicleController.ActiveTruck.transform;
+            }
             else
             {
-                PlayerController pc = FindAnyObjectByType<PlayerController>();
-                if (pc != null) playerTf = pc.transform;
+                if (_cachedPlayerTransform == null)
+                {
+                    PlayerController pc = FindAnyObjectByType<PlayerController>();
+                    if (pc != null) _cachedPlayerTransform = pc.transform;
+                }
+                playerTf = _cachedPlayerTransform;
             }
 
             // 1. Lively stall vendors waving/bobbing and facing player
