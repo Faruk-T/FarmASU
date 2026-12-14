@@ -297,6 +297,12 @@ namespace FarmASU.UI
                     SpawnMarker(ruined.transform.position, new Color32(198, 66, 52, 255), 12f, "Eski Kamyonet");
                 }
             }
+
+            // 7. Faraway Festival Bazaar (only visible on active festival days!)
+            if (FestivalMarketAreaController.IsMarketOpen)
+            {
+                SpawnMarker(FestivalMarketAreaController.MarketWorldPosition, new Color32(252, 198, 42, 255), 16f, "★ Festival Pazarı");
+            }
         }
 
         private void RefreshPlayerArrow()

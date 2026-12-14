@@ -56,6 +56,8 @@ namespace FarmASU.Core
             SeasonAtmosphereController.EnsureInstance();
             VillageRelationshipManager.EnsureInstance();
             VillageEventManager.EnsureInstance();
+            FestivalMarketAreaController.EnsureInstance();
+            FestivalMarketShopUI.EnsureCreated();
             VillageRelationsUI.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
