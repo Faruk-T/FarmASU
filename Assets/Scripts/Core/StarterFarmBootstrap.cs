@@ -59,6 +59,10 @@ namespace FarmASU.Core
             FestivalMarketAreaController.EnsureInstance();
             FestivalMarketShopUI.EnsureCreated();
             VillageRelationsUI.EnsureCreated();
+            FarmBuildingAtmosphereController.EnsureInstance();
+            ProductionChimneySmokeController.EnsureInstance();
+            FarmFootstepAndWeatherAudio.EnsureInstance();
+            MapAndVillageShortcutButtons.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
             GroundLegacyWorldStationTriggers();
