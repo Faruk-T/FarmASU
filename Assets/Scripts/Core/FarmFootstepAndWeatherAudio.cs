@@ -1,6 +1,7 @@
 using FarmASU.Environment;
 using FarmASU.Farming;
 using FarmASU.Player;
+using FarmASU.UI;
 using UnityEngine;
 
 namespace FarmASU.Core
@@ -167,8 +168,9 @@ namespace FarmASU.Core
             }
 
             if (clip == null) return;
+            float sfxScale = Mathf.Clamp01(SettingsUI.SfxVolume) * 2.0f; // 0.5 default -> 1.0x
             _footstepSource.pitch = Random.Range(0.88f, 1.14f);
-            _footstepSource.PlayOneShot(clip, vol);
+            _footstepSource.PlayOneShot(clip, vol * sfxScale);
         }
 
         private void UpdateRainAmbience()
@@ -182,7 +184,8 @@ namespace FarmASU.Core
                 _rainSource.Play();
             }
 
-            float targetVol = isRaining ? 0.22f : 0f;
+            float ambientScale = Mathf.Clamp01(SettingsUI.AmbientVolume) * 2.2f;
+            float targetVol = isRaining ? (0.22f * ambientScale) : 0f;
             _rainSource.volume = Mathf.MoveTowards(_rainSource.volume, targetVol, Time.unscaledDeltaTime * 0.14f);
 
             if (!isRaining && _rainSource.isPlaying && _rainSource.volume <= 0.005f)
@@ -196,7 +199,7 @@ namespace FarmASU.Core
                 if (s_thunderClip != null && _thunderSource != null)
                 {
                     _thunderSource.pitch = Random.Range(0.82f, 1.08f);
-                    _thunderSource.PlayOneShot(s_thunderClip, Random.Range(0.22f, 0.36f));
+                    _thunderSource.PlayOneShot(s_thunderClip, Random.Range(0.22f, 0.36f) * ambientScale);
                 }
             }
         }
