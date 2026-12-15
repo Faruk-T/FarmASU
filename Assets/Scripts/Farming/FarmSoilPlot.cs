@@ -314,6 +314,10 @@ namespace FarmASU.Farming
             {
                 if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostTill, "Çapalamak"))
+                    {
+                        return;
+                    }
                     _state = SoilPlotState.TilledDry;
                     ApplySoilVisualState();
                     TriggerPlayerActionAnim();
@@ -336,6 +340,11 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                if (!PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostHarvest, "Hasat"))
+                {
+                    return;
+                }
+
                 HarvestCrop();
                 return;
             }
@@ -349,11 +358,19 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                if (!PlayerEnergyManager.EnsureInstance().HasEnoughEnergy(PlayerEnergyManager.CostWater))
+                {
+                    PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostWater, "Sulamak");
+                    return;
+                }
+
                 if (_wateringCan != null && !_wateringCan.TryConsumeWater(1))
                 {
                     ToastNotificationUI.Show("Sulama Matarası boş! Evin önündeki Su Kuyusu'ndan doldur.", ToastType.Warning);
                     return;
                 }
+
+                PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostWater, "Sulamak");
 
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
