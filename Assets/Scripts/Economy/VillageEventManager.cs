@@ -366,37 +366,45 @@ namespace FarmASU.Economy
                 outline.effectDistance = new Vector2(2f, -2f);
             }
 
-            // Centered content row inside the golden ribbon interior
-            GameObject rowGo = new GameObject("RibbonContentRow", typeof(RectTransform));
-            rowGo.transform.SetParent(_ribbonRoot.transform, false);
-            RectTransform rowRt = rowGo.GetComponent<RectTransform>();
-            rowRt.anchorMin = Vector2.zero;
-            rowRt.anchorMax = Vector2.one;
-            rowRt.offsetMin = _usingIllustratedBanner ? new Vector2(128f, 12f) : new Vector2(16f, 2f);
-            rowRt.offsetMax = _usingIllustratedBanner ? new Vector2(-128f, -6f) : new Vector2(-16f, -2f);
-
-            HorizontalLayoutGroup hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
-            hlg.childAlignment = TextAnchor.MiddleCenter;
-            hlg.spacing = 12f;
-            hlg.childControlWidth = false;
-            hlg.childControlHeight = false;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
-
+            // Left illustrated basket icon anchored inside the left end of the golden ribbon
             Sprite basketSpr = LoadBannerSprite("UI/VillageRelations/Icon_Banner_Basket");
-            if (basketSpr != null)
+            if (basketSpr != null && _usingIllustratedBanner)
             {
                 GameObject leftGo = new GameObject("LeftIcon", typeof(RectTransform), typeof(Image));
-                leftGo.transform.SetParent(rowGo.transform, false);
+                leftGo.transform.SetParent(_ribbonRoot.transform, false);
                 _ribbonLeftIcon = leftGo.GetComponent<Image>();
                 _ribbonLeftIcon.sprite = basketSpr;
                 _ribbonLeftIcon.preserveAspect = true;
                 _ribbonLeftIcon.raycastTarget = false;
-                leftGo.GetComponent<RectTransform>().sizeDelta = new Vector2(40f, 34f);
+                RectTransform lRt = leftGo.GetComponent<RectTransform>();
+                lRt.anchorMin = new Vector2(0f, 0.5f);
+                lRt.anchorMax = new Vector2(0f, 0.5f);
+                lRt.pivot = new Vector2(0f, 0.5f);
+                lRt.anchoredPosition = new Vector2(130f, 4f);
+                lRt.sizeDelta = new Vector2(44f, 40f);
             }
 
+            // Right sparkling wheat coin icon anchored inside the right end of the golden ribbon
+            Sprite coinSpr = LoadBannerSprite("UI/VillageRelations/Icon_Banner_SparkleCoin");
+            if (coinSpr != null && _usingIllustratedBanner)
+            {
+                GameObject rightGo = new GameObject("RightCoinIcon", typeof(RectTransform), typeof(Image));
+                rightGo.transform.SetParent(_ribbonRoot.transform, false);
+                _ribbonRightIcon = rightGo.GetComponent<Image>();
+                _ribbonRightIcon.sprite = coinSpr;
+                _ribbonRightIcon.preserveAspect = true;
+                _ribbonRightIcon.raycastTarget = false;
+                RectTransform rRt = rightGo.GetComponent<RectTransform>();
+                rRt.anchorMin = new Vector2(1f, 0.5f);
+                rRt.anchorMax = new Vector2(1f, 0.5f);
+                rRt.pivot = new Vector2(1f, 0.5f);
+                rRt.anchoredPosition = new Vector2(-130f, 4f);
+                rRt.sizeDelta = new Vector2(40f, 40f);
+            }
+
+            // Center text cleanly bounded between the left and right icons (zero overlap guaranteed!)
             GameObject txtGo = new GameObject("RibbonText", typeof(RectTransform));
-            txtGo.transform.SetParent(rowGo.transform, false);
+            txtGo.transform.SetParent(_ribbonRoot.transform, false);
             _ribbonText = txtGo.AddComponent<TextMeshProUGUI>();
             if (TMP_Settings.defaultFontAsset != null) _ribbonText.font = TMP_Settings.defaultFontAsset;
             else
@@ -405,15 +413,20 @@ namespace FarmASU.Economy
                 if (existing != null && existing.font != null) _ribbonText.font = existing.font;
             }
             _ribbonText.fontSize = 18.5f;
+            _ribbonText.enableAutoSizing = true;
+            _ribbonText.fontSizeMin = 12.5f;
+            _ribbonText.fontSizeMax = 18.5f;
             _ribbonText.fontStyle = FontStyles.Bold;
             _ribbonText.color = new Color32(255, 250, 234, 255);
             _ribbonText.alignment = TextAlignmentOptions.Center;
             _ribbonText.textWrappingMode = TextWrappingModes.NoWrap;
             _ribbonText.raycastTarget = false;
 
-            ContentSizeFitter csf = txtGo.AddComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            RectTransform trt = _ribbonText.rectTransform;
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = _usingIllustratedBanner ? new Vector2(180f, 14f) : new Vector2(16f, 2f);
+            trt.offsetMax = _usingIllustratedBanner ? new Vector2(-176f, -6f) : new Vector2(-16f, -2f);
 
             Outline txtOut = txtGo.AddComponent<Outline>();
             txtOut.effectColor = new Color32(68, 36, 10, 235);
@@ -422,18 +435,6 @@ namespace FarmASU.Economy
             Shadow txtShadow = txtGo.AddComponent<Shadow>();
             txtShadow.effectColor = new Color32(42, 20, 4, 195);
             txtShadow.effectDistance = new Vector2(0f, -2f);
-
-            Sprite coinSpr = LoadBannerSprite("UI/VillageRelations/Icon_Banner_SparkleCoin");
-            if (coinSpr != null)
-            {
-                GameObject rightGo = new GameObject("RightCoinIcon", typeof(RectTransform), typeof(Image));
-                rightGo.transform.SetParent(rowGo.transform, false);
-                _ribbonRightIcon = rightGo.GetComponent<Image>();
-                _ribbonRightIcon.sprite = coinSpr;
-                _ribbonRightIcon.preserveAspect = true;
-                _ribbonRightIcon.raycastTarget = false;
-                rightGo.GetComponent<RectTransform>().sizeDelta = new Vector2(36f, 34f);
-            }
 
             _ribbonRoot.SetActive(false);
         }

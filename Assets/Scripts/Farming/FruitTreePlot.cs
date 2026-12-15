@@ -33,6 +33,7 @@ namespace FarmASU.Farming
         private GameObject _blossomClusterRoot;
         private GameObject _fruitClusterRoot;
         private Renderer[] _canopyRenderers;
+        private Color[] _canopyOriginalColors;
 
         public string TreeStructureId => _treeStructureId;
         public FruitTreeSpec Spec => FruitTreeCatalog.GetSpec(_treeStructureId);
@@ -316,6 +317,22 @@ namespace FarmASU.Farming
             if (_canopyRoot != null && (_canopyRenderers == null || _canopyRenderers.Length == 0))
             {
                 _canopyRenderers = _canopyRoot.GetComponentsInChildren<Renderer>(true);
+                _canopyOriginalColors = new Color[_canopyRenderers.Length];
+                for (int i = 0; i < _canopyRenderers.Length; i++)
+                {
+                    Renderer r = _canopyRenderers[i];
+                    Material mat = r != null ? r.sharedMaterial : null;
+                    if (mat != null)
+                    {
+                        _canopyOriginalColors[i] = mat.HasProperty("_BaseColor")
+                            ? mat.GetColor("_BaseColor")
+                            : mat.color;
+                    }
+                    else
+                    {
+                        _canopyOriginalColors[i] = Spec.FoliageHealthyColor;
+                    }
+                }
             }
         }
 
@@ -323,6 +340,7 @@ namespace FarmASU.Farming
         {
             CacheVisualParts();
             FruitTreeSpec spec = Spec;
+            bool isCherry = _treeStructureId == FruitTreeCatalog.CherryTreeId;
 
             if (_visualScaler != null)
             {
@@ -335,7 +353,11 @@ namespace FarmASU.Farming
 
             if (_blossomClusterRoot != null)
             {
-                _blossomClusterRoot.SetActive(_stage == FruitTreeStage.Growing);
+                // Keep cherry blossoms visible on the full-grown cherry tree (Growing + FruitReady) so the iconic sakura crown shines!
+                bool showBlossoms = isCherry
+                    ? (_stage == FruitTreeStage.Growing || _stage == FruitTreeStage.FruitReady)
+                    : (_stage == FruitTreeStage.Growing);
+                _blossomClusterRoot.SetActive(showBlossoms);
             }
 
             if (_fruitClusterRoot != null)
@@ -345,20 +367,21 @@ namespace FarmASU.Farming
 
             if (_canopyRenderers != null && _canopyRenderers.Length > 0)
             {
-                Color32 baseCol = _stage == FruitTreeStage.Withered
-                    ? new Color32(158, 118, 56, 255)
-                    : spec.FoliageHealthyColor;
-                Color32 altCol = _stage == FruitTreeStage.Withered
-                    ? new Color32(138, 98, 44, 255)
-                    : Color32.Lerp(spec.FoliageHealthyColor, new Color32(148, 206, 92, 255), 0.30f);
-
+                Color32 witheredCol = new Color32(158, 118, 56, 255);
                 for (int i = 0; i < _canopyRenderers.Length; i++)
                 {
                     Renderer r = _canopyRenderers[i];
                     if (r == null) continue;
                     Material mat = Application.isPlaying ? r.material : r.sharedMaterial;
                     if (mat == null) continue;
-                    Color targetCol = (i % 2 == 0) ? (Color)baseCol : (Color)altCol;
+
+                    Color healthyCol = (_canopyOriginalColors != null && i < _canopyOriginalColors.Length)
+                        ? _canopyOriginalColors[i]
+                        : (Color)spec.FoliageHealthyColor;
+                    Color targetCol = _stage == FruitTreeStage.Withered
+                        ? Color.Lerp(healthyCol, witheredCol, 0.72f)
+                        : healthyCol;
+
                     if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", targetCol);
                     else mat.color = targetCol;
                 }
