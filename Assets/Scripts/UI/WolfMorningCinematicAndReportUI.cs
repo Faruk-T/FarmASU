@@ -62,6 +62,10 @@ namespace FarmASU.UI
         private Quaternion _desiredCamRot;
 
         private readonly List<GameObject> _tempDioramaObjects = new List<GameObject>(8);
+        private readonly List<CanvasGroup> _hiddenHudGroups = new List<CanvasGroup>(8);
+        private readonly List<float> _hiddenHudPrevAlphas = new List<float>(8);
+        private readonly List<bool> _hiddenHudPrevBlocks = new List<bool>(8);
+        private readonly List<bool> _hiddenHudPrevInteract = new List<bool>(8);
 
         public static WolfMorningCinematicAndReportUI EnsureCreated()
         {
@@ -94,6 +98,7 @@ namespace FarmASU.UI
         private void OnDestroy()
         {
             CleanupTempDiorama();
+            RestoreGameHud();
             ReleaseCameraTakeover();
             if (Instance == this) Instance = null;
         }
@@ -145,6 +150,7 @@ namespace FarmASU.UI
         {
             _isPlayingCinematic = true;
             UIManager.Instance?.OpenModal(this);
+            HideGameHud();
             AcquireCameraTakeover();
             SetLetterboxVisible(true);
 
@@ -216,6 +222,7 @@ namespace FarmASU.UI
             HideCaption();
             SetLetterboxVisible(false);
             CleanupTempDiorama();
+            RestoreGameHud();
             ReleaseCameraTakeover();
             _isPlayingCinematic = false;
             UIManager.Instance?.CloseModal(this);
@@ -226,6 +233,7 @@ namespace FarmASU.UI
         {
             _isPlayingCinematic = true;
             UIManager.Instance?.OpenModal(this);
+            HideGameHud();
             AcquireCameraTakeover();
             SetLetterboxVisible(true);
 
@@ -311,6 +319,7 @@ namespace FarmASU.UI
             HideCaption();
             SetLetterboxVisible(false);
             CleanupTempDiorama();
+            RestoreGameHud();
             ReleaseCameraTakeover();
             _isPlayingCinematic = false;
             _activeRoutine = null;
@@ -492,13 +501,53 @@ namespace FarmASU.UI
                    (Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame);
         }
 
+        private void HideGameHud()
+        {
+            RestoreGameHud();
+            Canvas[] allCanvases = FindObjectsByType<Canvas>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < allCanvases.Length; i++)
+            {
+                Canvas c = allCanvases[i];
+                if (c == null || c == _canvas || !c.isRootCanvas) continue;
+                if (c.sortingOrder >= 300) continue;
+
+                CanvasGroup cg = c.GetComponent<CanvasGroup>();
+                if (cg == null) cg = c.gameObject.AddComponent<CanvasGroup>();
+
+                _hiddenHudGroups.Add(cg);
+                _hiddenHudPrevAlphas.Add(cg.alpha);
+                _hiddenHudPrevBlocks.Add(cg.blocksRaycasts);
+                _hiddenHudPrevInteract.Add(cg.interactable);
+
+                cg.alpha = 0f;
+                cg.blocksRaycasts = false;
+                cg.interactable = false;
+            }
+        }
+
+        private void RestoreGameHud()
+        {
+            for (int i = 0; i < _hiddenHudGroups.Count; i++)
+            {
+                CanvasGroup cg = _hiddenHudGroups[i];
+                if (cg == null) continue;
+                cg.alpha = _hiddenHudPrevAlphas[i];
+                cg.blocksRaycasts = _hiddenHudPrevBlocks[i];
+                cg.interactable = _hiddenHudPrevInteract[i];
+            }
+            _hiddenHudGroups.Clear();
+            _hiddenHudPrevAlphas.Clear();
+            _hiddenHudPrevBlocks.Clear();
+            _hiddenHudPrevInteract.Clear();
+        }
+
         private void BuildUI()
         {
             GameObject canvasGo = new GameObject("WolfCinematicCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasGo.transform.SetParent(transform, false);
             _canvas = canvasGo.GetComponent<Canvas>();
             _canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            _canvas.sortingOrder = 165;
+            _canvas.sortingOrder = 320;
 
             CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
@@ -635,7 +684,7 @@ namespace FarmASU.UI
             rt.anchoredPosition = Vector2.zero;
             rt.sizeDelta = new Vector2(0f, height);
             Image img = go.GetComponent<Image>();
-            img.color = new Color32(10, 8, 7, 235);
+            img.color = new Color32(8, 7, 6, 255);
             img.raycastTarget = false;
             return rt;
         }
