@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using FarmASU.Core;
+using FarmASU.Economy;
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
@@ -364,7 +365,11 @@ namespace FarmASU.UI
                 bool unlocked = FarmStoryProgression.IsUnlocked(reqLvl);
                 string label = unlocked ? "SATIN AL" : $"KİLİTLİ · Sv.{reqLvl}";
                 int maxBuyQty = GetMaxBuyQuantity(entry.Item);
-                BindRow(row, entry.Item, Mathf.Max(1, entry.BuyPrice), maxQty: maxBuyQty, actionLabel: label, isLocked: !unlocked, requiredLevel: reqLvl);
+                float shopMult = 1f;
+                if (VillageRelationshipManager.Instance != null) shopMult *= VillageRelationshipManager.Instance.GetShopPriceMultiplier();
+                if (VillageEventManager.Instance != null) shopMult *= VillageEventManager.Instance.GetEventShopPriceMultiplier();
+                int effectiveBuyPrice = Mathf.Max(1, Mathf.RoundToInt(entry.BuyPrice * shopMult));
+                BindRow(row, entry.Item, effectiveBuyPrice, maxQty: maxBuyQty, actionLabel: label, isLocked: !unlocked, requiredLevel: reqLvl);
             }
         }
 

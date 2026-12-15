@@ -396,6 +396,32 @@ namespace FarmASU.Environment
             if (mat.HasProperty(ShaderCutoffId)) mat.SetFloat(ShaderCutoffId, _ownsProceduralMesh ? 0.1f : _alphaCutoff);
         }
 
+        /// <summary>
+        /// Live-updates meadow grass blade colors for seasonal atmosphere transitions (Spring/Summer/Autumn/Winter)
+        /// without rebuilding grass chunks.
+        /// </summary>
+        public void ApplySeasonPalette(Color baseBottom, Color baseTop, Color accentBottom, Color accentTop, Color shadowTint)
+        {
+            _baseBottomColor = baseBottom;
+            _baseTopColor = baseTop;
+            _accentBottomColor = accentBottom;
+            _accentTopColor = accentTop;
+            _shadowTint = shadowTint;
+
+            if (_baseMaterial != null)
+            {
+                if (_baseMaterial.HasProperty(ShaderBottomColorId)) _baseMaterial.SetColor(ShaderBottomColorId, baseBottom);
+                if (_baseMaterial.HasProperty(ShaderTopColorId)) _baseMaterial.SetColor(ShaderTopColorId, baseTop);
+                if (_baseMaterial.HasProperty(ShaderShadowTintId)) _baseMaterial.SetColor(ShaderShadowTintId, shadowTint);
+            }
+            if (_accentMaterial != null)
+            {
+                if (_accentMaterial.HasProperty(ShaderBottomColorId)) _accentMaterial.SetColor(ShaderBottomColorId, accentBottom);
+                if (_accentMaterial.HasProperty(ShaderTopColorId)) _accentMaterial.SetColor(ShaderTopColorId, accentTop);
+                if (_accentMaterial.HasProperty(ShaderShadowTintId)) _accentMaterial.SetColor(ShaderShadowTintId, shadowTint);
+            }
+        }
+
         private void ResolvePlayer()
         {
             if (_playerTransform != null) return;

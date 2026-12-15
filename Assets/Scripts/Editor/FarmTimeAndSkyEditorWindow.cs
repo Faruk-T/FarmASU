@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using FarmASU.Core;
+using FarmASU.Economy;
 using FarmASU.Environment;
 using FarmASU.UI;
 using UnityEditor;
@@ -151,6 +152,35 @@ namespace FarmASU.Editor
             {
                 EditorGUILayout.LabelField("WeatherManager aktif değil.", EditorStyles.miniLabel);
             }
+
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("Mevsim Atmosferi (Bahar / Yaz / Güz / Kış)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Bahar")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Spring);
+            if (GUILayout.Button("Yaz")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Summer);
+            if (GUILayout.Button("Güz")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Autumn);
+            if (GUILayout.Button("Kış")) SeasonAtmosphereController.EnsureInstance().SetSeasonPreview(FarmSeason.Winter);
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("Köy Festivalleri & İlişkiler (Faz 2)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Köy Pazarı")) VillageEventManager.EnsureInstance().SetEventPreview(VillageFestivalKind.KoyPazari);
+            if (GUILayout.Button("Fırın Şenliği")) VillageEventManager.EnsureInstance().SetEventPreview(VillageFestivalKind.FirinSenligi);
+            if (GUILayout.Button("Mandıra")) VillageEventManager.EnsureInstance().SetEventPreview(VillageFestivalKind.MandiraBayrami);
+            if (GUILayout.Button("Panayır")) VillageEventManager.EnsureInstance().SetEventPreview(VillageFestivalKind.HasatPanayiri);
+            EditorGUILayout.EndHorizontal();
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Etkinliği Kapat")) VillageEventManager.EnsureInstance().SetEventPreview(VillageFestivalKind.None);
+            if (GUILayout.Button("Tüm Köylülere +50 Güven"))
+            {
+                VillageRelationshipManager rel = VillageRelationshipManager.EnsureInstance();
+                for (int i = 0; i < VillageRelationshipManager.Profiles.Length; i++)
+                {
+                    rel.AddTrust((VillagerId)i, 50);
+                }
+            }
+            EditorGUILayout.EndHorizontal();
 
             EditorGUILayout.Space(8);
             EditorGUILayout.LabelField("Hikaye & Sinematik Önizleme", EditorStyles.boldLabel);
