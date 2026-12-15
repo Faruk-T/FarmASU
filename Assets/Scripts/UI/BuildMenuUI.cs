@@ -2956,6 +2956,7 @@ namespace FarmASU.UI
             EnsureRoosterBuildEntry(catalogList);
             EnsureSheepBuildEntry(catalogList);
             EnsureBeehiveBuildEntry(catalogList);
+            EnsureDoghouseBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -3057,6 +3058,10 @@ namespace FarmASU.UI
                         def.GoldCost = 340;
                         def.WoodCost = 4;
                         def.Category = BuildCategory.Animals;
+                        break;
+                    case DoghouseController.StructureId:
+                        def.GoldCost = 160;
+                        def.Category = BuildCategory.Structures;
                         break;
                     case "barn_custom":
                         def.GoldCost = 520;
@@ -3521,6 +3526,58 @@ namespace FarmASU.UI
             existing.IsUserAddedModel = true;
         }
 
+        private void EnsureDoghouseBuildEntry(List<BuildItemDef> catalogList)
+        {
+            GameObject doghousePrefab = Resources.Load<GameObject>("Models/Dog/kopek_kulubesi");
+            if (doghousePrefab == null) return;
+
+            GameObject template = Instantiate(doghousePrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_doghouse_custom";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            DoghouseController.EnsureUrpBakedMaterial(template, "Models/Dog/Tex_Doghouse_Albedo", smoothness: 0.22f);
+            template.SetActive(false);
+
+            Sprite icon = Resources.Load<Sprite>("UI/VillageRelations/Icon_Doghouse");
+            if (icon == null)
+            {
+                Texture2D tex = Resources.Load<Texture2D>("UI/VillageRelations/Icon_Doghouse");
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Bilinear;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    icon = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                }
+            }
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == DoghouseController.StructureId)
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = DoghouseController.StructureId;
+            existing.DisplayName = "Köpek Kulübesi";
+            existing.Category = BuildCategory.Structures;
+            existing.Icon = icon;
+            existing.GoldCost = 160;
+            existing.WorldSize = new Vector3(1.40f, 1.25f, 1.55f);
+            existing.StructureColor = new Color32(158, 108, 62, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
+        }
+
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
         {
             for (int d = 0; d < doors.Length; d++)
@@ -3962,6 +4019,19 @@ namespace FarmASU.UI
                 if (instance.GetComponent<BeehiveColonyController>() == null)
                 {
                     instance.AddComponent<BeehiveColonyController>();
+                }
+            }
+            else if (itemId == DoghouseController.StructureId)
+            {
+                if (instance.GetComponent<BoxCollider>() == null)
+                {
+                    BoxCollider col = instance.AddComponent<BoxCollider>();
+                    col.center = new Vector3(0f, 0.62f, 0f);
+                    col.size = new Vector3(1.36f, 1.24f, 1.48f);
+                }
+                if (instance.GetComponent<DoghouseController>() == null)
+                {
+                    instance.AddComponent<DoghouseController>();
                 }
             }
             else if (itemId == "silo")
