@@ -76,7 +76,8 @@ namespace FarmASU.Core
         {
             int safeLevel = Mathf.Max(1, level);
             int offset = safeLevel - 1;
-            return 20 + offset * 15 + offset * offset * 5;
+            // Medium-Strategic pacing: Lv1->2: 60, Lv2->3: 135, Lv3->4: 250, Lv4->5: 405, Lv5->6: 600 (total 1,450 XP)
+            return 60 + offset * 55 + offset * offset * 20;
         }
 
         public static int CalculateMaxSoilPlots(int level)
@@ -88,7 +89,7 @@ namespace FarmASU.Core
         public static int CalculateLevelUpGoldBonus(int newLevel)
         {
             int safeLevel = Mathf.Max(2, newLevel);
-            return safeLevel * 50;
+            return safeLevel * 35;
         }
 
         public static FarmLevelRewardInfo GetLevelRewardInfo(int newLevel)
