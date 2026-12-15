@@ -142,13 +142,13 @@ namespace FarmASU.Environment
                         shadowTint: new Color(0.50f, 0.59f, 0.43f, 1f));
                     ConfigureParticles(
                         enabled: true,
-                        rate: 10f,
-                        colorA: new Color(1.0f, 0.86f, 0.90f, 0.85f),
-                        colorB: new Color(1.0f, 0.96f, 0.94f, 0.80f),
-                        sizeMin: 0.08f,
-                        sizeMax: 0.14f,
-                        fallSpeed: 1.1f,
-                        windDrift: 1.4f);
+                        rate: 3.5f,
+                        colorA: new Color(1.0f, 0.86f, 0.90f, 0.78f),
+                        colorB: new Color(1.0f, 0.96f, 0.94f, 0.72f),
+                        sizeMin: 0.06f,
+                        sizeMax: 0.11f,
+                        fallSpeed: 1.0f,
+                        windDrift: 1.2f);
                     break;
 
                 case FarmSeason.Summer:
@@ -170,13 +170,13 @@ namespace FarmASU.Environment
                         shadowTint: new Color(0.56f, 0.45f, 0.34f, 1f));
                     ConfigureParticles(
                         enabled: true,
-                        rate: 18f,
-                        colorA: new Color(0.88f, 0.42f, 0.14f, 0.92f),
-                        colorB: new Color(0.94f, 0.68f, 0.18f, 0.90f),
-                        sizeMin: 0.12f,
-                        sizeMax: 0.22f,
-                        fallSpeed: 1.55f,
-                        windDrift: 2.1f);
+                        rate: 6.5f,
+                        colorA: new Color(0.88f, 0.42f, 0.14f, 0.86f),
+                        colorB: new Color(0.94f, 0.68f, 0.18f, 0.84f),
+                        sizeMin: 0.10f,
+                        sizeMax: 0.17f,
+                        fallSpeed: 1.45f,
+                        windDrift: 1.85f);
                     break;
 
                 case FarmSeason.Winter:
@@ -188,13 +188,13 @@ namespace FarmASU.Environment
                         shadowTint: new Color(0.62f, 0.70f, 0.78f, 1f));
                     ConfigureParticles(
                         enabled: true,
-                        rate: 48f,
-                        colorA: new Color(0.96f, 0.98f, 1.0f, 0.90f),
-                        colorB: new Color(0.86f, 0.92f, 1.0f, 0.82f),
-                        sizeMin: 0.07f,
-                        sizeMax: 0.15f,
-                        fallSpeed: 2.1f,
-                        windDrift: 0.85f);
+                        rate: 18f,
+                        colorA: new Color(0.96f, 0.98f, 1.0f, 0.84f),
+                        colorB: new Color(0.86f, 0.92f, 1.0f, 0.76f),
+                        sizeMin: 0.06f,
+                        sizeMax: 0.12f,
+                        fallSpeed: 1.95f,
+                        windDrift: 0.75f);
                     break;
             }
         }
@@ -228,7 +228,7 @@ namespace FarmASU.Environment
             main.playOnAwake = false;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(6.5f, 9.5f);
-            main.maxParticles = 320;
+            main.maxParticles = 120;
 
             ParticleSystem.ShapeModule shape = _seasonalParticles.shape;
             shape.shapeType = ParticleSystemShapeType.Box;

@@ -30,12 +30,19 @@ namespace FarmASU.Environment
         private float _currentNightFactor = -1f;
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        private static readonly int BaseMapId = Shader.PropertyToID("_BaseMap");
+        private static readonly int MainTexId = Shader.PropertyToID("_MainTex");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         private static readonly int SurfaceId = Shader.PropertyToID("_Surface");
         private static readonly int BlendId = Shader.PropertyToID("_Blend");
+        private static readonly int BlendPreserveSpecId = Shader.PropertyToID("_BlendModePreserveSpecular");
         private static readonly int SrcBlendId = Shader.PropertyToID("_SrcBlend");
         private static readonly int DstBlendId = Shader.PropertyToID("_DstBlend");
+        private static readonly int SrcBlendAlphaId = Shader.PropertyToID("_SrcBlendAlpha");
+        private static readonly int DstBlendAlphaId = Shader.PropertyToID("_DstBlendAlpha");
         private static readonly int ZWriteId = Shader.PropertyToID("_ZWrite");
+        private static readonly int CullId = Shader.PropertyToID("_Cull");
+        private static readonly int AlphaClipId = Shader.PropertyToID("_AlphaClip");
         private static readonly int SmoothnessId = Shader.PropertyToID("_Smoothness");
         private static readonly int MetallicId = Shader.PropertyToID("_Metallic");
         private static readonly int EmissionColorId = Shader.PropertyToID("_EmissionColor");
@@ -122,6 +129,20 @@ namespace FarmASU.Environment
             {
                 if (coops[i] != null) ProcessBuildingRoot(coops[i].gameObject, lightRange: 7.5f, exteriorPorchBias: false);
             }
+
+            // 5. Catch any placed shelter or building registered via RemovableStructure (e.g. Barns, Coops, Mills, Dairy)
+            RemovableStructure[] placed = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < placed.Length; i++)
+            {
+                RemovableStructure rs = placed[i];
+                if (rs == null || string.IsNullOrEmpty(rs.StructureId)) continue;
+                string id = rs.StructureId.ToLowerInvariant();
+                if (id.Contains("barn") || id.Contains("coop") || id.Contains("bakery") || id.Contains("dairy") ||
+                    id.Contains("mill") || id.Contains("shop") || id.Contains("silo"))
+                {
+                    ProcessBuildingRoot(rs.gameObject, lightRange: 11.0f, exteriorPorchBias: false);
+                }
+            }
         }
 
         private void ProcessBuildingRoot(GameObject root, float lightRange, bool exteriorPorchBias)
@@ -150,7 +171,8 @@ namespace FarmASU.Environment
                     Material mat = mats[m];
                     if (mat == null) continue;
 
-                    if (rendererLooksLikeGlass || IsGlassName(mat.name))
+                    bool matIsGlass = IsGlassName(mat.name) || (mats.Length == 1 && rendererLooksLikeGlass && !IsNonGlassName(mat.name));
+                    if (matIsGlass)
                     {
                         ConvertMaterialToTransparentGlass(mat);
                         if (_processedMaterials.Add(mat))
@@ -197,45 +219,68 @@ namespace FarmASU.Environment
             }
         }
 
-        private static bool IsGlassName(string rawName)
+        private static bool IsNonGlassName(string rawName)
         {
             if (string.IsNullOrEmpty(rawName)) return false;
             string lower = rawName.ToLowerInvariant();
+            return lower.Contains("frame") || lower.Contains("cerceve") || lower.Contains("kasa") ||
+                   lower.Contains("mullion") || lower.Contains("trim") || lower.Contains("sill") ||
+                   lower.Contains("wood") || lower.Contains("ahsap") || lower.Contains("govde") ||
+                   lower.Contains("ayak") || lower.Contains("timber") || lower.Contains("plank") ||
+                   lower.Contains("iron") || lower.Contains("shutter") || lower.Contains("panjur") ||
+                   lower.Contains("pervaz") || lower.Contains("stone") || lower.Contains("brick") ||
+                   lower.Contains("roof") || lower.Contains("wall");
+        }
 
-            // Exclude frames, mullions, sills, wood trims
-            if (lower.Contains("frame") || lower.Contains("cerceve") || lower.Contains("kasa") ||
-                lower.Contains("mullion") || lower.Contains("trim") || lower.Contains("sill") ||
-                lower.Contains("wood") || lower.Contains("shutter") || lower.Contains("panjur") ||
-                lower.Contains("pervaz"))
-            {
-                return false;
-            }
-
-            return lower.Contains("glass") || lower.Contains("cam") || lower.Contains("pane") || lower.Contains("window_glass");
+        private static bool IsGlassName(string rawName)
+        {
+            if (string.IsNullOrEmpty(rawName) || IsNonGlassName(rawName)) return false;
+            string lower = rawName.ToLowerInvariant();
+            return lower.Contains("glass") || lower.Contains("cam") || lower.Contains("pane") || lower.Contains("window");
         }
 
         private static void ConvertMaterialToTransparentGlass(Material mat)
         {
             if (mat == null) return;
 
-            // Configure URP Lit / SimpleLit for clean alpha-blended transparent glass
-            if (mat.HasProperty(SurfaceId)) mat.SetFloat(SurfaceId, 1f); // Transparent
-            if (mat.HasProperty(BlendId)) mat.SetFloat(BlendId, 0f);     // Alpha
+            // Ensure URP Lit shader so transparency flags take effect consistently in Unity 6 URP 17
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
+            if (urpLit != null && mat.shader != urpLit)
+            {
+                mat.shader = urpLit;
+            }
+
+            // Clear any opaque albedo texture that could turn the window pane solid/milky
+            if (mat.HasProperty(BaseMapId)) mat.SetTexture(BaseMapId, null);
+            if (mat.HasProperty(MainTexId)) mat.SetTexture(MainTexId, null);
+
+            // Configure clean, crystal-clear double-sided alpha-blended glass
+            if (mat.HasProperty(SurfaceId)) mat.SetFloat(SurfaceId, 1f);             // Transparent
+            if (mat.HasProperty(BlendId)) mat.SetFloat(BlendId, 0f);                 // Alpha
+            if (mat.HasProperty(BlendPreserveSpecId)) mat.SetFloat(BlendPreserveSpecId, 0f);
+            if (mat.HasProperty(AlphaClipId)) mat.SetFloat(AlphaClipId, 0f);
             if (mat.HasProperty(SrcBlendId)) mat.SetFloat(SrcBlendId, (float)BlendMode.SrcAlpha);
             if (mat.HasProperty(DstBlendId)) mat.SetFloat(DstBlendId, (float)BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty(SrcBlendAlphaId)) mat.SetFloat(SrcBlendAlphaId, (float)BlendMode.One);
+            if (mat.HasProperty(DstBlendAlphaId)) mat.SetFloat(DstBlendAlphaId, (float)BlendMode.OneMinusSrcAlpha);
             if (mat.HasProperty(ZWriteId)) mat.SetFloat(ZWriteId, 0f);
+            if (mat.HasProperty(CullId)) mat.SetFloat(CullId, 0f);                   // Double-sided (clear from inside & outside)
 
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
             mat.DisableKeyword("_ALPHATEST_ON");
             mat.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            mat.DisableKeyword("_EMISSION");
+            mat.SetShaderPassEnabled("DepthOnly", false);
+            mat.SetShaderPassEnabled("ShadowCaster", false);
             mat.renderQueue = (int)RenderQueue.Transparent;
 
-            Color clearGlassTint = new Color(0.82f, 0.92f, 0.98f, 0.24f);
+            Color clearGlassTint = new Color(0.84f, 0.94f, 1.0f, 0.13f);
             if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, clearGlassTint);
             if (mat.HasProperty(ColorId)) mat.SetColor(ColorId, clearGlassTint);
-            if (mat.HasProperty(SmoothnessId)) mat.SetFloat(SmoothnessId, 0.92f);
-            if (mat.HasProperty(MetallicId)) mat.SetFloat(MetallicId, 0.08f);
+            if (mat.HasProperty(EmissionColorId)) mat.SetColor(EmissionColorId, Color.black);
+            if (mat.HasProperty(SmoothnessId)) mat.SetFloat(SmoothnessId, 0.86f);
+            if (mat.HasProperty(MetallicId)) mat.SetFloat(MetallicId, 0.04f);
         }
 
         private void UpdateNightGlowIntensity()
@@ -263,23 +308,19 @@ namespace FarmASU.Environment
                 lt.enabled = lightIntensity > 0.02f;
             }
 
-            // 2. Keep glass transparent while giving it a subtle warm interior reflection sheen at night
+            // 2. Keep window glass crystal clear day & night (no opaque yellow emission blocking the view inside!)
             Color glassColor = Color.Lerp(
-                new Color(0.82f, 0.92f, 0.98f, 0.24f),
-                new Color(1.00f, 0.86f, 0.58f, 0.30f),
+                new Color(0.84f, 0.94f, 1.00f, 0.13f),
+                new Color(0.96f, 0.92f, 0.82f, 0.15f),
                 targetNight);
-            Color warmEmission = new Color(0.55f, 0.36f, 0.12f) * targetNight;
 
             for (int i = _glassMaterials.Count - 1; i >= 0; i--)
             {
                 Material mat = _glassMaterials[i];
                 if (mat == null) { _glassMaterials.RemoveAt(i); continue; }
                 if (mat.HasProperty(BaseColorId)) mat.SetColor(BaseColorId, glassColor);
-                if (mat.HasProperty(EmissionColorId))
-                {
-                    if (targetNight > 0.02f) mat.EnableKeyword("_EMISSION");
-                    mat.SetColor(EmissionColorId, warmEmission);
-                }
+                if (mat.HasProperty(ColorId)) mat.SetColor(ColorId, glassColor);
+                if (mat.HasProperty(EmissionColorId)) mat.SetColor(EmissionColorId, Color.black);
             }
         }
     }

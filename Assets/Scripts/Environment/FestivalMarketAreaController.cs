@@ -694,7 +694,7 @@ namespace FarmASU.Environment
             main.gravityModifier = -0.25f;
 
             ParticleSystem.EmissionModule em = ps.emission;
-            em.rateOverTime = rate;
+            em.rateOverTime = Mathf.Max(2f, rate * 0.45f);
 
             ParticleSystem.ShapeModule sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Sphere;
@@ -712,15 +712,15 @@ namespace FarmASU.Environment
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = ps.main;
             main.loop = true;
-            main.maxParticles = 140;
+            main.maxParticles = 45;
             main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 6.0f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.65f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.22f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.90f, 0.42f, 0.92f), new Color(1.0f, 0.66f, 0.28f, 0.85f));
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.16f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.90f, 0.42f, 0.82f), new Color(1.0f, 0.66f, 0.28f, 0.75f));
             main.gravityModifier = -0.06f;
 
             ParticleSystem.EmissionModule em = ps.emission;
-            em.rateOverTime = 24f;
+            em.rateOverTime = 8f;
 
             ParticleSystem.ShapeModule sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Box;
