@@ -45,6 +45,8 @@ namespace FarmASU.Farming.Animals
         [SerializeField] private int _tier = 1;
 
         private GameObject _upgradeSignRoot;
+        private GameObject _herdBellRoot;
+        private static AudioClip s_bellClip;
 
         public AnimalShelterKind Kind => _kind;
         public int Tier => Mathf.Clamp(_tier, 1, MaxTier);
@@ -58,17 +60,20 @@ namespace FarmASU.Farming.Animals
             _kind = kind;
             _tier = Mathf.Clamp(initialTier, 1, MaxTier);
             EnsureUpgradeSignpost();
+            EnsureHerdCallBell();
         }
 
         public void SetTierFromSave(int savedTier)
         {
             _tier = Mathf.Clamp(savedTier, 1, MaxTier);
             EnsureUpgradeSignpost();
+            EnsureHerdCallBell();
         }
 
         private void Start()
         {
             EnsureUpgradeSignpost();
+            EnsureHerdCallBell();
         }
 
         public static int GetCapacityForTier(AnimalShelterKind kind, int tier)
@@ -258,6 +263,88 @@ namespace FarmASU.Farming.Animals
             interactable.Bind(this);
         }
 
+        private void EnsureHerdCallBell()
+        {
+            if (!Application.isPlaying || _herdBellRoot != null) return;
+            Transform existing = transform.Find("ShelterHerdCallBell");
+            if (existing != null)
+            {
+                _herdBellRoot = existing.gameObject;
+                return;
+            }
+
+            // Place the call bell neatly on the front-left corner (opposite the upgrade signpost)
+            Vector3 localPos = _kind == AnimalShelterKind.Coop
+                ? new Vector3(-1.65f, 0f, 1.45f)
+                : new Vector3(-3.15f, 0f, 2.55f);
+
+            GameObject bellRoot = new GameObject("ShelterHerdCallBell");
+            bellRoot.transform.SetParent(transform, false);
+            bellRoot.transform.localPosition = localPos;
+            _herdBellRoot = bellRoot;
+
+            Shader sh = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Material woodMat = new Material(sh) { color = new Color(0.38f, 0.24f, 0.13f, 1f) };
+            Material brassMat = new Material(sh) { color = new Color(0.86f, 0.68f, 0.24f, 1f) };
+            if (brassMat.HasProperty("_Metallic")) brassMat.SetFloat("_Metallic", 0.72f);
+            if (brassMat.HasProperty("_Smoothness")) brassMat.SetFloat("_Smoothness", 0.68f);
+
+            GameObject post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            post.name = "BellPost";
+            post.transform.SetParent(bellRoot.transform, false);
+            post.transform.localPosition = new Vector3(0f, 0.72f, 0f);
+            post.transform.localScale = new Vector3(0.11f, 1.44f, 0.11f);
+            post.GetComponent<Renderer>().sharedMaterial = woodMat;
+            Destroy(post.GetComponent<Collider>());
+
+            GameObject arm = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            arm.name = "BellArm";
+            arm.transform.SetParent(bellRoot.transform, false);
+            arm.transform.localPosition = new Vector3(0.18f, 1.38f, 0f);
+            arm.transform.localScale = new Vector3(0.42f, 0.08f, 0.08f);
+            arm.GetComponent<Renderer>().sharedMaterial = woodMat;
+            Destroy(arm.GetComponent<Collider>());
+
+            GameObject bell = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            bell.name = "BrassBell";
+            bell.transform.SetParent(bellRoot.transform, false);
+            bell.transform.localPosition = new Vector3(0.30f, 1.20f, 0f);
+            bell.transform.localScale = new Vector3(0.22f, 0.14f, 0.22f);
+            bell.GetComponent<Renderer>().sharedMaterial = brassMat;
+            Destroy(bell.GetComponent<Collider>());
+
+            BoxCollider trigger = bellRoot.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.center = new Vector3(0.1f, 0.85f, 0f);
+            trigger.size = new Vector3(1.15f, 1.6f, 1.15f);
+
+            ShelterHerdBellInteractable bellInteractable = bellRoot.AddComponent<ShelterHerdBellInteractable>();
+            bellInteractable.Bind(this, bell.transform);
+        }
+
+        public static void PlayFarmBellSound(Vector3 worldPos)
+        {
+            if (s_bellClip == null)
+            {
+                const int sr = 22050;
+                const float dur = 1.15f;
+                int samples = Mathf.RoundToInt(sr * dur);
+                float[] data = new float[samples];
+                for (int i = 0; i < samples; i++)
+                {
+                    float t = i / (float)sr;
+                    float env = Mathf.Exp(-t * 4.2f) * Mathf.Clamp01(t * 140f);
+                    float s = Mathf.Sin(2f * Mathf.PI * 660f * t) * 0.55f
+                            + Mathf.Sin(2f * Mathf.PI * 1320f * t) * 0.25f
+                            + Mathf.Sin(2f * Mathf.PI * 1995f * t) * 0.14f;
+                    data[i] = Mathf.Clamp(s * env * 0.6f, -1f, 1f);
+                }
+                s_bellClip = AudioClip.Create("FarmShelterBrassBell", samples, 1, sr, false);
+                s_bellClip.SetData(data, 0);
+            }
+            AudioSource.PlayClipAtPoint(s_bellClip, worldPos, 0.72f);
+        }
+
         private static int CountCombined(InventoryController inv, FarmStorageManager storage, string itemId)
         {
             int total = 0;
@@ -316,6 +403,104 @@ namespace FarmASU.Farming.Animals
         public void Interact(GameObject interactor)
         {
             _shelter?.TryUpgrade();
+        }
+    }
+
+    public class ShelterHerdBellInteractable : MonoBehaviour, IInteractable
+    {
+        private AnimalShelterCapacity _shelter;
+        private Transform _bellVisual;
+        private float _ringTimer;
+
+        public void Bind(AnimalShelterCapacity shelter, Transform bellVisual)
+        {
+            _shelter = shelter;
+            _bellVisual = bellVisual;
+        }
+
+        private void Update()
+        {
+            if (_ringTimer > 0f && _bellVisual != null)
+            {
+                _ringTimer = Mathf.Max(0f, _ringTimer - Time.deltaTime);
+                float swing = Mathf.Sin(_ringTimer * 28f) * 26f * (_ringTimer / 0.85f);
+                _bellVisual.localRotation = Quaternion.Euler(0f, 0f, swing);
+            }
+        }
+
+        private bool ShouldCallInside()
+        {
+            if (_shelter == null) return true;
+            if (_shelter.Kind == AnimalShelterKind.Barn)
+            {
+                CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < cows.Length; i++)
+                {
+                    if (cows[i] != null && !cows[i].IsInsideBarn && !cows[i].IsMovingToBarn) return true;
+                }
+                return false;
+            }
+            else
+            {
+                ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < chickens.Length; i++)
+                {
+                    if (chickens[i] != null && !chickens[i].IsShelteredInsideCoop) return true;
+                }
+                return false;
+            }
+        }
+
+        public string InteractionPrompt
+        {
+            get
+            {
+                if (_shelter == null) return "Çiftlik Çanı";
+                bool callIn = ShouldCallInside();
+                if (_shelter.Kind == AnimalShelterKind.Barn)
+                {
+                    return callIn ? "Ahır Çanı — Tüm Hayvanları İçeri Çağır" : "Ahır Çanı — Hayvanları Otlak Alanına Sal";
+                }
+                return callIn ? "Kümes Çanı — Tavukları Kümese Çağır" : "Kümes Çanı — Tavukları Bahçeye Sal";
+            }
+        }
+
+        public bool CanInteract(GameObject interactor) => _shelter != null;
+
+        public void Interact(GameObject interactor)
+        {
+            if (_shelter == null) return;
+
+            _ringTimer = 0.85f;
+            AnimalShelterCapacity.PlayFarmBellSound(transform.position);
+
+            bool callIn = ShouldCallInside();
+            if (_shelter.Kind == AnimalShelterKind.Barn)
+            {
+                CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < cows.Length; i++)
+                {
+                    if (cows[i] == null) continue;
+                    if (callIn)
+                    {
+                        if (!cows[i].IsInsideBarn && !cows[i].IsMovingToBarn) cows[i].CommandSendToBarn(silent: true);
+                    }
+                    else
+                    {
+                        if (cows[i].IsInsideBarn) cows[i].CommandExitBarn();
+                    }
+                }
+            }
+            else
+            {
+                ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                for (int i = 0; i < chickens.Length; i++)
+                {
+                    if (chickens[i] == null) continue;
+                    if (callIn) chickens[i].CommandCallToCoop();
+                    else chickens[i].CommandReleaseToYard();
+                }
+            }
         }
     }
 }

@@ -181,13 +181,13 @@ namespace FarmASU.Farming.Animals
         /// <summary>
         /// Commands an outdoor (or aisle-standing) cow to walk to the nearest Animal Barn and enter an OPEN stall.
         /// </summary>
-        public bool CommandSendToBarn()
+        public bool CommandSendToBarn(bool silent = false)
         {
             ResolveComponents();
             AnimalBarnController barn = AnimalBarnController.FindNearestBarn(transform.position, 80f);
             if (barn == null)
             {
-                ToastNotificationUI.Show("Yakında Hayvan Ahırı bulunamadı! Önce bir Hayvan Ahırı yerleştir.", ToastType.Warning);
+                if (!silent) ToastNotificationUI.Show("Yakında Hayvan Ahırı bulunamadı! Önce bir Hayvan Ahırı yerleştir.", ToastType.Warning);
                 return false;
             }
 
@@ -200,7 +200,7 @@ namespace FarmASU.Farming.Animals
             if (barn.IsPointInsideBarn(transform.position))
             {
                 // Already inside the barn aisle -> immediately look for an open stall gate!
-                TryEnterAnOpenStallOrWait(showToast: true);
+                TryEnterAnOpenStallOrWait(showToast: !silent);
                 return true;
             }
 
@@ -208,10 +208,13 @@ namespace FarmASU.Farming.Animals
             _stateTimer = 45f;
             _leaveBarnForPasture = false;
             if (!_isSheep) GetComponent<CowVoice>()?.PlayMoo();
-            bool ready = _milkPen != null && _milkPen.ReadyCount > 0;
-            ToastNotificationUI.Show(
-                ready ? $"{ProductDisplayName} hazır. {AnimalNoun} ahıra giriyor." : $"{AnimalNoun} ahıra doğru yürüyor...",
-                ToastType.Info);
+            if (!silent)
+            {
+                bool ready = _milkPen != null && _milkPen.ReadyCount > 0;
+                ToastNotificationUI.Show(
+                    ready ? $"{ProductDisplayName} hazır. {AnimalNoun} ahıra giriyor." : $"{AnimalNoun} ahıra doğru yürüyor...",
+                    ToastType.Info);
+            }
             return true;
         }
 

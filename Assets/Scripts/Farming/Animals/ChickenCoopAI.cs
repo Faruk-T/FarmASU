@@ -54,6 +54,42 @@ namespace FarmASU.Farming.Animals
 
         public ChickenCoopController PairedCoop => _pairedCoop;
 
+        public bool IsShelteredInsideCoop
+        {
+            get
+            {
+                if (_state == CoopBehaviorState.DayInsideCoop ||
+                    _state == CoopBehaviorState.WalkInsideCoop ||
+                    _state == CoopBehaviorState.HopToPerch ||
+                    _state == CoopBehaviorState.RoostingOnPerch)
+                {
+                    return true;
+                }
+                return _pairedCoop != null && _pairedCoop.IsPointInsideCoop(transform.position);
+            }
+        }
+
+        public void CommandCallToCoop()
+        {
+            if (_pairedCoop == null) TryPairWithNearestCoop();
+            if (_pairedCoop == null) return;
+            _pairedCoop.SetDoorOpen(true);
+            if (!IsShelteredInsideCoop)
+            {
+                BeginGoToRoost();
+            }
+        }
+
+        public void CommandReleaseToYard()
+        {
+            if (_pairedCoop == null) return;
+            _pairedCoop.SetDoorOpen(true);
+            if (_state == CoopBehaviorState.RoostingOnPerch || _state == CoopBehaviorState.HopToPerch || _state == CoopBehaviorState.DayInsideCoop)
+            {
+                BeginExitToYard();
+            }
+        }
+
         private void Awake()
         {
             _wanderer = GetComponent<FarmAnimalWanderer>();
