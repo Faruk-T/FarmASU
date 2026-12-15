@@ -1,8 +1,13 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.Inventory;
+using FarmASU.Player;
 using FarmASU.UI;
+using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace FarmASU.Farming.Animals
 {
@@ -475,32 +480,324 @@ namespace FarmASU.Farming.Animals
             AnimalShelterCapacity.PlayFarmBellSound(transform.position);
 
             bool callIn = ShouldCallInside();
-            if (_shelter.Kind == AnimalShelterKind.Barn)
+            if (callIn)
             {
-                CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                for (int i = 0; i < cows.Length; i++)
-                {
-                    if (cows[i] == null) continue;
-                    if (callIn)
-                    {
-                        if (!cows[i].IsInsideBarn && !cows[i].IsMovingToBarn) cows[i].CommandSendToBarn(silent: true);
-                    }
-                    else
-                    {
-                        if (cows[i].IsInsideBarn) cows[i].CommandExitBarn();
-                    }
-                }
+                if (_shelter.Kind == AnimalShelterKind.Barn) HerdAllBarnAnimals(callIn: true);
+                else HerdAllCoopAnimals(callIn: true);
             }
             else
             {
-                ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-                for (int i = 0; i < chickens.Length; i++)
+                if (_shelter.Kind == AnimalShelterKind.Barn) HerdAllBarnAnimals(callIn: false);
+                else HerdAllCoopAnimals(callIn: false);
+            }
+        }
+
+        public static bool HasAnyOutdoorBarnAnimal()
+        {
+            CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < cows.Length; i++)
+            {
+                if (cows[i] != null && !cows[i].IsInsideBarn && !cows[i].IsMovingToBarn) return true;
+            }
+            return false;
+        }
+
+        public static bool HasAnyOutdoorCoopAnimal()
+        {
+            ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < chickens.Length; i++)
+            {
+                if (chickens[i] != null && !chickens[i].IsShelteredInsideCoop) return true;
+            }
+            return false;
+        }
+
+        public static void HerdAllBarnAnimals(bool callIn)
+        {
+            CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < cows.Length; i++)
+            {
+                if (cows[i] == null) continue;
+                if (callIn)
                 {
-                    if (chickens[i] == null) continue;
-                    if (callIn) chickens[i].CommandCallToCoop();
-                    else chickens[i].CommandReleaseToYard();
+                    if (!cows[i].IsInsideBarn && !cows[i].IsMovingToBarn) cows[i].CommandSendToBarn(silent: true);
+                }
+                else
+                {
+                    if (cows[i].IsInsideBarn) cows[i].CommandExitBarn();
                 }
             }
+        }
+
+        public static void HerdAllCoopAnimals(bool callIn)
+        {
+            ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < chickens.Length; i++)
+            {
+                if (chickens[i] == null) continue;
+                if (callIn) chickens[i].CommandCallToCoop();
+                else chickens[i].CommandReleaseToYard();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Direct single-key [H] herd call prompt whenever the player walks near ANY Animal Barn or Chicken Coop.
+    /// Eliminates hunting for a small corner post — just walk near the Barn/Coop and tap [H]!
+    /// </summary>
+    public class ShelterProximityHerdController : MonoBehaviour
+    {
+        public static ShelterProximityHerdController Instance { get; private set; }
+
+        private GameObject _promptRoot;
+        private TextMeshProUGUI _promptText;
+        private Transform _playerTransform;
+        private float _nextScanTime;
+        private float _nextShelterEnsureTime;
+
+        private bool _nearShelter;
+        private AnimalShelterKind _nearKind;
+        private Vector3 _nearShelterPos;
+
+        public static ShelterProximityHerdController EnsureInstance()
+        {
+            if (Instance != null) return Instance;
+
+            ShelterProximityHerdController existing = FindAnyObjectByType<ShelterProximityHerdController>(FindObjectsInactive.Include);
+            if (existing != null)
+            {
+                Instance = existing;
+                return existing;
+            }
+
+            GameObject go = new GameObject("[ShelterProximityHerdController]");
+            Instance = go.AddComponent<ShelterProximityHerdController>();
+            return Instance;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(gameObject);
+                return;
+            }
+
+            Instance = this;
+            BuildPromptUI();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void Update()
+        {
+            if (!Application.isPlaying) return;
+
+            if (Time.unscaledTime >= _nextShelterEnsureTime)
+            {
+                _nextShelterEnsureTime = Time.unscaledTime + 3.0f;
+                EnsureAllSheltersHaveCapacityComponent();
+            }
+
+            bool blocked = (UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen) ||
+                           FarmTruckVehicleController.IsPlayerDrivingAnyTruck;
+            if (blocked)
+            {
+                SetPromptVisible(false);
+                return;
+            }
+
+            if (Time.unscaledTime >= _nextScanTime)
+            {
+                _nextScanTime = Time.unscaledTime + 0.25f;
+                RefreshNearestShelter();
+            }
+
+            if (!_nearShelter)
+            {
+                SetPromptVisible(false);
+                return;
+            }
+
+            bool hasAnyAnimals = _nearKind == AnimalShelterKind.Barn
+                ? FindAnyObjectByType<CowBarnAI>(FindObjectsInactive.Exclude) != null
+                : FindAnyObjectByType<ChickenCoopAI>(FindObjectsInactive.Exclude) != null;
+
+            if (!hasAnyAnimals)
+            {
+                SetPromptVisible(false);
+                return;
+            }
+
+            bool callIn = _nearKind == AnimalShelterKind.Barn
+                ? ShelterHerdBellInteractable.HasAnyOutdoorBarnAnimal()
+                : ShelterHerdBellInteractable.HasAnyOutdoorCoopAnimal();
+
+            if (_promptText != null)
+            {
+                if (_nearKind == AnimalShelterKind.Barn)
+                {
+                    _promptText.text = callIn
+                        ? "[H] Tüm Hayvanları Ahıra Çağır"
+                        : "[H] Hayvanları Otlak Alanına Sal";
+                }
+                else
+                {
+                    _promptText.text = callIn
+                        ? "[H] Tüm Tavukları Kümese Çağır"
+                        : "[H] Tavukları Bahçeye Sal";
+                }
+            }
+            SetPromptVisible(true);
+
+            if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
+            {
+                AnimalShelterCapacity.PlayFarmBellSound(_nearShelterPos);
+                if (_nearKind == AnimalShelterKind.Barn)
+                {
+                    ShelterHerdBellInteractable.HerdAllBarnAnimals(callIn);
+                }
+                else
+                {
+                    ShelterHerdBellInteractable.HerdAllCoopAnimals(callIn);
+                }
+            }
+        }
+
+        private static void EnsureAllSheltersHaveCapacityComponent()
+        {
+            AnimalBarnController[] barns = FindObjectsByType<AnimalBarnController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < barns.Length; i++)
+            {
+                if (barns[i] != null && barns[i].GetComponent<AnimalShelterCapacity>() == null)
+                {
+                    AnimalShelterCapacity cap = barns[i].gameObject.AddComponent<AnimalShelterCapacity>();
+                    cap.Configure(AnimalShelterKind.Barn, 1);
+                }
+            }
+
+            ChickenCoopController[] coops = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < coops.Length; i++)
+            {
+                if (coops[i] != null && coops[i].GetComponent<AnimalShelterCapacity>() == null)
+                {
+                    AnimalShelterCapacity cap = coops[i].gameObject.AddComponent<AnimalShelterCapacity>();
+                    cap.Configure(AnimalShelterKind.Coop, 1);
+                }
+            }
+        }
+
+        private void RefreshNearestShelter()
+        {
+            if (_playerTransform == null)
+            {
+                PlayerController pc = FindAnyObjectByType<PlayerController>();
+                if (pc != null) _playerTransform = pc.transform;
+            }
+            if (_playerTransform == null)
+            {
+                _nearShelter = false;
+                return;
+            }
+
+            Vector3 pPos = _playerTransform.position;
+            float bestDistSq = 9.0f * 9.0f;
+            bool found = false;
+            AnimalShelterKind bestKind = AnimalShelterKind.Barn;
+            Vector3 bestPos = Vector3.zero;
+
+            AnimalBarnController[] barns = FindObjectsByType<AnimalBarnController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < barns.Length; i++)
+            {
+                if (barns[i] == null) continue;
+                float dSq = (barns[i].transform.position - pPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestKind = AnimalShelterKind.Barn;
+                    bestPos = barns[i].transform.position;
+                    found = true;
+                }
+            }
+
+            ChickenCoopController[] coops = FindObjectsByType<ChickenCoopController>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < coops.Length; i++)
+            {
+                if (coops[i] == null) continue;
+                float dSq = (coops[i].transform.position - pPos).sqrMagnitude;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    bestKind = AnimalShelterKind.Coop;
+                    bestPos = coops[i].transform.position;
+                    found = true;
+                }
+            }
+
+            _nearShelter = found;
+            _nearKind = bestKind;
+            _nearShelterPos = bestPos;
+        }
+
+        private void SetPromptVisible(bool visible)
+        {
+            if (_promptRoot != null && _promptRoot.activeSelf != visible)
+            {
+                _promptRoot.SetActive(visible);
+            }
+        }
+
+        private void BuildPromptUI()
+        {
+            GameObject canvasGo = new GameObject("ShelterQuickCallCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+            canvasGo.transform.SetParent(transform, false);
+            Canvas c = canvasGo.GetComponent<Canvas>();
+            c.renderMode = RenderMode.ScreenSpaceOverlay;
+            c.sortingOrder = 55;
+
+            CanvasScaler scaler = canvasGo.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            GameObject pill = new GameObject("QuickCallPill", typeof(RectTransform), typeof(Image));
+            pill.transform.SetParent(canvasGo.transform, false);
+            _promptRoot = pill;
+
+            RectTransform rt = pill.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0f);
+            rt.anchorMax = new Vector2(0.5f, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.anchoredPosition = new Vector2(0f, 162f);
+            rt.sizeDelta = new Vector2(360f, 38f);
+
+            Image bg = pill.GetComponent<Image>();
+            bg.color = new Color32(42, 28, 17, 232);
+            bg.raycastTarget = false;
+
+            Outline ol = pill.AddComponent<Outline>();
+            ol.effectColor = new Color32(196, 146, 68, 240);
+            ol.effectDistance = new Vector2(1.5f, -1.5f);
+
+            GameObject txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(pill.transform, false);
+            RectTransform tr = txtGo.GetComponent<RectTransform>();
+            tr.anchorMin = Vector2.zero;
+            tr.anchorMax = Vector2.one;
+            tr.offsetMin = new Vector2(10f, 2f);
+            tr.offsetMax = new Vector2(-10f, -2f);
+
+            _promptText = txtGo.GetComponent<TextMeshProUGUI>();
+            _promptText.alignment = TextAlignmentOptions.Center;
+            _promptText.fontSize = 16f;
+            _promptText.fontStyle = FontStyles.Bold;
+            _promptText.color = new Color32(255, 242, 206, 255);
+            _promptText.raycastTarget = false;
+
+            pill.SetActive(false);
         }
     }
 }
