@@ -66,6 +66,8 @@ namespace FarmASU.Core
             ValleyWildlifeController.EnsureInstance();
             ValleyRoadsidePropsController.EnsureInstance();
             AmbientVillagerStrollController.EnsureInstance();
+            NightWolfRaidController.EnsureInstance();
+            WolfMorningCinematicAndReportUI.EnsureCreated();
             MapAndVillageShortcutButtons.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();

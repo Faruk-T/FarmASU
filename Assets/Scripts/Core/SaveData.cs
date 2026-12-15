@@ -147,6 +147,7 @@ namespace FarmASU.Core
         public bool HasSavedEnergy = false;
         public float SavedPlayerEnergy = 100f;
         public ShelterTierSaveData[] ShelterTiers = Array.Empty<ShelterTierSaveData>();
+        public WolfInjurySaveData[] WolfInjuries = Array.Empty<WolfInjurySaveData>();
     }
 
     [Serializable]
@@ -279,5 +280,12 @@ namespace FarmASU.Core
     {
         public Vector3 Position;
         public int Tier = 1;
+    }
+
+    [Serializable]
+    public class WolfInjurySaveData
+    {
+        public Vector3 Position;
+        public int StressedUntilDay = 0;
     }
 }

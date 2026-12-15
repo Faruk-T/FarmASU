@@ -466,6 +466,19 @@ namespace FarmASU.Core
                 }
                 saveData.World.ShelterTiers = savedTiers.ToArray();
 
+                AnimalWolfVulnerability[] injuredList = FindObjectsByType<AnimalWolfVulnerability>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<WolfInjurySaveData> savedInjuries = new List<WolfInjurySaveData>(injuredList.Length);
+                for (int i = 0; i < injuredList.Length; i++)
+                {
+                    if (injuredList[i] == null || !injuredList[i].IsInjured) continue;
+                    savedInjuries.Add(new WolfInjurySaveData
+                    {
+                        Position = injuredList[i].transform.position,
+                        StressedUntilDay = injuredList[i].StressedUntilDay
+                    });
+                }
+                saveData.World.WolfInjuries = savedInjuries.ToArray();
+
                 bool carRepaired = FarmTruckVehicleController.ActiveTruck != null ||
                                    (RuinedCarInteractable.ActiveInstance != null && RuinedCarInteractable.ActiveInstance.IsRepaired);
                 saveData.World.RuinedCarRepaired = carRepaired;
@@ -678,6 +691,7 @@ namespace FarmASU.Core
                     RestorePlacedAnimalPenStates(saveData.World.PlacedAnimalPens, offlineSeconds);
                     RestoreCompostBarrelStates(saveData.World.CompostBarrels);
                     RestoreShelterTiers(saveData.World.ShelterTiers);
+                    RestoreWolfInjuries(saveData.World.WolfInjuries);
 
                     PlayerEnergyManager energyMgr = PlayerEnergyManager.EnsureInstance();
                     if (energyMgr != null)
@@ -935,6 +949,40 @@ namespace FarmASU.Core
                 if (best != null)
                 {
                     best.SetTierFromSave(s.Tier);
+                }
+            }
+        }
+
+        private static void RestoreWolfInjuries(WolfInjurySaveData[] savedInjuries)
+        {
+            if (savedInjuries == null || savedInjuries.Length == 0) return;
+
+            List<GameObject> animals = new List<GameObject>(16);
+            CowBarnAI[] cows = FindObjectsByType<CowBarnAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < cows.Length; i++) if (cows[i] != null) animals.Add(cows[i].gameObject);
+            ChickenCoopAI[] chickens = FindObjectsByType<ChickenCoopAI>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < chickens.Length; i++) if (chickens[i] != null) animals.Add(chickens[i].gameObject);
+
+            for (int i = 0; i < savedInjuries.Length; i++)
+            {
+                WolfInjurySaveData s = savedInjuries[i];
+                if (s == null || s.StressedUntilDay <= 0) continue;
+
+                GameObject best = null;
+                float bestDistSq = 3.0f * 3.0f;
+                for (int j = 0; j < animals.Count; j++)
+                {
+                    float dSq = (animals[j].transform.position - s.Position).sqrMagnitude;
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        best = animals[j];
+                    }
+                }
+
+                if (best != null)
+                {
+                    AnimalWolfVulnerability.EnsureOn(best).SetStressedUntilDayFromSave(s.StressedUntilDay);
                 }
             }
         }
