@@ -144,6 +144,9 @@ namespace FarmASU.Core
         public ChickenCoopSaveData[] ChickenCoops = Array.Empty<ChickenCoopSaveData>();
         public PlacedAnimalPenSaveData[] PlacedAnimalPens = Array.Empty<PlacedAnimalPenSaveData>();
         public CompostBarrelSaveData[] CompostBarrels = Array.Empty<CompostBarrelSaveData>();
+        public bool HasSavedEnergy = false;
+        public float SavedPlayerEnergy = 100f;
+        public ShelterTierSaveData[] ShelterTiers = Array.Empty<ShelterTierSaveData>();
     }
 
     [Serializable]
@@ -269,5 +272,12 @@ namespace FarmASU.Core
     {
         public Vector3 Position;
         public float CurrentFill = 0f;
+    }
+
+    [Serializable]
+    public class ShelterTierSaveData
+    {
+        public Vector3 Position;
+        public int Tier = 1;
     }
 }

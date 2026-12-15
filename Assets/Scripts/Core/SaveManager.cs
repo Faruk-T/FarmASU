@@ -445,6 +445,27 @@ namespace FarmASU.Core
                 }
                 saveData.World.CompostBarrels = savedBarrels.ToArray();
 
+                // 7f. Player Energy & Animal Shelter Upgrade Tiers (Coop/Barn Tier 1-3)
+                PlayerEnergyManager energyMgr = PlayerEnergyManager.Instance;
+                if (energyMgr != null)
+                {
+                    saveData.World.HasSavedEnergy = true;
+                    saveData.World.SavedPlayerEnergy = energyMgr.CurrentEnergy;
+                }
+
+                AnimalShelterCapacity[] shelterCaps = FindObjectsByType<AnimalShelterCapacity>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+                List<ShelterTierSaveData> savedTiers = new List<ShelterTierSaveData>(shelterCaps.Length);
+                for (int i = 0; i < shelterCaps.Length; i++)
+                {
+                    if (shelterCaps[i] == null) continue;
+                    savedTiers.Add(new ShelterTierSaveData
+                    {
+                        Position = shelterCaps[i].transform.position,
+                        Tier = shelterCaps[i].Tier
+                    });
+                }
+                saveData.World.ShelterTiers = savedTiers.ToArray();
+
                 bool carRepaired = FarmTruckVehicleController.ActiveTruck != null ||
                                    (RuinedCarInteractable.ActiveInstance != null && RuinedCarInteractable.ActiveInstance.IsRepaired);
                 saveData.World.RuinedCarRepaired = carRepaired;
@@ -656,6 +677,20 @@ namespace FarmASU.Core
                     RestoreChickenCoopStates(saveData.World.ChickenCoops);
                     RestorePlacedAnimalPenStates(saveData.World.PlacedAnimalPens, offlineSeconds);
                     RestoreCompostBarrelStates(saveData.World.CompostBarrels);
+                    RestoreShelterTiers(saveData.World.ShelterTiers);
+
+                    PlayerEnergyManager energyMgr = PlayerEnergyManager.EnsureInstance();
+                    if (energyMgr != null)
+                    {
+                        if (saveData.World.HasSavedEnergy)
+                        {
+                            energyMgr.SetEnergyFromSave(saveData.World.SavedPlayerEnergy);
+                        }
+                        else
+                        {
+                            energyMgr.RestoreFullEnergy(silent: true);
+                        }
+                    }
 
                     // Restore wild trees AFTER all saved buildings are placed so no tree ever spawns inside a structure!
                     LivingWorldNatureSpawner nature = LivingWorldNatureSpawner.EnsureInstance();
@@ -869,6 +904,37 @@ namespace FarmASU.Core
                     {
                         plot.AdvanceGrowth(offlineElapsedSeconds);
                     }
+                }
+            }
+        }
+
+        private static void RestoreShelterTiers(ShelterTierSaveData[] savedTiers)
+        {
+            if (savedTiers == null || savedTiers.Length == 0) return;
+            AnimalShelterCapacity[] live = FindObjectsByType<AnimalShelterCapacity>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            if (live == null || live.Length == 0) return;
+
+            for (int i = 0; i < savedTiers.Length; i++)
+            {
+                ShelterTierSaveData s = savedTiers[i];
+                if (s == null) continue;
+
+                AnimalShelterCapacity best = null;
+                float bestDistSq = 2.5f * 2.5f;
+                for (int j = 0; j < live.Length; j++)
+                {
+                    if (live[j] == null) continue;
+                    float dSq = (live[j].transform.position - s.Position).sqrMagnitude;
+                    if (dSq < bestDistSq)
+                    {
+                        bestDistSq = dSq;
+                        best = live[j];
+                    }
+                }
+
+                if (best != null)
+                {
+                    best.SetTierFromSave(s.Tier);
                 }
             }
         }
