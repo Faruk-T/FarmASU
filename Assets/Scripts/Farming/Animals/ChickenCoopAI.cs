@@ -1,3 +1,4 @@
+using FarmASU.Environment;
 using UnityEngine;
 
 namespace FarmASU.Farming.Animals
@@ -116,6 +117,14 @@ namespace FarmASU.Farming.Animals
                 {
                     EnterDayInsideCoop();
                 }
+                else
+                {
+                    EnterDayForageOutside();
+                }
+            }
+            else
+            {
+                EnterDayForageOutside();
             }
         }
 
@@ -222,12 +231,12 @@ namespace FarmASU.Farming.Animals
                     if (_nextTroughVisitTimer <= 0f)
                     {
                         _nextTroughVisitTimer = Random.Range(24f, 44f);
-                        if (doorOpen && _pairedCoop.HasFeedAndWater && Vector3.Distance(transform.position, _pairedCoop.transform.position) < 12f)
+                        if (doorOpen && _pairedCoop.HasFeedAndWater && Vector3.Distance(transform.position, _pairedCoop.transform.position) < 26f)
                         {
                             _visitingWater = Random.value > 0.5f;
                             SetWanderEnabled(false);
                             _state = CoopBehaviorState.WalkToTrough;
-                            _stateTimer = 10f;
+                            _stateTimer = 24f;
                         }
                     }
                     break;
@@ -466,7 +475,7 @@ namespace FarmASU.Farming.Animals
             else
             {
                 _state = CoopBehaviorState.WalkToCoopDoorNight;
-                _stateTimer = 22f;
+                _stateTimer = 45f;
             }
         }
 
@@ -535,8 +544,24 @@ namespace FarmASU.Farming.Animals
             _animator?.SetForcePecking(false);
             if (_bodyCollider != null) _bodyCollider.enabled = true;
             SetWanderEnabled(true);
-            _wanderer?.Configure(4.6f, 0.78f);
-            _wanderer?.ResetHomeToCurrentPosition();
+
+            if (_wanderer != null)
+            {
+                Vector3 villageCenter = new Vector3(
+                    LandExpansionManager.VillageCenterX,
+                    transform.position.y,
+                    LandExpansionManager.VillageCenterZ);
+                Vector3 anchor = _pairedCoop != null
+                    ? Vector3.Lerp(villageCenter, _pairedCoop.transform.position, 0.35f)
+                    : villageCenter;
+
+                _wanderer.ConfigureFreeVillageRoam(
+                    villageAnchor: anchor,
+                    maxRoamRadius: 19.0f,
+                    minLegDist: 2.8f,
+                    maxLegDist: 8.5f,
+                    moveSpeed: 0.92f);
+            }
         }
 
         private void EnterDayInsideCoop()

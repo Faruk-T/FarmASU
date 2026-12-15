@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FarmASU.Environment;
 using UnityEngine;
 
 namespace FarmASU.Farming.Animals
@@ -16,6 +17,10 @@ namespace FarmASU.Farming.Animals
         [SerializeField] private float _moveSpeed = 0.65f;
         [SerializeField] private float _bobAmplitude = 0.04f;
         [SerializeField] private float _bobFrequency = 5.5f;
+
+        private bool _freeVillageRoam;
+        private float _roamMinLegDist = 3.0f;
+        private float _roamMaxLegDist = 9.5f;
 
         private Vector3 _homeWorldPos;
         private Vector3 _targetWorldPos;
@@ -53,8 +58,39 @@ namespace FarmASU.Farming.Animals
 
         public void Configure(float wanderRadius, float moveSpeed)
         {
+            _freeVillageRoam = false;
             _wanderRadius = Mathf.Max(0.45f, wanderRadius);
             _moveSpeed = Mathf.Max(0.2f, moveSpeed);
+        }
+
+        /// <summary>
+        /// Configures natural free-range village roaming: animals pick random multi-step walking legs
+        /// around the main village area (never camping in front of the barn/coop door) while staying
+        /// within maxRoamRadius of villageAnchor and inside unlocked farm land.
+        /// </summary>
+        public void ConfigureFreeVillageRoam(
+            Vector3 villageAnchor,
+            float maxRoamRadius,
+            float minLegDist,
+            float maxLegDist,
+            float moveSpeed)
+        {
+            _freeVillageRoam = true;
+            _wanderRadius = Mathf.Max(6.0f, maxRoamRadius);
+            _roamMinLegDist = Mathf.Max(1.8f, minLegDist);
+            _roamMaxLegDist = Mathf.Max(_roamMinLegDist + 1.5f, maxLegDist);
+            _moveSpeed = Mathf.Max(0.35f, moveSpeed);
+
+            if (TrySampleWalkableFloorY(transform.position, isInitialSnap: true, out float floorY))
+            {
+                _groundedY = floorY;
+                _hasGroundedY = true;
+                transform.position = new Vector3(transform.position.x, _groundedY, transform.position.z);
+            }
+
+            _homeWorldPos = new Vector3(villageAnchor.x, _groundedY, villageAnchor.z);
+            _targetWorldPos = transform.position;
+            _pauseTimer = Random.Range(0.2f, 0.9f);
         }
 
         public void ResetHomeToCurrentPosition()
@@ -163,9 +199,9 @@ namespace FarmASU.Farming.Animals
             Vector3 toTarget = new Vector3(_targetWorldPos.x - currentXZ.x, 0f, _targetWorldPos.z - currentXZ.z);
             float dist = toTarget.magnitude;
 
-            if (dist < 0.10f)
+            if (dist < 0.14f)
             {
-                _pauseTimer = Random.Range(2.0f, 4.8f);
+                _pauseTimer = _freeVillageRoam ? Random.Range(1.4f, 3.6f) : Random.Range(2.0f, 4.8f);
                 transform.position = currentXZ;
                 return;
             }
@@ -178,11 +214,12 @@ namespace FarmASU.Farming.Animals
             float stepDist = Mathf.Min(dist, _moveSpeed * Time.deltaTime);
             Vector3 nextPos = currentXZ + dirWorld * stepDist;
 
-            // Check look-ahead slightly in front so the cow stops smoothly before touching any wall
+            // Check look-ahead slightly in front so the animal stops smoothly before touching any wall
             Vector3 probePos = currentXZ + dirWorld * Mathf.Max(stepDist, 0.22f);
-            if (!IsPoseClearOfWalls(probePos, nextRot, wallMargin: 0.12f) || !HasSafeFloorAt(probePos, _groundedY))
+            bool blockedByLocked = _freeVillageRoam && LandExpansionManager.IsPositionBlockedByLockedZone(probePos, out _);
+            if (blockedByLocked || !IsPoseClearOfWalls(probePos, nextRot, wallMargin: 0.12f) || !HasSafeFloorAt(probePos, _groundedY))
             {
-                _pauseTimer = Random.Range(1.4f, 3.2f);
+                _pauseTimer = _freeVillageRoam ? Random.Range(0.35f, 0.95f) : Random.Range(1.4f, 3.2f);
                 _targetWorldPos = currentXZ;
                 transform.position = currentXZ;
                 return;
@@ -214,6 +251,73 @@ namespace FarmASU.Farming.Animals
         {
             Vector3 cur = new Vector3(transform.position.x, _groundedY, transform.position.z);
 
+            if (_freeVillageRoam)
+            {
+                Vector3 toHome = new Vector3(_homeWorldPos.x - cur.x, 0f, _homeWorldPos.z - cur.z);
+                float distFromHome = toHome.magnitude;
+
+                for (int attempt = 0; attempt < 18; attempt++)
+                {
+                    float legDist = Random.Range(_roamMinLegDist, _roamMaxLegDist);
+                    float angleRad;
+
+                    // If drifting near the outer edge of the village roam radius, steer gently back toward the village center
+                    if (distFromHome > _wanderRadius * 0.85f && toHome.sqrMagnitude > 0.01f)
+                    {
+                        float homeAngle = Mathf.Atan2(toHome.z, toHome.x);
+                        angleRad = homeAngle + Random.Range(-1.05f, 1.05f);
+                    }
+                    else
+                    {
+                        angleRad = Random.Range(0f, Mathf.PI * 2f);
+                    }
+
+                    Vector3 candidate = new Vector3(
+                        cur.x + Mathf.Cos(angleRad) * legDist,
+                        _groundedY,
+                        cur.z + Mathf.Sin(angleRad) * legDist);
+
+                    // Keep within village roam radius unless currently outside and walking inward
+                    float candHomeDist = Vector2.Distance(
+                        new Vector2(candidate.x, candidate.z),
+                        new Vector2(_homeWorldPos.x, _homeWorldPos.z));
+                    if (candHomeDist > _wanderRadius && candHomeDist >= distFromHome) continue;
+
+                    // Never wander into locked expansion parcels
+                    if (LandExpansionManager.IsPositionBlockedByLockedZone(candidate, out _)) continue;
+
+                    // Stay outdoors while free-roaming (don't accidentally wander inside a barn or coop)
+                    if (IsPointInsideAnyShelter(candidate)) continue;
+
+                    Vector3 diff = candidate - cur;
+                    diff.y = 0f;
+                    float d = diff.magnitude;
+                    if (d < 1.2f) continue;
+
+                    Vector3 dir = diff / d;
+                    Quaternion candRot = Quaternion.LookRotation(dir, Vector3.up);
+
+                    // Sample 3 waypoints along the leg for clean obstacle avoidance around buildings & fences
+                    Vector3 p1 = cur + dir * (d * 0.33f);
+                    Vector3 p2 = cur + dir * (d * 0.66f);
+                    if (IsPoseClearOfWalls(p1, candRot, wallMargin: 0.16f) &&
+                        IsPoseClearOfWalls(p2, candRot, wallMargin: 0.16f) &&
+                        IsPoseClearOfWalls(candidate, candRot, wallMargin: 0.16f) &&
+                        HasSafeFloorAt(p1, _groundedY) &&
+                        HasSafeFloorAt(p2, _groundedY) &&
+                        HasSafeFloorAt(candidate, _groundedY))
+                    {
+                        _targetWorldPos = candidate;
+                        return;
+                    }
+                }
+
+                // Short retry if temporarily hemmed in by a fence/tree
+                _targetWorldPos = cur;
+                _pauseTimer = Random.Range(0.6f, 1.4f);
+                return;
+            }
+
             for (int attempt = 0; attempt < 10; attempt++)
             {
                 Vector2 rnd = Random.insideUnitCircle * _wanderRadius;
@@ -241,6 +345,31 @@ namespace FarmASU.Farming.Animals
             // Tight enclosed stall: stay peacefully in place and wait
             _targetWorldPos = cur;
             _pauseTimer = Random.Range(2.2f, 4.8f);
+        }
+
+        private static bool IsPointInsideAnyShelter(Vector3 worldPos)
+        {
+            var barns = AnimalBarnController.ActiveBarns;
+            for (int i = 0; i < barns.Count; i++)
+            {
+                AnimalBarnController barn = barns[i];
+                if (barn != null && barn.isActiveAndEnabled && barn.IsPointInsideBarn(worldPos))
+                {
+                    return true;
+                }
+            }
+
+            var coops = ChickenCoopController.ActiveCoops;
+            for (int i = 0; i < coops.Count; i++)
+            {
+                ChickenCoopController coop = coops[i];
+                if (coop != null && coop.isActiveAndEnabled && coop.IsPointInsideCoop(worldPos))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool IsPoseClearOfWalls(Vector3 worldFeetPos, Quaternion worldRot, float wallMargin)

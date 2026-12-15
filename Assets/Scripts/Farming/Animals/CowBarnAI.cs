@@ -1,4 +1,5 @@
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -159,6 +160,12 @@ namespace FarmASU.Farming.Animals
                     }
                 }
             }
+            else
+            {
+                // Outdoor free cows & sheep roam naturally around the main village instead of camping at the barn door
+                _targetBarn = barn;
+                ConfigureOutdoorVillageRoam();
+            }
 
             SyncAnimatorGrazingEligibility();
         }
@@ -205,7 +212,7 @@ namespace FarmASU.Farming.Animals
             }
 
             _state = CowState.WalkToBarnRamp;
-            _stateTimer = 45f;
+            _stateTimer = 75f;
             _leaveBarnForPasture = false;
             if (!_isSheep) GetComponent<CowVoice>()?.PlayMoo();
             if (!silent)
@@ -509,9 +516,33 @@ namespace FarmASU.Farming.Animals
             _reservedStallIndex = -1;
             _state = CowState.OutdoorFree;
             SetWanderEnabled(true);
-            _wanderer?.Configure(2.6f, 0.48f);
-            _wanderer?.ResetHomeToCurrentPosition();
+            ConfigureOutdoorVillageRoam();
             SyncAnimatorGrazingEligibility();
+        }
+
+        private void ConfigureOutdoorVillageRoam()
+        {
+            if (_wanderer == null) _wanderer = GetComponent<FarmAnimalWanderer>();
+            if (_wanderer == null) return;
+
+            Vector3 villageCenter = new Vector3(
+                LandExpansionManager.VillageCenterX,
+                transform.position.y,
+                LandExpansionManager.VillageCenterZ);
+
+            // Blend main village center with the animal's barn so cows/sheep stroll freely across the main village
+            // without wandering too far away
+            Vector3 anchor = _targetBarn != null
+                ? Vector3.Lerp(villageCenter, _targetBarn.transform.position, 0.35f)
+                : villageCenter;
+
+            float roamSpeed = _isSheep ? 0.78f : 0.70f;
+            _wanderer.ConfigureFreeVillageRoam(
+                villageAnchor: anchor,
+                maxRoamRadius: 22.0f,
+                minLegDist: 3.5f,
+                maxLegDist: 10.5f,
+                moveSpeed: roamSpeed);
         }
 
         private void SyncAnimatorGrazingEligibility()
