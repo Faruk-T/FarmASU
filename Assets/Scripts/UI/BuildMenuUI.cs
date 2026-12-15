@@ -572,23 +572,26 @@ namespace FarmASU.UI
                 }
 
                 bool unlocked = IsBuildItemUnlocked(def);
-                bool affordable = unlocked && CanAfford(def);
+                string shelterBadge = null;
+                bool missingShelter = unlocked && TryGetMissingAnimalShelterRequirement(def, out _, out shelterBadge);
+                bool canUse = unlocked && !missingShelter;
+                bool affordable = canUse && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
 
                 if (card.IconImage != null)
                 {
-                    card.IconImage.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                    card.IconImage.color = canUse ? Color.white : new Color32(132, 126, 118, 190);
                 }
 
                 if (card.CardBackground != null)
                 {
-                    if (!unlocked) card.CardBackground.color = new Color32(148, 134, 118, 225);
+                    if (!canUse) card.CardBackground.color = new Color32(148, 134, 118, 225);
                     else if (selected) card.CardBackground.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) card.CardBackground.color = new Color32(215, 195, 175, 210);
                     else card.CardBackground.color = Color.white;
                 }
 
-                if (!unlocked)
+                if (!canUse)
                 {
                     SetCostBadge(card.WoodCostGroup, card.WoodCostText, 0, "x{0}", true);
                     SetCostBadge(card.StoneCostGroup, card.StoneCostText, 0, "x{0}", true);
@@ -596,7 +599,7 @@ namespace FarmASU.UI
                     if (card.GoldCostGroup != null) card.GoldCostGroup.SetActive(true);
                     if (card.GoldCostText != null)
                     {
-                        card.GoldCostText.text = $"Sv.{def.UnlockLevel}";
+                        card.GoldCostText.text = !unlocked ? $"Sv.{def.UnlockLevel}" : shelterBadge;
                         card.GoldCostText.color = new Color32(255, 198, 112, 255);
                     }
                 }
@@ -807,6 +810,73 @@ namespace FarmASU.UI
             return FarmStoryProgression.IsUnlocked(req);
         }
 
+        private bool TryGetMissingAnimalShelterRequirement(BuildItemDef def, out string requiredShelterName, out string shortBadge)
+        {
+            requiredShelterName = null;
+            shortBadge = null;
+            if (def == null || GameTestMode.UnlimitedResources) return false;
+            if (HasPackedStructureItem(def.Id)) return false;
+
+            string requiredShelterId = null;
+            switch (def.Id)
+            {
+                case "farm_chicken":
+                case "farm_rooster":
+                    requiredShelterId = "chicken_coop_custom";
+                    requiredShelterName = "Tavuk Kümesi";
+                    shortBadge = "Önce Kümes";
+                    break;
+                case "farm_cow":
+                case "farm_sheep":
+                    requiredShelterId = "animal_barn_custom";
+                    requiredShelterName = "Hayvan Ahırı";
+                    shortBadge = "Önce Ahır";
+                    break;
+                default:
+                    return false;
+            }
+
+            if (HasPlacedStructureInWorld(requiredShelterId))
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static bool HasPlacedStructureInWorld(string structureId)
+        {
+            if (string.IsNullOrEmpty(structureId)) return false;
+
+            RemovableStructure[] removables = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < removables.Length; i++)
+            {
+                if (removables[i] != null && string.Equals(removables[i].StructureId, structureId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            if (string.Equals(structureId, "chicken_coop_custom", StringComparison.OrdinalIgnoreCase))
+            {
+                if (FindAnyObjectByType<ChickenCoopController>(FindObjectsInactive.Exclude) != null)
+                {
+                    return true;
+                }
+            }
+
+            LivestockShelterInteractable[] shelters = FindObjectsByType<LivestockShelterInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < shelters.Length; i++)
+            {
+                if (shelters[i] != null && string.Equals(shelters[i].StructureId, structureId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         private void SelectBuildItem(BuildItemDef item)
         {
             if (item == null) return;
@@ -814,6 +884,12 @@ namespace FarmASU.UI
             if (!IsBuildItemUnlocked(item))
             {
                 ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(item.DisplayName, item.UnlockLevel), ToastType.Warning);
+                return;
+            }
+
+            if (TryGetMissingAnimalShelterRequirement(item, out string requiredShelterName, out _))
+            {
+                ToastNotificationUI.Show($"{item.DisplayName} almak için önce {requiredShelterName} inşa etmelisin!", ToastType.Warning);
                 return;
             }
 
@@ -1700,6 +1776,15 @@ namespace FarmASU.UI
                 }
             }
 
+            if (TryGetMissingAnimalShelterRequirement(_selectedBuildItem, out string missingShelterName, out _))
+            {
+                if (!silentToast)
+                {
+                    ToastNotificationUI.Show($"{_selectedBuildItem.DisplayName} yerleştirmek için önce {missingShelterName} inşa etmelisin!", ToastType.Warning);
+                }
+                return false;
+            }
+
             if (!CanAfford(_selectedBuildItem))
             {
                 if (!silentToast) ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
@@ -2452,12 +2537,15 @@ namespace FarmASU.UI
                 }
 
                 bool unlocked = IsBuildItemUnlocked(def);
-                bool affordable = unlocked && CanAfford(def);
+                string shelterBadge = null;
+                bool missingShelter = unlocked && TryGetMissingAnimalShelterRequirement(def, out _, out shelterBadge);
+                bool canUse = unlocked && !missingShelter;
+                bool affordable = canUse && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
 
                 if (slot.Icon != null)
                 {
-                    slot.Icon.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                    slot.Icon.color = canUse ? Color.white : new Color32(132, 126, 118, 190);
                 }
 
                 if (slot.CostText != null)
@@ -2465,6 +2553,11 @@ namespace FarmASU.UI
                     if (!unlocked)
                     {
                         slot.CostText.text = $"KİLİTLİ • Sv.{def.UnlockLevel}";
+                        slot.CostText.color = new Color32(255, 198, 112, 255);
+                    }
+                    else if (missingShelter)
+                    {
+                        slot.CostText.text = $"KİLİTLİ • {shelterBadge}";
                         slot.CostText.color = new Color32(255, 198, 112, 255);
                     }
                     else
@@ -2476,7 +2569,7 @@ namespace FarmASU.UI
 
                 if (slot.Background != null)
                 {
-                    if (!unlocked) slot.Background.color = new Color32(148, 134, 118, 225);
+                    if (!canUse) slot.Background.color = new Color32(148, 134, 118, 225);
                     else if (selected) slot.Background.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) slot.Background.color = new Color32(205, 185, 165, 220);
                     else slot.Background.color = Color.white;
@@ -2491,7 +2584,10 @@ namespace FarmASU.UI
                 slot.Button.onClick.AddListener(() =>
                 {
                     SelectBuildItem(captured);
-                    ToastNotificationUI.Show($"{captured.DisplayName} elde — yerleştirmek için sol tıkla!", ToastType.Info, captured.Icon);
+                    if (_selectedBuildItem == captured)
+                    {
+                        ToastNotificationUI.Show($"{captured.DisplayName} elde — yerleştirmek için sol tıkla!", ToastType.Info, captured.Icon);
+                    }
                 });
             }
         }
