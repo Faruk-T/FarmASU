@@ -79,10 +79,16 @@ namespace FarmASU.Environment
             {
                 _spawnedPerimeter = true;
                 SpawnPerimeterNatureRing();
-                CreateAmbientLifeParticles();
-                InteractiveGrassSystem.EnsureInstance();
                 StartCoroutine(EnsureNoStructureOverlapDeferred());
             }
+
+            // Always ensure ambient meadow pollen motes, night fireflies & interactive grass exist even when
+            // LoadGame() or SetupFreshDay1Farm() rebuilt the perimeter before Start() ran!
+            if (_dayMotes == null)
+            {
+                CreateAmbientLifeParticles();
+            }
+            InteractiveGrassSystem.EnsureInstance();
         }
 
         private IEnumerator EnsureNoStructureOverlapDeferred()

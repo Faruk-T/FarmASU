@@ -143,13 +143,11 @@ namespace FarmASU.UI
             }
 
             if (_itemDatabase == null)
+            _itemDatabase = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase(_itemDatabase);
+            if (_itemDatabase == null)
             {
-                _itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
-                if (_itemDatabase == null)
-                {
-                    HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
-                    if (hb != null) _itemDatabase = hb.ItemDatabase;
-                }
+                HotbarController hb = FindAnyObjectByType<HotbarController>(FindObjectsInactive.Include);
+                if (hb != null) _itemDatabase = hb.ItemDatabase;
             }
 
             EnsureFarmingBuyCatalog();
@@ -177,53 +175,7 @@ namespace FarmASU.UI
             {
                 for (int i = 0; i < _rowPool.Length; i++)
                 {
-                    int idx = i;
-                    ShopRowRefs row = _rowPool[i];
-                    if (row == null) continue;
-
-                    if (row.DecrementButton != null)
-                    {
-                        row.DecrementButton.onClick.RemoveAllListeners();
-                        row.DecrementButton.onClick.AddListener(() => StepRowQuantity(idx, -1));
-                    }
-
-                    if (row.IncrementButton != null)
-                    {
-                        row.IncrementButton.onClick.RemoveAllListeners();
-                        row.IncrementButton.onClick.AddListener(() => StepRowQuantity(idx, 1));
-                    }
-
-                    if (row.QuantitySlider != null)
-                    {
-                        row.QuantitySlider.wholeNumbers = true;
-                        row.QuantitySlider.onValueChanged.RemoveAllListeners();
-                        row.QuantitySlider.onValueChanged.AddListener(val => SetRowQuantity(idx, Mathf.RoundToInt(val)));
-
-                        UIScrollRelay relay = row.QuantitySlider.GetComponent<UIScrollRelay>();
-                        if (relay == null)
-                        {
-                            relay = row.QuantitySlider.gameObject.AddComponent<UIScrollRelay>();
-                        }
-
-                        relay.SetTarget(_shopScrollRect);
-                    }
-
-                    if (row.Root != null && _shopScrollRect != null)
-                    {
-                        UIScrollRelay rowRelay = row.Root.GetComponent<UIScrollRelay>();
-                        if (rowRelay == null)
-                        {
-                            rowRelay = row.Root.AddComponent<UIScrollRelay>();
-                        }
-
-                        rowRelay.SetTarget(_shopScrollRect);
-                    }
-
-                    if (row.ActionButton != null)
-                    {
-                        row.ActionButton.onClick.RemoveAllListeners();
-                        row.ActionButton.onClick.AddListener(() => ExecuteRowTransaction(idx));
-                    }
+                    WireRowListeners(i);
                 }
             }
         }
@@ -349,6 +301,7 @@ namespace FarmASU.UI
             });
 
             int count = sorted.Count;
+            EnsureRowPoolCapacity(count);
             for (int i = 0; i < _rowPool.Length; i++)
             {
                 ShopRowRefs row = _rowPool[i];
@@ -373,6 +326,117 @@ namespace FarmASU.UI
             }
         }
 
+        private void WireRowListeners(int idx)
+        {
+            if (_rowPool == null || idx < 0 || idx >= _rowPool.Length) return;
+            ShopRowRefs row = _rowPool[idx];
+            if (row == null) return;
+
+            if (row.DecrementButton != null)
+            {
+                row.DecrementButton.onClick.RemoveAllListeners();
+                row.DecrementButton.onClick.AddListener(() => StepRowQuantity(idx, -1));
+            }
+
+            if (row.IncrementButton != null)
+            {
+                row.IncrementButton.onClick.RemoveAllListeners();
+                row.IncrementButton.onClick.AddListener(() => StepRowQuantity(idx, 1));
+            }
+
+            if (row.QuantitySlider != null)
+            {
+                row.QuantitySlider.wholeNumbers = true;
+                row.QuantitySlider.onValueChanged.RemoveAllListeners();
+                row.QuantitySlider.onValueChanged.AddListener(val => SetRowQuantity(idx, Mathf.RoundToInt(val)));
+
+                UIScrollRelay relay = row.QuantitySlider.GetComponent<UIScrollRelay>();
+                if (relay == null) relay = row.QuantitySlider.gameObject.AddComponent<UIScrollRelay>();
+                relay.SetTarget(_shopScrollRect);
+            }
+
+            if (row.Root != null && _shopScrollRect != null)
+            {
+                UIScrollRelay rowRelay = row.Root.GetComponent<UIScrollRelay>();
+                if (rowRelay == null) rowRelay = row.Root.AddComponent<UIScrollRelay>();
+                rowRelay.SetTarget(_shopScrollRect);
+            }
+
+            if (row.ActionButton != null)
+            {
+                row.ActionButton.onClick.RemoveAllListeners();
+                row.ActionButton.onClick.AddListener(() => ExecuteRowTransaction(idx));
+            }
+        }
+
+        private void EnsureRowPoolCapacity(int needed)
+        {
+            if (_rowPool == null || _rowPool.Length == 0 || needed <= _rowPool.Length) return;
+
+            ShopRowRefs template = null;
+            for (int i = _rowPool.Length - 1; i >= 0; i--)
+            {
+                if (_rowPool[i] != null && _rowPool[i].Root != null)
+                {
+                    template = _rowPool[i];
+                    break;
+                }
+            }
+            if (template == null || template.Root == null) return;
+
+            Transform parent = template.Root.transform.parent;
+            int oldLen = _rowPool.Length;
+            Array.Resize(ref _rowPool, needed);
+
+            for (int i = oldLen; i < needed; i++)
+            {
+                GameObject cloneGo = Instantiate(template.Root, parent, false);
+                cloneGo.name = $"ShopRow_{i}";
+                cloneGo.SetActive(false);
+
+                Transform srcRoot = template.Root.transform;
+                Transform dstRoot = cloneGo.transform;
+                _rowPool[i] = new ShopRowRefs
+                {
+                    Root = cloneGo,
+                    ItemIcon = MapClonedComponent(srcRoot, dstRoot, template.ItemIcon),
+                    ItemNameText = MapClonedComponent(srcRoot, dstRoot, template.ItemNameText),
+                    UnitPriceText = MapClonedComponent(srcRoot, dstRoot, template.UnitPriceText),
+                    TotalPriceText = MapClonedComponent(srcRoot, dstRoot, template.TotalPriceText),
+                    DecrementButton = MapClonedComponent(srcRoot, dstRoot, template.DecrementButton),
+                    IncrementButton = MapClonedComponent(srcRoot, dstRoot, template.IncrementButton),
+                    QuantitySlider = MapClonedComponent(srcRoot, dstRoot, template.QuantitySlider),
+                    MinQtyText = MapClonedComponent(srcRoot, dstRoot, template.MinQtyText),
+                    MaxQtyText = MapClonedComponent(srcRoot, dstRoot, template.MaxQtyText),
+                    ActionButton = MapClonedComponent(srcRoot, dstRoot, template.ActionButton),
+                    ActionButtonText = MapClonedComponent(srcRoot, dstRoot, template.ActionButtonText)
+                };
+                WireRowListeners(i);
+            }
+        }
+
+        private static T MapClonedComponent<T>(Transform srcRoot, Transform dstRoot, T srcComp) where T : Component
+        {
+            if (srcComp == null) return null;
+            if (srcComp.transform == srcRoot) return dstRoot.GetComponent<T>();
+
+            var pathStack = new Stack<string>();
+            Transform cur = srcComp.transform;
+            while (cur != null && cur != srcRoot)
+            {
+                pathStack.Push(cur.name);
+                cur = cur.parent;
+            }
+            if (cur != srcRoot) return null;
+
+            Transform target = dstRoot;
+            while (pathStack.Count > 0 && target != null)
+            {
+                target = target.Find(pathStack.Pop());
+            }
+            return target != null ? target.GetComponent<T>() : null;
+        }
+
         private static int GetMaxBuyQuantity(ItemDefinition item)
         {
             if (item == null) return 1;
@@ -391,6 +455,7 @@ namespace FarmASU.UI
                 _emptySellMessage.SetActive(sellables.Count == 0);
             }
 
+            EnsureRowPoolCapacity(sellables.Count);
             for (int i = 0; i < _rowPool.Length; i++)
             {
                 ShopRowRefs row = _rowPool[i];

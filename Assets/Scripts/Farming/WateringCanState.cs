@@ -44,5 +44,11 @@ namespace FarmASU.Farming
             _currentWater = MaxWater;
             OnWaterChanged?.Invoke(_currentWater, MaxWater);
         }
+
+        public void SetWater(int amount)
+        {
+            _currentWater = Mathf.Clamp(amount, 0, MaxWater);
+            OnWaterChanged?.Invoke(_currentWater, MaxWater);
+        }
     }
 }

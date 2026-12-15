@@ -249,7 +249,7 @@ namespace FarmASU.Farming.Animals
         {
             if (deltaSeconds <= 0f || _animals.Count == 0) return;
 
-            float mult = Mathf.Max(0.1f, GameTestMode.GrowthSpeedMultiplier);
+            // FarmTickManager already scales deltaSeconds by GameTestMode.GrowthSpeedMultiplier
             bool changed = false;
 
             for (int i = 0; i < _animals.Count; i++)
@@ -258,7 +258,7 @@ namespace FarmASU.Farming.Animals
                 if ((AnimalState)slot.State != AnimalState.Producing) continue;
 
                 LivestockSpeciesSpec spec = LivestockCatalog.GetSpec((LivestockSpecies)slot.Species);
-                slot.ElapsedSeconds += deltaSeconds * mult;
+                slot.ElapsedSeconds += deltaSeconds;
                 if (slot.ElapsedSeconds >= spec.ProductionDurationSeconds)
                 {
                     slot.ElapsedSeconds = spec.ProductionDurationSeconds;
@@ -415,11 +415,11 @@ namespace FarmASU.Farming.Animals
                 bool stored = false;
                 if (storage != null)
                 {
-                    stored = storage.TryDeposit(FarmStorageKind.Barn, spec.ProductItemId, 1) > 0;
+                    stored = storage.TryDeposit(FarmStorageKind.Barn, spec.ProductItemId, 1) == 0;
                 }
                 if (!stored && inv != null && prodDef != null)
                 {
-                    stored = inv.TryAddItem(prodDef, 1) < 1;
+                    stored = inv.TryAddItem(prodDef, 1) == 0;
                 }
 
                 if (!stored)
@@ -566,6 +566,27 @@ namespace FarmASU.Farming.Animals
                 BuildStylizedAnimalMesh(animal.transform, species);
             }
 
+            // Strip standalone AI/interactable components from visual-only shelter animals so they never double-register
+            // with ChickenCoopController or open broken CowInteractionMenuUI without a FarmAnimalPen.
+            ChickenCoopAI[] coopAis = animal.GetComponentsInChildren<ChickenCoopAI>(true);
+            for (int c = 0; c < coopAis.Length; c++)
+            {
+                if (Application.isPlaying) Destroy(coopAis[c]);
+                else DestroyImmediate(coopAis[c]);
+            }
+            CowBarnAI[] cowAis = animal.GetComponentsInChildren<CowBarnAI>(true);
+            for (int c = 0; c < cowAis.Length; c++)
+            {
+                if (Application.isPlaying) Destroy(cowAis[c]);
+                else DestroyImmediate(cowAis[c]);
+            }
+            FarmAnimalPen[] pens = animal.GetComponentsInChildren<FarmAnimalPen>(true);
+            for (int c = 0; c < pens.Length; c++)
+            {
+                if (Application.isPlaying) Destroy(pens[c]);
+                else DestroyImmediate(pens[c]);
+            }
+
             FarmAnimalWanderer wander = animal.GetComponent<FarmAnimalWanderer>();
             if (wander == null) wander = animal.AddComponent<FarmAnimalWanderer>();
             wander.Configure(species == LivestockSpecies.Chicken ? 1.8f : 2.6f, species == LivestockSpecies.Chicken ? 0.95f : 0.72f);
@@ -698,7 +719,13 @@ namespace FarmASU.Farming.Animals
 
         private void Update()
         {
-            if (!_isOpen || _activeShelter == null) return;
+            if (!_isOpen) return;
+            if (_activeShelter == null)
+            {
+                if (UIManager.Instance != null) UIManager.Instance.CloseModal(this);
+                else Close();
+                return;
+            }
             _refreshTimer += Time.unscaledDeltaTime;
             if (_refreshTimer >= 0.75f)
             {

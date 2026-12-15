@@ -126,28 +126,9 @@ namespace FarmASU.UI
         /// </summary>
         public static bool IsItemAllowedInUI(ItemDefinition def, FarmStorageKind kind)
         {
-            if (def == null || def.Category == ItemCategory.Tool) return false;
-
-            if (kind == FarmStorageKind.Silo)
-            {
-                return def.Category == ItemCategory.Crop;
-            }
-
-            // Barn (Ambar): disallow raw crops & raw seeds; allow hay/saman, bagged/processed goods, general inventory
-            if (def.Category == ItemCategory.Crop || def.Category == ItemCategory.Seed)
-            {
-                string id = def.Id ?? string.Empty;
-                if (id.IndexOf("hay", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    id.IndexOf("saman", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    id.IndexOf("sack", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    id.IndexOf("bag", StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    return true;
-                }
-                return false;
-            }
-
-            return true;
+            // Keep UI storage rules 100% consistent with FarmStorageManager.CanStoreIn
+            // (Silo: Crop + Seed; Barn: Resource, Feed, AnimalProduct, ProcessedGood, UpgradeMaterial; Tools disallowed).
+            return FarmStorageManager.CanStoreIn(def, kind);
         }
 
         private void Awake()
@@ -476,7 +457,8 @@ namespace FarmASU.UI
 
             Dictionary<string, int> backpackCounts = new Dictionary<string, int>();
             int slotCount = _inventory.SlotCount;
-            for (int i = 0; i < slotCount; i++)
+            // Iterate backward because InventoryState.RemoveItem consumes from the end of the slot array
+            for (int i = slotCount - 1; i >= 0; i--)
             {
                 InventorySlot invSlot = _inventory.GetSlot(i);
                 if (invSlot.IsEmpty) continue;
@@ -684,7 +666,8 @@ namespace FarmASU.UI
 
             int moved = 0;
             int slotCount = _inventory.SlotCount;
-            for (int i = 0; i < slotCount; i++)
+            // Iterate backward because InventoryState.RemoveItem consumes from the end of the slot array
+            for (int i = slotCount - 1; i >= 0; i--)
             {
                 InventorySlot invSlot = _inventory.GetSlot(i);
                 if (invSlot.IsEmpty) continue;

@@ -61,7 +61,7 @@ namespace FarmASU.Farming
             ResolveRefs();
 
             bool modalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
-            bool holdingSoil = !modalOpen && IsHoldingDrySoil();
+            bool holdingSoil = !modalOpen && !FarmTruckVehicleController.IsPlayerDrivingAnyTruck && IsHoldingDrySoil();
 
             if (!holdingSoil)
             {
@@ -79,7 +79,7 @@ namespace FarmASU.Farming
             }
 
             Vector3 snapPos = CalculateSnappedGroundPosition(out Vector3 groundNormal);
-            bool blocked = IsSpotOccupied(snapPos);
+            bool blocked = IsSpotOccupied(snapPos) || LandExpansionManager.IsPositionBlockedByLockedZone(snapPos, out _);
 
             Quaternion surfaceRot = AlignRotationToSurface(groundNormal, 0f);
             _ghostObj.transform.position = snapPos + groundNormal * 0.04f;

@@ -74,25 +74,29 @@ namespace FarmASU.Economy
 
         private static readonly PoolItem[] OrderItemPool =
         {
-            // Chapter 1 (Sv.1): Rich village starter mix (Wheat + Barley, Corn, Bread, Egg, Apple)
+            // Chapter 1 (Sv.1): Wheat only until player unlocks Barley/Corn/Bakery at Sv.2
             new PoolItem("wheat",       "Buğday",        1, 14, 2, 5),
-            new PoolItem("barley",      "Arpa",          1, 16, 2, 4),
-            new PoolItem("corn",        "Mısır",         1, 22, 2, 4),
-            new PoolItem("bread",       "Ekmek",         1, 34, 1, 3),
-            new PoolItem("egg",         "Yumurta",       1, 24, 2, 4),
-            new PoolItem("apple",       "Elma",          1, 22, 2, 4),
 
-            // Chapter 2-3 (Sv.2-3): Bakery Pies, Tomato, Sugarcane & Milk
-            new PoolItem("cornbread",   "Mısır Ekmeği",  2, 72, 1, 2),
-            new PoolItem("apple_pie",   "Elmalı Turta",  2, 118, 1, 2),
-            new PoolItem("tomato",      "Domates",       2, 28, 2, 4),
-            new PoolItem("sugarcane",   "Şeker Kamışı",  3, 24, 2, 4),
-            new PoolItem("cow_milk",    "İnek Sütü",     3, 38, 1, 3),
+            // Chapter 2 (Sv.2): Barley, Corn & Bakery Bread
+            new PoolItem("barley",      "Arpa",          2, 16, 2, 4),
+            new PoolItem("corn",        "Mısır",         2, 22, 2, 4),
+            new PoolItem("bread",       "Ekmek",         2, 34, 1, 3),
 
-            // Chapter 4-5 (Sv.4-5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
-            new PoolItem("cream",       "Krema",         4, 60, 1, 2),
-            new PoolItem("butter",      "Tereyağı",      4, 102, 1, 2),
-            new PoolItem("brown_sugar", "Esmer Şeker",   4, 42, 1, 2),
+            // Chapter 3 (Sv.3): Chicken Coop Eggs, Apple Orchard, Cornbread & Apple Pie
+            new PoolItem("egg",         "Yumurta",       3, 24, 2, 4),
+            new PoolItem("apple",       "Elma",          3, 22, 2, 4),
+            new PoolItem("cornbread",   "Mısır Ekmeği",  3, 72, 1, 2),
+            new PoolItem("apple_pie",   "Elmalı Turta",  3, 118, 1, 2),
+
+            // Chapter 4 (Sv.4): Tomato, Sugarcane & Cow Milk
+            new PoolItem("tomato",      "Domates",       4, 28, 2, 4),
+            new PoolItem("sugarcane",   "Şeker Kamışı",  4, 24, 2, 4),
+            new PoolItem("cow_milk",    "İnek Sütü",     4, 38, 1, 3),
+
+            // Chapter 5 (Sv.5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
+            new PoolItem("cream",       "Krema",         5, 60, 1, 2),
+            new PoolItem("butter",      "Tereyağı",      5, 102, 1, 2),
+            new PoolItem("brown_sugar", "Esmer Şeker",   5, 42, 1, 2),
             new PoolItem("white_sugar", "Beyaz Şeker",   5, 75, 1, 2),
             new PoolItem("cherry",      "Kiraz",         5, 30, 2, 4),
             new PoolItem("cookie",      "Kurabiye",      5, 105, 1, 2),
@@ -273,14 +277,16 @@ namespace FarmASU.Economy
                 }
             }
 
-            // Migrate legacy all-wheat saved boards so existing saves immediately get diverse orders
+            // Migrate legacy all-wheat saved boards (when player is level 2+) without wiping trash cooldowns
             bool allWheatOnly = true;
+            bool hasAnyRequirement = false;
             for (int i = 0; i < _slots.Length; i++)
             {
                 FarmOrderEntry entry = _slots[i];
                 if (entry == null || entry.Requirements == null) continue;
                 for (int r = 0; r < entry.Requirements.Length; r++)
                 {
+                    hasAnyRequirement = true;
                     if (!string.Equals(entry.Requirements[r].ItemId, "wheat", StringComparison.OrdinalIgnoreCase))
                     {
                         allWheatOnly = false;
@@ -290,7 +296,7 @@ namespace FarmASU.Economy
                 if (!allWheatOnly) break;
             }
 
-            if (allWheatOnly)
+            if (hasAnyRequirement && allWheatOnly)
             {
                 for (int i = 1; i < _slots.Length; i++)
                 {

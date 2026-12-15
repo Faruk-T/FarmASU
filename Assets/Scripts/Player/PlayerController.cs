@@ -634,8 +634,9 @@ namespace FarmASU.Player
 
             // 4. Grounding, Jumping and Gravity calculation
             bool isGrounded = _characterController.isGrounded;
-            bool jumpRequested = (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
-                || (_inputActions != null && _inputActions.Player.Dodge.WasPressedThisFrame());
+            bool jumpRequested = !_isInputLocked &&
+                ((Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame)
+                || (_inputActions != null && _inputActions.Player.Dodge.WasPressedThisFrame()));
 
             if (isGrounded)
             {
@@ -657,15 +658,21 @@ namespace FarmASU.Player
                 _verticalVelocity += _gravity * Time.deltaTime;
             }
 
-            // 5. Construct final physical motion
-            Vector3 moveDir = isFirstPerson && targetDirection.sqrMagnitude > 0.001f
-                ? targetDirection.normalized
+            // 5. Construct final physical motion (preserve last move dir during FP deceleration so releasing S/A/D doesn't lunge forward!)
+            if (targetDirection.sqrMagnitude > 0.001f)
+            {
+                _lastMoveDir = targetDirection.normalized;
+            }
+            Vector3 moveDir = isFirstPerson
+                ? (_lastMoveDir.sqrMagnitude > 0.001f ? _lastMoveDir : transform.forward)
                 : transform.forward;
             Vector3 horizontalVelocity = moveDir * _currentSpeed;
             Vector3 motion = (horizontalVelocity * Time.deltaTime) + (Vector3.up * (_verticalVelocity * Time.deltaTime));
 
             _characterController.Move(motion);
         }
+
+        private Vector3 _lastMoveDir = Vector3.forward;
 
         /// <summary>
         /// Exposes current horizontal movement speed for animation or debugging.

@@ -311,14 +311,15 @@ namespace FarmASU.Farming.Animals
             SyncAnimatorGrazingEligibility();
             RunPastureCycle();
 
-            if (_state == CowState.OutdoorFree || _state == CowState.InsideStall)
+            // If our barn was destroyed/packed while inside a stall or walking, return to outdoor free state cleanly!
+            if (_state != CowState.OutdoorFree && (_targetBarn == null || !_targetBarn.isActiveAndEnabled))
             {
+                ReturnToOutdoorFree();
                 return;
             }
 
-            if (_targetBarn == null || !_targetBarn.isActiveAndEnabled)
+            if (_state == CowState.OutdoorFree || _state == CowState.InsideStall)
             {
-                ReturnToOutdoorFree();
                 return;
             }
 

@@ -88,6 +88,9 @@ namespace FarmASU.Core
                 prog.LoadState(1, 0);
             }
 
+            // 2b. Reset persistent Silo & Barn storage (DontDestroyOnLoad) cleanly for a fresh New Game
+            FarmStorageManager.EnsureInstance()?.LoadFullState(1, 1, null, null);
+
             // 3. Starter Day-1 Inventory Hotbar (Hoe, Watering Can, Scythe, 6x Wheat Seed, 4x Extra Soil)
             PopulateDay1Inventory(inventory, itemDatabase);
 
@@ -127,15 +130,7 @@ namespace FarmASU.Core
             }
             if (inventory == null) return;
 
-            if (itemDatabase == null)
-            {
-                itemDatabase = Resources.Load<ItemDatabase>("ItemDatabase");
-                if (itemDatabase == null)
-                {
-                    ItemDatabase[] dbs = Resources.FindObjectsOfTypeAll<ItemDatabase>();
-                    if (dbs != null && dbs.Length > 0) itemDatabase = dbs[0];
-                }
-            }
+            itemDatabase = FruitTreeCatalog.ResolveItemDatabase(itemDatabase);
 
             int slotCount = inventory.SlotCount > 0 ? inventory.SlotCount : InventoryState.DefaultCapacity;
             InventoryState fresh = new InventoryState(slotCount);

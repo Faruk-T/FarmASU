@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Farming;
+using FarmASU.UI;
 using UnityEngine;
 
 namespace FarmASU.Environment
@@ -83,6 +84,14 @@ namespace FarmASU.Environment
         {
             if (_source == null || _source.clip == null) return;
 
+            // Mute birdsong cleanly outside gameplay scenes (e.g. MainMenu)
+            if (TimeManager.Instance == null)
+            {
+                _volume = Mathf.MoveTowards(_volume, 0f, Time.unscaledDeltaTime * 1.2f);
+                _source.volume = _volume;
+                return;
+            }
+
             Transform listener = Listener();
             if (listener == null) return;
 
@@ -97,11 +106,11 @@ namespace FarmASU.Environment
 
             _source.spatialBlend = Mathf.Lerp(0.06f, 0.38f, besideTree);
 
-            int hour = TimeManager.Instance != null ? TimeManager.Instance.Hour : 10;
+            int hour = TimeManager.Instance.Hour;
             bool day = hour >= 6 && hour < 20;
             bool raining = WeatherManager.Instance != null && WeatherManager.Instance.IsRaining;
             float weather = (day ? 1f : 0.28f) * (raining ? 0.62f : 1f);
-            float target = Mathf.Lerp(0.075f, 0.16f, besideTree) * weather;
+            float target = Mathf.Lerp(0.075f, 0.16f, besideTree) * weather * SettingsUI.AmbientVolume;
             _volume = Mathf.MoveTowards(_volume, target, Time.deltaTime * 0.35f);
             _source.volume = _volume;
         }

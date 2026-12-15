@@ -110,12 +110,20 @@ namespace FarmASU.UI
             bool shouldShow = !modalOpen && !buildOpen && (_isShowing || !string.IsNullOrEmpty(_overridePrompt));
 
             // Keep prompt text live-updated when the player switches Hotbar tools while standing near a target
-            if (_isShowing && _detector != null && _detector.CurrentTarget != null)
+            if (_isShowing && _detector != null)
             {
-                string livePrompt = _detector.CurrentTarget.InteractionPrompt;
-                if (!string.IsNullOrEmpty(livePrompt))
+                IInteractable liveTarget = _detector.CurrentTarget;
+                if (liveTarget != null && (!(liveTarget is UnityEngine.Object uo) || uo != null))
                 {
-                    ApplyPromptText(livePrompt);
+                    string livePrompt = liveTarget.InteractionPrompt;
+                    if (!string.IsNullOrEmpty(livePrompt))
+                    {
+                        ApplyPromptText(livePrompt);
+                    }
+                }
+                else
+                {
+                    _isShowing = false;
                 }
             }
 
@@ -174,6 +182,14 @@ namespace FarmASU.UI
         }
 
         public void OnPointerExit(PointerEventData eventData)
+        {
+            if (_detector != null)
+            {
+                _detector.SetPointerInteractHeld(false);
+            }
+        }
+
+        private void OnDisable()
         {
             if (_detector != null)
             {

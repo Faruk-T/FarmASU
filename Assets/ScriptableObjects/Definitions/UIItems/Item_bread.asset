@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Inventory.ItemDefinition
   _id: bread
   _displayName: Ekmek
-  _category: 2
+  _category: 6
   _description: "F\u0131r\u0131ndan yeni \xE7\u0131km\u0131\u015F s\u0131cac\u0131k k\xF6y ekme\u011Fi."
   _icon: {fileID: 21300000, guid: 0f6f7bd038decea4998041813af80ce6, type: 3}
   _heldPrefab: {fileID: 0}

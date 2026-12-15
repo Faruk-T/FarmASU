@@ -112,6 +112,8 @@ namespace FarmASU.UI
             return Instance != null ? Instance._seenMask : PlayerPrefs.GetInt(MilestonesPrefsKey, 0);
         }
 
+        public static int ExportSeenMask() => ExportSeenMaskForSave();
+
         public static void LoadSeenMaskFromSave(int savedMask)
         {
             int clean = Mathf.Max(0, savedMask);
@@ -122,6 +124,8 @@ namespace FarmASU.UI
                 Instance._seenMask = clean;
             }
         }
+
+        public static void LoadSeenMask(int mask) => LoadSeenMaskFromSave(mask);
 
         public static bool HasSeen(StoryMilestoneId id)
         {

@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace FarmASU.Core
 {
     /// <summary>
@@ -16,5 +18,12 @@ namespace FarmASU.Core
 
         /// <summary>True when build/craft material checks (not inventory placement items) can be skipped.</summary>
         public static bool FreeBuildAndCraftMaterials => UnlimitedResources;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStaticDefaults()
+        {
+            UnlimitedResources = false;
+            GrowthSpeedMultiplier = 1.0f;
+        }
     }
 }

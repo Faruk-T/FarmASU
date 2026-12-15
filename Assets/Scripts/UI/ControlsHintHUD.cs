@@ -47,6 +47,7 @@ namespace FarmASU.UI
         private bool _isBuildModeActive;
 
         public bool IsBuildModeActive => _isBuildModeActive;
+        public RectTransform BuildPlankRect => _buildPlankButton != null ? _buildPlankButton.GetComponent<RectTransform>() : null;
         public event Action<bool> OnBuildModeToggled;
 
         private void Start()
@@ -105,18 +106,24 @@ namespace FarmASU.UI
             {
                 _bagPlankButton.onClick.RemoveAllListeners();
                 _bagPlankButton.onClick.AddListener(ToggleInventoryAction);
+                ApplyIllustratedButtonSkin(_bagPlankButton, "UI/VillageRelations/Btn_Bag_Tab", out _);
             }
 
             if (_craftPlankButton != null)
             {
                 _craftPlankButton.onClick.RemoveAllListeners();
                 _craftPlankButton.onClick.AddListener(ToggleCraftingAction);
+                ApplyIllustratedButtonSkin(_craftPlankButton, "UI/VillageRelations/Btn_Craft_C", out _);
             }
 
             if (_buildPlankButton != null)
             {
                 _buildPlankButton.onClick.RemoveAllListeners();
                 _buildPlankButton.onClick.AddListener(ToggleBuildModeAction);
+                if (ApplyIllustratedButtonSkin(_buildPlankButton, "UI/VillageRelations/Btn_Build_B", out Image buildImg) && buildImg != null)
+                {
+                    _buildPlankBackground = buildImg;
+                }
             }
 
             SettingsUI.OnSettingsApplied -= RefreshHints;
@@ -160,13 +167,17 @@ namespace FarmASU.UI
         private void Update()
         {
             if (SettingsUI.Instance != null && SettingsUI.Instance.IsWaitingForRebind) return;
+            if (KeybindingsModalUI.Instance != null && KeybindingsModalUI.Instance.IsWaitingForRebind) return;
 
             Keyboard kb = Keyboard.current;
             if (kb == null) return;
 
             bool buildOpen = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen;
+            bool anyModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen;
+            bool invOpen = _inventoryScreen != null && _inventoryScreen.IsOpen;
+            bool journalOpen = FarmJournalUI.Instance != null && FarmJournalUI.Instance.IsOpen;
 
-            bool bagPressed = !buildOpen && (
+            bool bagPressed = !buildOpen && (!anyModalOpen || invOpen) && (
                 (SettingsUI.BagKey != Key.None && kb[SettingsUI.BagKey].wasPressedThisFrame) ||
                 (SettingsUI.BagKey == Key.Tab && kb.iKey.wasPressedThisFrame));
 
@@ -174,13 +185,13 @@ namespace FarmASU.UI
             {
                 ToggleInventoryAction();
             }
-            else if (!buildOpen && kb.cKey.wasPressedThisFrame)
+            else if (!buildOpen && (!anyModalOpen || journalOpen) && kb.cKey.wasPressedThisFrame)
             {
                 ToggleCraftingAction();
             }
             else if (SettingsUI.BuildKey != Key.None && kb[SettingsUI.BuildKey].wasPressedThisFrame)
             {
-                bool otherModalOpen = UIManager.Instance != null && UIManager.Instance.IsAnyModalOpen && !buildOpen;
+                bool otherModalOpen = anyModalOpen && !buildOpen;
                 if (!otherModalOpen)
                 {
                     ToggleBuildModeAction();
@@ -295,6 +306,59 @@ namespace FarmASU.UI
                     ? new Color32(255, 224, 140, 255)
                     : Color.white;
             }
+        }
+
+        private static bool ApplyIllustratedButtonSkin(Button btn, string resourcePath, out Image appliedImage)
+        {
+            appliedImage = null;
+            if (btn == null || string.IsNullOrEmpty(resourcePath)) return false;
+
+            Sprite sprite = Resources.Load<Sprite>(resourcePath);
+            if (sprite == null)
+            {
+                Texture2D tex = Resources.Load<Texture2D>(resourcePath);
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Bilinear;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    sprite = Sprite.Create(
+                        tex,
+                        new Rect(0f, 0f, tex.width, tex.height),
+                        new Vector2(0.5f, 0.5f),
+                        100f);
+                }
+            }
+
+            if (sprite == null) return false;
+
+            // Hide legacy child icon / badge / corner art so the 1:1 illustrated sprite renders cleanly
+            Transform t = btn.transform;
+            for (int i = 0; i < t.childCount; i++)
+            {
+                t.GetChild(i).gameObject.SetActive(false);
+            }
+
+            Image img = btn.GetComponent<Image>();
+            if (img == null)
+            {
+                img = btn.gameObject.AddComponent<Image>();
+            }
+
+            img.sprite = sprite;
+            img.type = Image.Type.Simple;
+            img.preserveAspect = true;
+            img.color = Color.white;
+            btn.targetGraphic = img;
+
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color32(255, 248, 226, 255);
+            cb.pressedColor = new Color32(215, 204, 184, 255);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+
+            appliedImage = img;
+            return true;
         }
     }
 }

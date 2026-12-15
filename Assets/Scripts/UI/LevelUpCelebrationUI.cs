@@ -173,6 +173,7 @@ namespace FarmASU.UI
         {
             _isOpen = true;
             _animElapsed = 0f;
+            transform.SetAsLastSibling();
             if (_modalRoot != null)
             {
                 _modalRoot.transform.SetAsLastSibling();
@@ -186,11 +187,6 @@ namespace FarmASU.UI
         {
             _isOpen = false;
             if (_modalRoot != null) _modalRoot.SetActive(false);
-
-            if (_pendingQueue.Count > 0)
-            {
-                ShowNextInQueue();
-            }
         }
 
         private void DismissCurrent()
@@ -202,6 +198,12 @@ namespace FarmASU.UI
             else
             {
                 Close();
+            }
+
+            // Only advance to queued level-ups on deliberate user dismiss (never inside UIManager.CloseAllModals!)
+            if (_pendingQueue.Count > 0)
+            {
+                ShowNextInQueue();
             }
         }
 

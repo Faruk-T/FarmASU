@@ -125,6 +125,29 @@ namespace FarmASU.Farming
             return false;
         }
 
+        public static bool AnyPlotInRotatedFootprint(Vector3 center, Vector3 halfExtents, Quaternion rot)
+        {
+            float pad = PlotGridStep * 0.36f;
+            float checkR = Mathf.Max(halfExtents.x, halfExtents.z) + pad;
+            float checkRSq = checkR * checkR;
+            Quaternion invRot = Quaternion.Inverse(rot);
+
+            foreach (FarmSoilPlot plot in ActivePlots)
+            {
+                if (plot == null) continue;
+                Vector3 d = plot.transform.position - center;
+                d.y = 0f;
+                if (d.sqrMagnitude >= checkRSq) continue;
+
+                Vector3 localPlot = invRot * d;
+                if (Mathf.Abs(localPlot.x) < halfExtents.x + pad && Mathf.Abs(localPlot.z) < halfExtents.z + pad)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
         public static string FormatRemainingTime(float seconds)
         {
             int totalSec = Mathf.CeilToInt(Mathf.Max(0f, seconds));

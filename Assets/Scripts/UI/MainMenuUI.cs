@@ -273,6 +273,17 @@ namespace FarmASU.UI
             }
         }
 
+        public static bool TryCloseActiveOverlay()
+        {
+            MainMenuUI menu = FindAnyObjectByType<MainMenuUI>();
+            if (menu == null) return false;
+            bool loadOpen = menu._loadOverlayRoot != null && menu._loadOverlayRoot.activeSelf;
+            bool creditsOpen = menu._creditsOverlayRoot != null && menu._creditsOverlayRoot.activeSelf;
+            if (!loadOpen && !creditsOpen) return false;
+            menu.CloseOverlays();
+            return true;
+        }
+
         private void CloseOverlays()
         {
             if (_loadOverlayRoot != null) _loadOverlayRoot.SetActive(false);

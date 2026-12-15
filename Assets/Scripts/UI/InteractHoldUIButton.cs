@@ -31,5 +31,10 @@ namespace FarmASU.UI
         {
             if (_detector != null) _detector.SetPointerInteractHeld(false);
         }
+
+        private void OnDisable()
+        {
+            if (_detector != null) _detector.SetPointerInteractHeld(false);
+        }
     }
 }

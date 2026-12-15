@@ -128,6 +128,7 @@ namespace FarmASU.UI
             mgr.OnJournalUpdated += RefreshContent;
 
             _isOpen = true;
+            transform.SetAsLastSibling();
             if (_modalRoot != null)
             {
                 _modalRoot.transform.SetAsLastSibling();

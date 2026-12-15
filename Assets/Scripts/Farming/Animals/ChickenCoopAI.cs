@@ -68,7 +68,6 @@ namespace FarmASU.Farming.Animals
         private void Start()
         {
             _nextTroughVisitTimer = Random.Range(14f, 32f);
-            SetupLoopingChickenVoice();
             TryPairWithNearestCoop();
 
             if (_pairedCoop != null)
@@ -232,15 +231,33 @@ namespace FarmASU.Farming.Animals
                         BeginGoToRoost();
                         return;
                     }
+                    bool insideCoop = _pairedCoop.IsPointInsideCoop(transform.position);
                     // If outside and door was shut before entering, cancel trough visit cleanly
-                    if (!doorOpen && !_pairedCoop.IsPointInsideCoop(transform.position))
+                    if (!doorOpen && !insideCoop)
                     {
                         EnterDayForageOutside();
                         return;
                     }
                     _stateTimer -= Time.deltaTime;
+                    if (_stateTimer <= 0f)
+                    {
+                        // Never enter EatOrDrinkAtTrough in thin air outdoors on timeout
+                        if (insideCoop) EnterDayInsideCoop();
+                        else EnterDayForageOutside();
+                        return;
+                    }
+                    // Route outdoor chickens through the open coop doorway so they never walk through solid coop walls
                     Vector3 troughPos = _visitingWater ? _pairedCoop.WaterTroughStandWorldPos : _pairedCoop.FeedTroughStandWorldPos;
-                    if (MoveSmoothlyToward(troughPos, _walkSpeed, 0.28f) || _stateTimer <= 0f)
+                    if (!insideCoop)
+                    {
+                        Vector3 doorOut = _pairedCoop.DoorOutsideWorldPos;
+                        Vector3 doorIn = _pairedCoop.DoorInsideWorldPos;
+                        Vector2 posXZ = new Vector2(transform.position.x, transform.position.z);
+                        Vector2 outXZ = new Vector2(doorOut.x, doorOut.z);
+                        Vector3 waypoint = Vector2.Distance(posXZ, outXZ) > 0.65f ? doorOut : doorIn;
+                        MoveSmoothlyToward(waypoint, _walkSpeed, 0.25f);
+                    }
+                    else if (MoveSmoothlyToward(troughPos, _walkSpeed, 0.28f))
                     {
                         _state = CoopBehaviorState.EatOrDrinkAtTrough;
                         _stateTimer = Random.Range(3.0f, 4.5f);

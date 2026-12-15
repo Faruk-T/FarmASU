@@ -133,10 +133,21 @@ namespace FarmASU.Environment
             Color noonFog = new Color(0.74f, 0.85f, 0.93f);
             Color sunsetFog = new Color(0.82f, 0.56f, 0.42f);
 
-            if (h >= 5.5f && h < 8.5f)
+            if (h >= 5.0f && h < 6.5f)
             {
-                // Sunrise transition (05:30 -> 08:30)
-                float t = Mathf.InverseLerp(5.5f, 8.5f, h);
+                // Smooth pre-dawn transition (05:00 -> 06:30) preventing any 1-frame snap at 05:30 AM
+                float t = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(5.0f, 6.5f, h));
+                sunColor = Color.Lerp(nightSun, sunriseSun, t);
+                ambientColor = Color.Lerp(nightAmb, sunriseAmb, t);
+                fogColor = Color.Lerp(nightFog, sunriseFog, t);
+                sunIntensity = Mathf.Lerp(0.46f, 0.85f, t);
+                sunPitchDeg = Mathf.Lerp(32f, 14f, t);
+                sunYawDeg = Mathf.Lerp(210f, 75f, t);
+            }
+            else if (h >= 6.5f && h < 8.5f)
+            {
+                // Sunrise to morning transition (06:30 -> 08:30)
+                float t = Mathf.InverseLerp(6.5f, 8.5f, h);
                 sunColor = Color.Lerp(sunriseSun, noonSun, t);
                 ambientColor = Color.Lerp(sunriseAmb, noonAmb, t);
                 fogColor = Color.Lerp(sunriseFog, noonFog, t);
