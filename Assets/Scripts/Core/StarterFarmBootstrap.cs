@@ -63,6 +63,9 @@ namespace FarmASU.Core
             ProductionChimneySmokeController.EnsureInstance();
             FarmFootstepAndWeatherAudio.EnsureInstance();
             PlayerEnergyManager.EnsureInstance();
+            ValleyWildlifeController.EnsureInstance();
+            ValleyRoadsidePropsController.EnsureInstance();
+            AmbientVillagerStrollController.EnsureInstance();
             MapAndVillageShortcutButtons.EnsureCreated();
             StoryMilestoneCinematicController.EnsureInstance();
             EnsureWorldOrderBoardSpawned();
