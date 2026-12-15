@@ -169,15 +169,15 @@ namespace FarmASU.Environment
             main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startLifetime = new ParticleSystem.MinMaxCurve(2.6f, 4.0f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(0.45f, 0.85f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.28f, 0.46f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.36f);
             main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.95f, 0.92f, 0.88f, 0.52f),
-                new Color(0.84f, 0.82f, 0.78f, 0.36f));
+                new Color(0.95f, 0.92f, 0.88f, 0.44f),
+                new Color(0.84f, 0.82f, 0.78f, 0.30f));
             main.gravityModifier = -0.14f;
-            main.maxParticles = 48;
+            main.maxParticles = 20;
 
             ParticleSystem.EmissionModule em = ps.emission;
-            em.rateOverTime = 7.5f;
+            em.rateOverTime = 3.2f;
 
             ParticleSystem.ShapeModule shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;

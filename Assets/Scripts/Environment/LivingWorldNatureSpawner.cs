@@ -433,7 +433,7 @@ namespace FarmASU.Environment
             List<Vector3> tilePlaced = new List<Vector3>(8);
             List<Bounds> structureFootprints = new List<Bounds>(32);
             GatherStructureFootprints(structureFootprints);
-            int fallingLeafBudget = 10; // Keep cozy falling-leaf ParticleSystems on 10 closest Ring 1 hero trees for great FPS!
+            int fallingLeafBudget = 3; // Keep subtle falling-leaf ParticleSystems on only 3 closest hero trees
 
             for (int zIdx = 0; zIdx < zones.Length; zIdx++)
             {
@@ -1165,10 +1165,10 @@ namespace FarmASU.Environment
                        ?? Shader.Find("Sprites/Default");
             Material mat = new Material(s);
 
-            // Sunny drifting meadow pollen/butterflies
-            _dayMotes = CreateAmbientSystem("MeadowDayMotes", new Color(1.0f, 0.96f, 0.72f, 0.65f), 0.06f, 12f, mat);
-            // Warm glowing nighttime fireflies
-            _nightFireflies = CreateAmbientSystem("NightFireflies", new Color(1.0f, 0.88f, 0.34f, 0.92f), 0.10f, 18f, mat);
+            // Subtle drifting meadow pollen/butterflies
+            _dayMotes = CreateAmbientSystem("MeadowDayMotes", new Color(1.0f, 0.96f, 0.72f, 0.52f), 0.05f, 3.5f, mat);
+            // Subtle warm nighttime fireflies
+            _nightFireflies = CreateAmbientSystem("NightFireflies", new Color(1.0f, 0.88f, 0.34f, 0.82f), 0.08f, 6f, mat);
         }
 
         private ParticleSystem CreateAmbientSystem(string goName, Color color, float size, float rate, Material mat)
@@ -1184,7 +1184,7 @@ namespace FarmASU.Environment
             main.startSpeed = 0.28f;
             main.startSize = new ParticleSystem.MinMaxCurve(size * 0.7f, size * 1.35f);
             main.startColor = color;
-            main.maxParticles = 80;
+            main.maxParticles = 28;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
 
             ParticleSystem.EmissionModule em = ps.emission;
