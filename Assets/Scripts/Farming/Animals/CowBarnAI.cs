@@ -1,4 +1,5 @@
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -159,6 +160,12 @@ namespace FarmASU.Farming.Animals
                     }
                 }
             }
+            else
+            {
+                // Outdoor free cows & sheep roam naturally around the main village instead of camping at the barn door
+                _targetBarn = barn;
+                ConfigureOutdoorVillageRoam();
+            }
 
             SyncAnimatorGrazingEligibility();
         }
@@ -181,13 +188,13 @@ namespace FarmASU.Farming.Animals
         /// <summary>
         /// Commands an outdoor (or aisle-standing) cow to walk to the nearest Animal Barn and enter an OPEN stall.
         /// </summary>
-        public bool CommandSendToBarn()
+        public bool CommandSendToBarn(bool silent = false)
         {
             ResolveComponents();
             AnimalBarnController barn = AnimalBarnController.FindNearestBarn(transform.position, 80f);
             if (barn == null)
             {
-                ToastNotificationUI.Show("Yakında Hayvan Ahırı bulunamadı! Önce bir Hayvan Ahırı yerleştir.", ToastType.Warning);
+                if (!silent) ToastNotificationUI.Show("Yakında Hayvan Ahırı bulunamadı! Önce bir Hayvan Ahırı yerleştir.", ToastType.Warning);
                 return false;
             }
 
@@ -200,18 +207,21 @@ namespace FarmASU.Farming.Animals
             if (barn.IsPointInsideBarn(transform.position))
             {
                 // Already inside the barn aisle -> immediately look for an open stall gate!
-                TryEnterAnOpenStallOrWait(showToast: true);
+                TryEnterAnOpenStallOrWait(showToast: !silent);
                 return true;
             }
 
             _state = CowState.WalkToBarnRamp;
-            _stateTimer = 45f;
+            _stateTimer = 75f;
             _leaveBarnForPasture = false;
             if (!_isSheep) GetComponent<CowVoice>()?.PlayMoo();
-            bool ready = _milkPen != null && _milkPen.ReadyCount > 0;
-            ToastNotificationUI.Show(
-                ready ? $"{ProductDisplayName} hazır. {AnimalNoun} ahıra giriyor." : $"{AnimalNoun} ahıra doğru yürüyor...",
-                ToastType.Info);
+            if (!silent)
+            {
+                bool ready = _milkPen != null && _milkPen.ReadyCount > 0;
+                ToastNotificationUI.Show(
+                    ready ? $"{ProductDisplayName} hazır. {AnimalNoun} ahıra giriyor." : $"{AnimalNoun} ahıra doğru yürüyor...",
+                    ToastType.Info);
+            }
             return true;
         }
 
@@ -282,6 +292,7 @@ namespace FarmASU.Farming.Animals
 
             if (_milkPen.ReadyCount > 0)
             {
+                FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.CowMilking);
                 var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
                 var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
                 if (_milkPen.CollectAllReady(inv, storage) > 0)
@@ -506,9 +517,33 @@ namespace FarmASU.Farming.Animals
             _reservedStallIndex = -1;
             _state = CowState.OutdoorFree;
             SetWanderEnabled(true);
-            _wanderer?.Configure(2.6f, 0.48f);
-            _wanderer?.ResetHomeToCurrentPosition();
+            ConfigureOutdoorVillageRoam();
             SyncAnimatorGrazingEligibility();
+        }
+
+        private void ConfigureOutdoorVillageRoam()
+        {
+            if (_wanderer == null) _wanderer = GetComponent<FarmAnimalWanderer>();
+            if (_wanderer == null) return;
+
+            Vector3 villageCenter = new Vector3(
+                LandExpansionManager.VillageCenterX,
+                transform.position.y,
+                LandExpansionManager.VillageCenterZ);
+
+            // Blend main village center with the animal's barn so cows/sheep stroll freely across the main village
+            // without wandering too far away
+            Vector3 anchor = _targetBarn != null
+                ? Vector3.Lerp(villageCenter, _targetBarn.transform.position, 0.35f)
+                : villageCenter;
+
+            float roamSpeed = _isSheep ? 0.78f : 0.70f;
+            _wanderer.ConfigureFreeVillageRoam(
+                villageAnchor: anchor,
+                maxRoamRadius: 22.0f,
+                minLegDist: 3.5f,
+                maxLegDist: 10.5f,
+                moveSpeed: roamSpeed);
         }
 
         private void SyncAnimatorGrazingEligibility()

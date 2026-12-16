@@ -1,5 +1,6 @@
 using FarmASU.Core;
 using FarmASU.Inventory;
+using FarmASU.Player;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -113,6 +114,12 @@ namespace FarmASU.Environment
                 return 0f; // Instant tap shows "need Axe/Pickaxe" toast
             }
 
+            int energyCost = _kind == NatureNodeKind.Tree ? PlayerEnergyManager.CostChopTree : PlayerEnergyManager.CostMineRock;
+            if (!PlayerEnergyManager.EnsureInstance().HasEnoughEnergy(energyCost))
+            {
+                return 0f; // Instant tap shows low-energy warning toast
+            }
+
             return DefaultHoldSeconds;
         }
 
@@ -136,6 +143,7 @@ namespace FarmASU.Environment
                 _lastChopFxTime = Time.time;
                 Vector3 fxPos = transform.position + Vector3.up * (_kind == NatureNodeKind.Tree ? 1.15f : 0.45f);
                 FarmAudioAndVfxFeedback.PlayBuildFeedback(fxPos);
+                PlayerActionAnimationController.Play(PlayerActionKind.ChopOrMine);
             }
         }
 
@@ -162,6 +170,13 @@ namespace FarmASU.Environment
                 ToastNotificationUI.Show(
                     $"{(_kind == NatureNodeKind.Tree ? "Ağacı kesmek" : "Kayayı kırmak")} için eline {RequiredToolName} al! (Tüccar'dan {RequiredToolShopPrice}g'ye alabilirsin)",
                     ToastType.Warning);
+                return;
+            }
+
+            int energyCost = _kind == NatureNodeKind.Tree ? PlayerEnergyManager.CostChopTree : PlayerEnergyManager.CostMineRock;
+            string actionName = _kind == NatureNodeKind.Tree ? "Ağaç kesmek" : "Kaya kırmak";
+            if (!PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(energyCost, actionName))
+            {
                 return;
             }
 

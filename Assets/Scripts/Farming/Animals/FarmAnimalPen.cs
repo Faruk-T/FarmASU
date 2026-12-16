@@ -210,6 +210,9 @@ namespace FarmASU.Farming.Animals
         {
             if (_animalDefinition == null || deltaSeconds <= 0f) return;
 
+            AnimalWolfVulnerability vuln = GetComponentInParent<AnimalWolfVulnerability>();
+            if (vuln != null && vuln.IsInjured) return;
+
             float duration = _animalDefinition.ProductionDurationSeconds;
             bool changed = false;
 

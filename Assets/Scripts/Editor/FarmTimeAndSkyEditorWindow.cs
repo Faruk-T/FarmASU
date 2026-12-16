@@ -201,6 +201,34 @@ namespace FarmASU.Editor
                 StoryMilestoneCinematicController.PlayGrandFinaleCinematic(forcePreview: true);
             }
             EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(8);
+            EditorGUILayout.LabelField("Gece Kurt Baskını & Sabah Raporu (Test)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Kurt Baskını Başlat (22:00)"))
+            {
+                if (tm != null) tm.SetTimeAndNotify(tm.Day, 22, 0);
+                NightWolfRaidController.EnsureInstance().TriggerTestNightRaid();
+            }
+            if (GUILayout.Button("Sabah Raporu + Animasyon Önizle"))
+            {
+                NightWolfRaidController.EnsureInstance().TriggerTestMorningReportPreview();
+            }
+            EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("Makine Arızası & Fırtına Çit Hasarı (Test)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Makine Arızası Test Et"))
+            {
+                FarmASU.Production.ProductionMachine m = FindAnyObjectByType<FarmASU.Production.ProductionMachine>(FindObjectsInactive.Exclude);
+                if (m != null) m.ForceBreakForTest();
+            }
+            if (GUILayout.Button("Fırtına Çit Hasarı Test Et"))
+            {
+                StormFenceDamageController.EnsureInstance().TriggerStormFenceSquall(1, 2);
+            }
+            EditorGUILayout.EndHorizontal();
         }
 
         private static string GetPhaseLabel(float hour)

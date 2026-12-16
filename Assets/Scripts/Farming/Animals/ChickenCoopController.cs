@@ -128,6 +128,15 @@ namespace FarmASU.Farming.Animals
                 return _coopDoor != null && _coopDoor.IsOpen;
             }
         }
+
+        public void SetDoorOpen(bool open)
+        {
+            if (_coopDoor == null) _coopDoor = GetComponentInChildren<HingedDoorInteractable>(true);
+            if (_coopDoor != null)
+            {
+                _coopDoor.SetOpen(open);
+            }
+        }
         public int PairedChickenCount
         {
             get

@@ -412,7 +412,7 @@ namespace FarmASU.Environment
             CreatePart(b.transform, "Bowl", PrimitiveType.Cylinder, new Vector3(0f, 1.18f, 0f), new Vector3(0.68f, 0.18f, 0.68f), ironMat);
             CreatePart(b.transform, "FlameCore", PrimitiveType.Sphere, new Vector3(0f, 1.44f, 0f), new Vector3(0.42f, 0.52f, 0.42f), glowFire);
             _flickerFireLights.Add(CreatePointLight(b.transform, new Vector3(0f, 1.75f, 0f), new Color(1.0f, 0.56f, 0.18f), 13f, 3.5f));
-            SpawnRisingEmbers(b.transform, new Vector3(0f, 1.45f, 0f), 0.24f, 10f);
+            SpawnRisingEmbers(b.transform, new Vector3(0f, 1.45f, 0f), 0.18f, 1.2f);
         }
 
         private void BuildCentralFirepit(Transform parent, Vector3 localPos, Material stoneMat, Material woodMat, Material glowFire)
@@ -442,7 +442,7 @@ namespace FarmASU.Environment
             CreatePart(fp.transform, "FireCoreTip", PrimitiveType.Sphere, new Vector3(0.08f, 0.92f, -0.05f), new Vector3(0.36f, 0.48f, 0.36f), glowFire);
 
             _flickerFireLights.Add(CreatePointLight(fp.transform, new Vector3(0f, 1.35f, 0f), new Color(1.0f, 0.62f, 0.22f), 20f, 4.5f));
-            SpawnRisingEmbers(fp.transform, new Vector3(0f, 0.65f, 0f), 0.45f, 20f);
+            SpawnRisingEmbers(fp.transform, new Vector3(0f, 0.65f, 0f), 0.30f, 2.0f);
         }
 
         private void BuildStall(
@@ -687,14 +687,15 @@ namespace FarmASU.Environment
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = ps.main;
             main.loop = true;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(1.4f, 2.6f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.18f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.78f, 0.22f, 0.95f), new Color(1.0f, 0.36f, 0.08f, 0.90f));
-            main.gravityModifier = -0.25f;
+            main.maxParticles = 8;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.9f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.55f, 1.15f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.022f, 0.045f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.78f, 0.22f, 0.82f), new Color(1.0f, 0.36f, 0.08f, 0.74f));
+            main.gravityModifier = -0.22f;
 
             ParticleSystem.EmissionModule em = ps.emission;
-            em.rateOverTime = rate;
+            em.rateOverTime = Mathf.Clamp(rate, 0.8f, 2.2f);
 
             ParticleSystem.ShapeModule sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Sphere;
@@ -712,15 +713,15 @@ namespace FarmASU.Environment
             ParticleSystem ps = go.AddComponent<ParticleSystem>();
             ParticleSystem.MainModule main = ps.main;
             main.loop = true;
-            main.maxParticles = 140;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(3.5f, 6.0f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(0.25f, 0.65f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.10f, 0.22f);
-            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.90f, 0.42f, 0.92f), new Color(1.0f, 0.66f, 0.28f, 0.85f));
-            main.gravityModifier = -0.06f;
+            main.maxParticles = 8;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(2.8f, 4.5f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.18f, 0.42f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.020f, 0.035f);
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(1.0f, 0.90f, 0.42f, 0.72f), new Color(1.0f, 0.66f, 0.28f, 0.64f));
+            main.gravityModifier = -0.04f;
 
             ParticleSystem.EmissionModule em = ps.emission;
-            em.rateOverTime = 24f;
+            em.rateOverTime = 1.2f;
 
             ParticleSystem.ShapeModule sh = ps.shape;
             sh.shapeType = ParticleSystemShapeType.Box;

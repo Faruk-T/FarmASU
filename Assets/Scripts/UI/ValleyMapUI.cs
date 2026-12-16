@@ -215,7 +215,12 @@ namespace FarmASU.UI
 
             if (_parcelProgressFill != null)
             {
-                _parcelProgressFill.fillAmount = Mathf.Clamp01((float)unlocked / total);
+                float ratio = Mathf.Clamp01((float)unlocked / total);
+                float visualFill = unlocked > 0 ? Mathf.Max(0.04f, ratio) : 0f;
+                _parcelProgressFill.rectTransform.anchorMin = Vector2.zero;
+                _parcelProgressFill.rectTransform.anchorMax = new Vector2(visualFill, 1f);
+                _parcelProgressFill.rectTransform.offsetMin = Vector2.zero;
+                _parcelProgressFill.rectTransform.offsetMax = Vector2.zero;
             }
 
             if (_parcelStatsText != null)
@@ -811,17 +816,18 @@ namespace FarmASU.UI
             VerticalLayoutGroup vlg = side.AddComponent<VerticalLayoutGroup>();
             vlg.spacing = 14f;
             vlg.childControlWidth = true;
-            vlg.childControlHeight = false;
+            vlg.childControlHeight = true;
             vlg.childForceExpandWidth = true;
+            vlg.childForceExpandHeight = false;
 
             // 1. Open Expansion Parcels Card (with big counter + progress bar + shovel icon)
             GameObject statCard = CreateAntiqueCard("ParcelStatsCard", side.transform, 166f);
 
             TextMeshProUGUI statHeader = CreateTMP("Header", statCard.transform, "AÇIK GENİŞLEME PARSELİ", 17.5f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center);
-            SetTopStretch(statHeader.rectTransform, 14f, -16f, 24f);
+            SetTopStretch(statHeader.rectTransform, 14f, -14f, 24f);
 
             _parcelBigCounter = CreateTMP("BigCounter", statCard.transform, "0 / 96", 36f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center);
-            SetTopStretch(_parcelBigCounter.rectTransform, 14f, -44f, 44f);
+            SetTopStretch(_parcelBigCounter.rectTransform, 14f, -42f, 44f);
 
             // Progress bar track
             GameObject barTrack = CreateUIObject("ProgressTrack", statCard.transform);
@@ -838,12 +844,14 @@ namespace FarmASU.UI
             btOut.effectDistance = new Vector2(1.5f, -1.5f);
 
             GameObject barFillGo = CreateUIObject("Fill", barTrack.transform);
-            StretchFull(barFillGo.GetComponent<RectTransform>());
+            RectTransform fillRt = barFillGo.GetComponent<RectTransform>();
+            fillRt.anchorMin = Vector2.zero;
+            fillRt.anchorMax = new Vector2(0.125f, 1f);
+            fillRt.offsetMin = Vector2.zero;
+            fillRt.offsetMax = Vector2.zero;
             _parcelProgressFill = barFillGo.AddComponent<Image>();
             _parcelProgressFill.color = new Color32(114, 168, 74, 255);
-            _parcelProgressFill.type = Image.Type.Filled;
-            _parcelProgressFill.fillMethod = Image.FillMethod.Horizontal;
-            _parcelProgressFill.fillAmount = 0.125f;
+            _parcelProgressFill.raycastTarget = false;
 
             // Golden shovel icon overlapping the right edge of the progress bar
             Sprite shovelSprite = LoadResourceSprite("Icon_Map_Shovel");
@@ -893,10 +901,11 @@ namespace FarmASU.UI
             llRt.offsetMax = new Vector2(-18f, -48f);
 
             VerticalLayoutGroup lvlg = legList.AddComponent<VerticalLayoutGroup>();
-            lvlg.spacing = 9f;
+            lvlg.spacing = 8f;
             lvlg.childControlWidth = true;
-            lvlg.childControlHeight = false;
+            lvlg.childControlHeight = true;
             lvlg.childForceExpandWidth = true;
+            lvlg.childForceExpandHeight = false;
 
             AddLegendRow(legList.transform, new Color32(252, 212, 62, 255), "▲", null, "Senin Konumun (▲)");
             AddLegendRow(legList.transform, TileUnlockedColor, null, null, "Açık Çiftlik Arazisi");
@@ -908,14 +917,19 @@ namespace FarmASU.UI
         private void AddLegendRow(Transform parent, Color32 swatchColor, string symbol, Sprite iconSprite, string label)
         {
             GameObject row = CreateUIObject("LegendRow", parent);
+            row.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, 30f);
             LayoutElement le = row.AddComponent<LayoutElement>();
-            le.preferredHeight = 28f;
+            le.minHeight = 30f;
+            le.preferredHeight = 30f;
+            le.flexibleHeight = 0f;
 
             HorizontalLayoutGroup hlg = row.AddComponent<HorizontalLayoutGroup>();
             hlg.spacing = 12f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
             hlg.childControlWidth = false;
             hlg.childControlHeight = false;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
 
             GameObject swatch = CreateUIObject("Swatch", row.transform);
             swatch.GetComponent<RectTransform>().sizeDelta = new Vector2(26f, 26f);
@@ -963,8 +977,11 @@ namespace FarmASU.UI
         private static GameObject CreateAntiqueCard(string name, Transform parent, float height)
         {
             GameObject card = CreateUIObject(name, parent);
+            card.GetComponent<RectTransform>().sizeDelta = new Vector2(0f, height);
             LayoutElement le = card.AddComponent<LayoutElement>();
+            le.minHeight = height;
             le.preferredHeight = height;
+            le.flexibleHeight = 0f;
 
             Image bg = card.AddComponent<Image>();
             bg.color = CardCream;

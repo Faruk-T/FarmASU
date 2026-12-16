@@ -572,23 +572,26 @@ namespace FarmASU.UI
                 }
 
                 bool unlocked = IsBuildItemUnlocked(def);
-                bool affordable = unlocked && CanAfford(def);
+                string shelterBadge = null;
+                bool missingShelter = unlocked && TryGetMissingAnimalShelterRequirement(def, out _, out shelterBadge);
+                bool canUse = unlocked && !missingShelter;
+                bool affordable = canUse && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
 
                 if (card.IconImage != null)
                 {
-                    card.IconImage.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                    card.IconImage.color = canUse ? Color.white : new Color32(132, 126, 118, 190);
                 }
 
                 if (card.CardBackground != null)
                 {
-                    if (!unlocked) card.CardBackground.color = new Color32(148, 134, 118, 225);
+                    if (!canUse) card.CardBackground.color = new Color32(148, 134, 118, 225);
                     else if (selected) card.CardBackground.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) card.CardBackground.color = new Color32(215, 195, 175, 210);
                     else card.CardBackground.color = Color.white;
                 }
 
-                if (!unlocked)
+                if (!canUse)
                 {
                     SetCostBadge(card.WoodCostGroup, card.WoodCostText, 0, "x{0}", true);
                     SetCostBadge(card.StoneCostGroup, card.StoneCostText, 0, "x{0}", true);
@@ -596,7 +599,7 @@ namespace FarmASU.UI
                     if (card.GoldCostGroup != null) card.GoldCostGroup.SetActive(true);
                     if (card.GoldCostText != null)
                     {
-                        card.GoldCostText.text = $"Sv.{def.UnlockLevel}";
+                        card.GoldCostText.text = !unlocked ? $"Sv.{def.UnlockLevel}" : shelterBadge;
                         card.GoldCostText.color = new Color32(255, 198, 112, 255);
                     }
                 }
@@ -807,6 +810,50 @@ namespace FarmASU.UI
             return FarmStoryProgression.IsUnlocked(req);
         }
 
+        private bool TryGetMissingAnimalShelterRequirement(BuildItemDef def, out string toastMessage, out string shortBadge)
+        {
+            toastMessage = null;
+            shortBadge = null;
+            if (def == null || GameTestMode.UnlimitedResources) return false;
+            if (HasPackedStructureItem(def.Id)) return false;
+
+            AnimalShelterKind kind;
+            string shelterName;
+            switch (def.Id)
+            {
+                case "farm_chicken":
+                case "farm_rooster":
+                    kind = AnimalShelterKind.Coop;
+                    shelterName = "Tavuk Kümesi";
+                    break;
+                case "farm_cow":
+                case "farm_sheep":
+                    kind = AnimalShelterKind.Barn;
+                    shelterName = "Hayvan Ahırı";
+                    break;
+                default:
+                    return false;
+            }
+
+            int totalCap = AnimalShelterCapacity.GetTotalCapacity(kind);
+            if (totalCap <= 0)
+            {
+                shortBadge = kind == AnimalShelterKind.Coop ? "Önce Kümes" : "Önce Ahır";
+                toastMessage = $"{def.DisplayName} almak için önce {shelterName} inşa etmelisin!";
+                return true;
+            }
+
+            int used = AnimalShelterCapacity.CountPlacedAnimals(kind);
+            if (used >= totalCap)
+            {
+                shortBadge = kind == AnimalShelterKind.Coop ? $"Dolu {used}/{totalCap}" : $"Dolu {used}/{totalCap}";
+                toastMessage = $"{shelterName} kapasitesi dolu ({used}/{totalCap})! Yeni {shelterName} kur veya barınak yanındaki tabeladan yükselt.";
+                return true;
+            }
+
+            return false;
+        }
+
         private void SelectBuildItem(BuildItemDef item)
         {
             if (item == null) return;
@@ -814,6 +861,12 @@ namespace FarmASU.UI
             if (!IsBuildItemUnlocked(item))
             {
                 ToastNotificationUI.Show(FarmStoryProgression.FormatLockedToast(item.DisplayName, item.UnlockLevel), ToastType.Warning);
+                return;
+            }
+
+            if (TryGetMissingAnimalShelterRequirement(item, out string shelterWarning, out _))
+            {
+                ToastNotificationUI.Show(shelterWarning, ToastType.Warning);
                 return;
             }
 
@@ -1700,6 +1753,15 @@ namespace FarmASU.UI
                 }
             }
 
+            if (TryGetMissingAnimalShelterRequirement(_selectedBuildItem, out string missingShelterWarning, out _))
+            {
+                if (!silentToast)
+                {
+                    ToastNotificationUI.Show(missingShelterWarning, ToastType.Warning);
+                }
+                return false;
+            }
+
             if (!CanAfford(_selectedBuildItem))
             {
                 if (!silentToast) ToastNotificationUI.Show("Yetersiz malzeme veya envanterde eşya yok!", ToastType.Warning);
@@ -1900,7 +1962,95 @@ namespace FarmASU.UI
         private bool HasResource(string id, int amount)
         {
             if (GameTestMode.FreeBuildAndCraftMaterials || amount <= 0) return true;
-            return _inventory != null && _inventory.CountItem(id) >= amount;
+            return CountCombinedResource(id) >= amount;
+        }
+
+        private int CountCombinedResource(string id)
+        {
+            string mappedId = ResolveBuildMaterialItemId(id);
+            int total = 0;
+            if (_inventory != null)
+            {
+                total += _inventory.CountItem(mappedId);
+                if (!string.Equals(mappedId, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    total += _inventory.CountItem(id);
+                }
+            }
+
+            FarmStorageManager storage = FarmStorageManager.Instance;
+            if (storage != null)
+            {
+                FarmStorageKind kind = string.Equals(id, "wheat", StringComparison.OrdinalIgnoreCase)
+                    ? FarmStorageKind.Silo
+                    : FarmStorageKind.Barn;
+                total += storage.GetItemCount(kind, mappedId);
+                if (!string.Equals(mappedId, id, StringComparison.OrdinalIgnoreCase))
+                {
+                    total += storage.GetItemCount(kind, id);
+                }
+            }
+
+            return total;
+        }
+
+        private bool TryConsumeCombinedResource(string id, int amount)
+        {
+            if (amount <= 0) return true;
+            if (CountCombinedResource(id) < amount) return false;
+
+            string mappedId = ResolveBuildMaterialItemId(id);
+            int remaining = amount;
+
+            if (_inventory != null && remaining > 0)
+            {
+                int invCount = _inventory.CountItem(mappedId);
+                if (invCount > 0)
+                {
+                    int take = Mathf.Min(invCount, remaining);
+                    if (_inventory.RemoveItem(mappedId, take)) remaining -= take;
+                }
+            }
+
+            FarmStorageManager storage = FarmStorageManager.Instance;
+            if (storage != null && remaining > 0)
+            {
+                FarmStorageKind kind = string.Equals(id, "wheat", StringComparison.OrdinalIgnoreCase)
+                    ? FarmStorageKind.Silo
+                    : FarmStorageKind.Barn;
+                int withdrawn = storage.TryWithdraw(kind, mappedId, remaining);
+                remaining -= withdrawn;
+            }
+
+            // Legacy fallback ("wood"/"stone")
+            if (remaining > 0 && !string.Equals(mappedId, id, StringComparison.OrdinalIgnoreCase))
+            {
+                if (_inventory != null)
+                {
+                    int invLegacy = _inventory.CountItem(id);
+                    if (invLegacy > 0)
+                    {
+                        int take = Mathf.Min(invLegacy, remaining);
+                        if (_inventory.RemoveItem(id, take)) remaining -= take;
+                    }
+                }
+                if (storage != null && remaining > 0)
+                {
+                    FarmStorageKind kind = string.Equals(id, "wheat", StringComparison.OrdinalIgnoreCase)
+                        ? FarmStorageKind.Silo
+                        : FarmStorageKind.Barn;
+                    remaining -= storage.TryWithdraw(kind, id, remaining);
+                }
+            }
+
+            return remaining <= 0;
+        }
+
+        private static string ResolveBuildMaterialItemId(string id)
+        {
+            if (string.Equals(id, "wood", StringComparison.OrdinalIgnoreCase)) return FarmStorageManager.PlankItemId;
+            if (string.Equals(id, "stone", StringComparison.OrdinalIgnoreCase)) return FarmStorageManager.BoltItemId;
+            return id;
         }
 
         private static bool HasGold(int amount)
@@ -1932,12 +2082,9 @@ namespace FarmASU.UI
                 return true;
             }
 
-            if (_inventory != null)
-            {
-                if (def.WoodCost > 0 && !_inventory.RemoveItem("wood", def.WoodCost)) return false;
-                if (def.StoneCost > 0 && !_inventory.RemoveItem("stone", def.StoneCost)) return false;
-                if (def.WheatCost > 0 && !_inventory.RemoveItem("wheat", def.WheatCost)) return false;
-            }
+            if (def.WoodCost > 0 && !TryConsumeCombinedResource("wood", def.WoodCost)) return false;
+            if (def.StoneCost > 0 && !TryConsumeCombinedResource("stone", def.StoneCost)) return false;
+            if (def.WheatCost > 0 && !TryConsumeCombinedResource("wheat", def.WheatCost)) return false;
 
             if (def.GoldCost > 0)
             {
@@ -2452,12 +2599,15 @@ namespace FarmASU.UI
                 }
 
                 bool unlocked = IsBuildItemUnlocked(def);
-                bool affordable = unlocked && CanAfford(def);
+                string shelterBadge = null;
+                bool missingShelter = unlocked && TryGetMissingAnimalShelterRequirement(def, out _, out shelterBadge);
+                bool canUse = unlocked && !missingShelter;
+                bool affordable = canUse && CanAfford(def);
                 bool selected = (_selectedBuildItem == def);
 
                 if (slot.Icon != null)
                 {
-                    slot.Icon.color = unlocked ? Color.white : new Color32(132, 126, 118, 190);
+                    slot.Icon.color = canUse ? Color.white : new Color32(132, 126, 118, 190);
                 }
 
                 if (slot.CostText != null)
@@ -2465,6 +2615,11 @@ namespace FarmASU.UI
                     if (!unlocked)
                     {
                         slot.CostText.text = $"KİLİTLİ • Sv.{def.UnlockLevel}";
+                        slot.CostText.color = new Color32(255, 198, 112, 255);
+                    }
+                    else if (missingShelter)
+                    {
+                        slot.CostText.text = $"KİLİTLİ • {shelterBadge}";
                         slot.CostText.color = new Color32(255, 198, 112, 255);
                     }
                     else
@@ -2476,7 +2631,7 @@ namespace FarmASU.UI
 
                 if (slot.Background != null)
                 {
-                    if (!unlocked) slot.Background.color = new Color32(148, 134, 118, 225);
+                    if (!canUse) slot.Background.color = new Color32(148, 134, 118, 225);
                     else if (selected) slot.Background.color = new Color32(255, 232, 168, 255);
                     else if (!affordable) slot.Background.color = new Color32(205, 185, 165, 220);
                     else slot.Background.color = Color.white;
@@ -2491,7 +2646,10 @@ namespace FarmASU.UI
                 slot.Button.onClick.AddListener(() =>
                 {
                     SelectBuildItem(captured);
-                    ToastNotificationUI.Show($"{captured.DisplayName} elde — yerleştirmek için sol tıkla!", ToastType.Info, captured.Icon);
+                    if (_selectedBuildItem == captured)
+                    {
+                        ToastNotificationUI.Show($"{captured.DisplayName} elde — yerleştirmek için sol tıkla!", ToastType.Info, captured.Icon);
+                    }
                 });
             }
         }
@@ -2512,10 +2670,10 @@ namespace FarmASU.UI
         private static string BuildCompactCostLabel(BuildItemDef def)
         {
             List<string> parts = new List<string>(4);
-            if (def.WoodCost > 0) parts.Add($"{def.WoodCost} Odun");
-            if (def.StoneCost > 0) parts.Add($"{def.StoneCost} Taş");
-            if (def.WheatCost > 0) parts.Add($"{def.WheatCost} Buğday");
             if (def.GoldCost > 0) parts.Add($"{def.GoldCost}g");
+            if (def.WoodCost > 0) parts.Add($"{def.WoodCost} Kalas");
+            if (def.StoneCost > 0) parts.Add($"{def.StoneCost} Cıvata");
+            if (def.WheatCost > 0) parts.Add($"{def.WheatCost} Buğday");
             return parts.Count > 0 ? string.Join(" • ", parts) : "Ücretsiz";
         }
 
@@ -2798,6 +2956,7 @@ namespace FarmASU.UI
             EnsureRoosterBuildEntry(catalogList);
             EnsureSheepBuildEntry(catalogList);
             EnsureBeehiveBuildEntry(catalogList);
+            EnsureDoghouseBuildEntry(catalogList);
 
             // Remove legacy multi-picket 'wood_fence' from the build catalog so only the clean modular single fence
             // ('fence_post_single' / "Bahçe Çiti") and 'fence_gate_wood' ("Çit Kapısı") appear in ÇİTLER!
@@ -2827,55 +2986,102 @@ namespace FarmASU.UI
 
                 switch (def.Id)
                 {
-                    case "wood_fence": def.GoldCost = 8; break;
+                    case "wood_fence": def.GoldCost = 12; break;
                     case "fence_gate_wood":
-                    case "fence_gate": def.GoldCost = 20; break;
+                    case "fence_gate": def.GoldCost = 30; break;
                     case "fence_post_single":
                     case "corner_post":
                         def.DisplayName = "Bahçe Çiti";
-                        def.GoldCost = 8;
+                        def.GoldCost = 12;
                         break;
-                    case "stone_wall": def.GoldCost = 15; break;
+                    case "stone_wall": def.GoldCost = 25; break;
                     case "stone_path_tile":
-                    case "stone_path": def.GoldCost = 5; break;
+                    case "stone_path": def.GoldCost = 8; break;
                     case "lantern_post_iron":
-                    case "lantern_post": def.GoldCost = 25; break;
+                    case "lantern_post": def.GoldCost = 45; break;
+                    case ProductionMachineCatalog.BakeryId:
+                        def.GoldCost = 320;
+                        def.WoodCost = 4; // 4 Kalas (Sv.2 Balta)
+                        break;
+                    case ProductionMachineCatalog.FeedMillId:
+                        def.GoldCost = 420;
+                        def.WoodCost = 6;  // 6 Kalas
+                        def.StoneCost = 2; // 2 Cıvata (Sv.3 Kazma)
+                        break;
+                    case ProductionMachineCatalog.DairyId:
+                        def.GoldCost = 1350;
+                        def.WoodCost = 10;
+                        def.StoneCost = 8;
+                        break;
+                    case ProductionMachineCatalog.SugarMillId:
+                        def.GoldCost = 1500;
+                        def.WoodCost = 12;
+                        def.StoneCost = 8;
+                        break;
+                    case "compost_barrel":
+                        def.GoldCost = 220;
+                        def.WoodCost = 3;
+                        break;
+                    case "sprinkler_basic":
+                        def.GoldCost = 380;
+                        def.StoneCost = 4;
+                        break;
                     case "chicken_coop_custom":
-                        def.GoldCost = 160;
+                        def.GoldCost = 480;
+                        def.WoodCost = 6;
+                        def.StoneCost = 2;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "animal_barn_custom":
-                        def.GoldCost = 320;
+                        def.GoldCost = 950;
+                        def.WoodCost = 10;
+                        def.StoneCost = 6;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "farm_cow":
-                        def.GoldCost = 120;
+                        def.GoldCost = 280;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "farm_chicken":
-                        def.GoldCost = 45;
+                        def.GoldCost = 95;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "farm_rooster":
-                        def.GoldCost = 65;
+                        def.GoldCost = 130;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "farm_sheep":
-                        def.GoldCost = 110;
+                        def.GoldCost = 260;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "bee_hive_custom":
-                        def.GoldCost = 140;
+                        def.GoldCost = 340;
+                        def.WoodCost = 4;
                         def.Category = BuildCategory.Animals;
                         break;
-                    case "barn_custom": def.GoldCost = 260; break;
-                    case "silo": def.GoldCost = 240; break;
-                    case FruitTreeCatalog.AppleTreeId: def.GoldCost = FruitTreeCatalog.AppleTreeSpec.BuildGoldCost; break;
-                    case FruitTreeCatalog.CherryTreeId: def.GoldCost = FruitTreeCatalog.CherryTreeSpec.BuildGoldCost; break;
+                    case DoghouseController.StructureId:
+                        def.GoldCost = 320;
+                        def.WoodCost = 5;
+                        def.Category = BuildCategory.Animals;
+                        break;
+                    case "barn_custom":
+                        def.GoldCost = 520;
+                        def.WoodCost = 6;
+                        break;
+                    case "silo":
+                        def.GoldCost = 460;
+                        def.WoodCost = 5;
+                        break;
+                    case FruitTreeCatalog.AppleTreeId:
+                        def.GoldCost = Mathf.Max(240, FruitTreeCatalog.AppleTreeSpec.BuildGoldCost);
+                        break;
+                    case FruitTreeCatalog.CherryTreeId:
+                        def.GoldCost = Mathf.Max(380, FruitTreeCatalog.CherryTreeSpec.BuildGoldCost);
+                        break;
                     default:
                         if (def.Id != "soil_plot" && def.GoldCost <= 0 && string.IsNullOrEmpty(def.InventoryItemId))
                         {
-                            def.GoldCost = 35;
+                            def.GoldCost = 45;
                         }
                         break;
                 }
@@ -3321,6 +3527,59 @@ namespace FarmASU.UI
             existing.IsUserAddedModel = true;
         }
 
+        private void EnsureDoghouseBuildEntry(List<BuildItemDef> catalogList)
+        {
+            GameObject doghousePrefab = Resources.Load<GameObject>("Models/Dog/kopek_kulubesi");
+            if (doghousePrefab == null) return;
+
+            GameObject template = Instantiate(doghousePrefab, _runtimeTemplatesRoot.transform);
+            template.name = "Template_doghouse_custom";
+            template.transform.localPosition = Vector3.zero;
+            template.transform.localRotation = Quaternion.identity;
+            template.transform.localScale = Vector3.one;
+            DoghouseController.EnsureUrpBakedMaterial(template, "Models/Dog/Tex_Doghouse_Albedo", smoothness: 0.22f);
+            template.SetActive(false);
+
+            Sprite icon = Resources.Load<Sprite>("UI/VillageRelations/Icon_Doghouse");
+            if (icon == null)
+            {
+                Texture2D tex = Resources.Load<Texture2D>("UI/VillageRelations/Icon_Doghouse");
+                if (tex != null)
+                {
+                    tex.filterMode = FilterMode.Bilinear;
+                    tex.wrapMode = TextureWrapMode.Clamp;
+                    icon = Sprite.Create(tex, new Rect(0f, 0f, tex.width, tex.height), new Vector2(0.5f, 0.5f), 100f);
+                }
+            }
+
+            BuildItemDef existing = null;
+            for (int i = 0; i < catalogList.Count; i++)
+            {
+                if (catalogList[i] != null && catalogList[i].Id == DoghouseController.StructureId)
+                {
+                    existing = catalogList[i];
+                    break;
+                }
+            }
+
+            if (existing == null)
+            {
+                existing = new BuildItemDef();
+                catalogList.Insert(0, existing);
+            }
+
+            existing.Id = DoghouseController.StructureId;
+            existing.DisplayName = "Köpek Kulübesi";
+            existing.Category = BuildCategory.Animals;
+            existing.Icon = icon;
+            existing.GoldCost = 320;
+            existing.WoodCost = 5;
+            existing.WorldSize = new Vector3(1.40f, 1.25f, 1.55f);
+            existing.StructureColor = new Color32(158, 108, 62, 255);
+            existing.StructurePrefab = template;
+            existing.IsUserAddedModel = true;
+        }
+
         private static void AttachHingedDoorLeavesFromResources(GameObject template, ExternalDoorEntry[] doors, Material[] builtMats)
         {
             for (int d = 0; d < doors.Length; d++)
@@ -3747,12 +4006,34 @@ namespace FarmASU.UI
                 {
                     instance.AddComponent<ChickenCoopController>();
                 }
+                AnimalShelterCapacity coopCap = instance.GetComponent<AnimalShelterCapacity>();
+                if (coopCap == null) coopCap = instance.AddComponent<AnimalShelterCapacity>();
+                coopCap.Configure(AnimalShelterKind.Coop, 1);
+            }
+            else if (itemId == "animal_barn_custom")
+            {
+                AnimalShelterCapacity barnCap = instance.GetComponent<AnimalShelterCapacity>();
+                if (barnCap == null) barnCap = instance.AddComponent<AnimalShelterCapacity>();
+                barnCap.Configure(AnimalShelterKind.Barn, 1);
             }
             else if (itemId == "bee_hive_custom")
             {
                 if (instance.GetComponent<BeehiveColonyController>() == null)
                 {
                     instance.AddComponent<BeehiveColonyController>();
+                }
+            }
+            else if (itemId == DoghouseController.StructureId)
+            {
+                if (instance.GetComponent<BoxCollider>() == null)
+                {
+                    BoxCollider col = instance.AddComponent<BoxCollider>();
+                    col.center = new Vector3(0f, 0.62f, 0f);
+                    col.size = new Vector3(1.36f, 1.24f, 1.48f);
+                }
+                if (instance.GetComponent<DoghouseController>() == null)
+                {
+                    instance.AddComponent<DoghouseController>();
                 }
             }
             else if (itemId == "silo")

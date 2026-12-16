@@ -152,6 +152,7 @@ namespace FarmASU.Environment
 
         public void Interact(GameObject interactor)
         {
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.Talking);
             if (State == VisitorState.Arriving)
             {
                 ToastNotificationUI.Show($"{VillagerName}: \"{ArrivingLine}\"", ToastType.Info, duration: 3.4f);

@@ -258,16 +258,176 @@ namespace FarmASU.Farming
             }
         }
 
+        private const string AppleTreeModelResourcePath  = "Models/FruitTrees/elma_agaci";
+        private const string CherryTreeModelResourcePath = "Models/FruitTrees/kiraz_agaci";
+
         /// <summary>
-        /// Builds a charming stylized 3D fruit tree prefab/template for BuildMenuUI and runtime spawning.
-        /// Contains named child pivots ("VisualScaler", "CanopyRoot", "FruitClusterRoot", "BlossomClusterRoot")
-        /// so FruitTreePlot can animate stages cleanly.
+        /// Builds the 1:1 custom Blender 3D fruit tree model (elma_agaci / kiraz_agaci) for BuildMenuUI,
+        /// LandExpansionSystem, SaveManager, and runtime spawning (with procedural fallback if FBX is absent).
+        /// Preserves named child pivots ("VisualScaler", "CanopyRoot", "FruitClusterRoot", "BlossomClusterRoot")
+        /// so FruitTreePlot can animate growth stages cleanly.
         /// </summary>
         public static GameObject BuildStylizedFruitTreeModel(string structureId, string objectName)
         {
             FruitTreeSpec spec = GetSpec(structureId);
             bool isCherry = structureId == CherryTreeId;
 
+            string modelPath = isCherry ? CherryTreeModelResourcePath : AppleTreeModelResourcePath;
+            GameObject customModelPrefab = Resources.Load<GameObject>(modelPath);
+            if (customModelPrefab != null)
+            {
+                return BuildCustomBlenderFruitTree(customModelPrefab, objectName, isCherry);
+            }
+
+            return BuildProceduralFallbackFruitTree(spec, objectName, isCherry);
+        }
+
+        private static GameObject BuildCustomBlenderFruitTree(GameObject modelPrefab, string objectName, bool isCherry)
+        {
+            GameObject root = new GameObject(objectName);
+
+            GameObject scaler = new GameObject("VisualScaler");
+            scaler.transform.SetParent(root.transform, false);
+
+            GameObject instance = Object.Instantiate(modelPrefab, scaler.transform);
+            instance.name = isCherry ? "KirazAgaciModel" : "ElmaAgaciModel";
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+            instance.transform.localScale = Vector3.one;
+
+            // Group FBX sub-meshes under canonical stage pivots ("Trunk", "CanopyRoot", "BlossomClusterRoot", "FruitClusterRoot")
+            Transform trunkPivot   = EnsureChildPivot(scaler.transform, "Trunk");
+            Transform canopyPivot  = EnsureChildPivot(scaler.transform, "CanopyRoot");
+            Transform blossomPivot = EnsureChildPivot(scaler.transform, "BlossomClusterRoot");
+            Transform fruitPivot   = EnsureChildPivot(scaler.transform, "FruitClusterRoot");
+
+            List<Transform> children = new List<Transform>();
+            for (int i = 0; i < instance.transform.childCount; i++)
+            {
+                children.Add(instance.transform.GetChild(i));
+            }
+
+            for (int i = 0; i < children.Count; i++)
+            {
+                Transform child = children[i];
+                string n = child.name;
+                if (n.StartsWith("CanopyRoot", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    child.SetParent(canopyPivot, true);
+                }
+                else if (n.StartsWith("BlossomClusterRoot", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    child.SetParent(blossomPivot, true);
+                }
+                else if (n.StartsWith("FruitClusterRoot", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    child.SetParent(fruitPivot, true);
+                }
+                else
+                {
+                    child.SetParent(trunkPivot, true);
+                }
+            }
+
+            // Destroy now-empty FBX wrapper container
+            if (instance.transform.childCount == 0)
+            {
+                if (Application.isPlaying) Object.Destroy(instance);
+                else Object.DestroyImmediate(instance);
+            }
+
+            // Guarantee crisp URP/Lit materials with exact faithful Blender linear colors & smoothness
+            ApplyFaithfulFruitTreeUrpMaterials(scaler.transform);
+
+            // Solid trunk collider (walkable around outer canopy, generous [E] interaction volume)
+            BoxCollider col = root.AddComponent<BoxCollider>();
+            col.center = new Vector3(0f, 1.40f, 0f);
+            col.size = new Vector3(1.15f, 2.80f, 1.15f);
+
+            return root;
+        }
+
+        private static Transform EnsureChildPivot(Transform parent, string pivotName)
+        {
+            Transform existing = parent.Find(pivotName);
+            if (existing != null) return existing;
+            GameObject go = new GameObject(pivotName);
+            go.transform.SetParent(parent, false);
+            return go.transform;
+        }
+
+        private static void ApplyFaithfulFruitTreeUrpMaterials(Transform root)
+        {
+            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            if (urpLit == null) return;
+
+            Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                Renderer r = renderers[i];
+                if (r == null) continue;
+
+                Material[] srcMats = r.sharedMaterials;
+                if (srcMats == null || srcMats.Length == 0) continue;
+
+                Material[] fixedMats = new Material[srcMats.Length];
+                for (int m = 0; m < srcMats.Length; m++)
+                {
+                    Material src = srcMats[m];
+                    string matName = src != null ? src.name : string.Empty;
+
+                    Material urpMat = new Material(urpLit);
+                    urpMat.name = string.IsNullOrEmpty(matName) ? "Mat_FruitTree_URP" : matName + "_URP";
+
+                    if (TryGetFruitTreeMaterialLook(matName, out Color baseCol, out float smoothness))
+                    {
+                        if (urpMat.HasProperty("_BaseColor")) urpMat.SetColor("_BaseColor", baseCol);
+                        else urpMat.color = baseCol;
+                        if (urpMat.HasProperty("_Smoothness")) urpMat.SetFloat("_Smoothness", smoothness);
+                        if (urpMat.HasProperty("_Metallic")) urpMat.SetFloat("_Metallic", 0f);
+                    }
+                    else if (src != null)
+                    {
+                        Color col = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor")
+                                  : src.HasProperty("_Color") ? src.GetColor("_Color")
+                                  : Color.white;
+                        if (urpMat.HasProperty("_BaseColor")) urpMat.SetColor("_BaseColor", col);
+                        else urpMat.color = col;
+                        if (urpMat.HasProperty("_Smoothness")) urpMat.SetFloat("_Smoothness", 0.35f);
+                    }
+
+                    fixedMats[m] = urpMat;
+                }
+
+                r.sharedMaterials = fixedMats;
+            }
+        }
+
+        private static bool TryGetFruitTreeMaterialLook(string matName, out Color srgbColor, out float smoothness)
+        {
+            srgbColor = Color.white;
+            smoothness = 0.35f;
+            if (string.IsNullOrEmpty(matName)) return false;
+
+            string n = matName.ToLowerInvariant();
+            if (n.Contains("apple_tree_bark"))        { srgbColor = new Color(0.145f, 0.102f, 0.068f).gamma; smoothness = 0.15f; return true; }
+            if (n.Contains("apple_leaf"))             { srgbColor = new Color(0.115f, 0.285f, 0.030f).gamma; smoothness = 0.42f; return true; }
+            if (n.Contains("apple_skin"))             { srgbColor = new Color(0.580f, 0.042f, 0.016f).gamma; smoothness = 0.72f; return true; }
+            if (n.Contains("apple_calyx"))            { srgbColor = new Color(0.044f, 0.025f, 0.011f).gamma; smoothness = 0.15f; return true; }
+            if (n.Contains("apple_stem"))             { srgbColor = new Color(0.084f, 0.042f, 0.017f).gamma; smoothness = 0.28f; return true; }
+
+            if (n.Contains("cherry_bark"))            { srgbColor = new Color(0.135f, 0.088f, 0.062f).gamma; smoothness = 0.20f; return true; }
+            if (n.Contains("cherry_leaf"))            { srgbColor = new Color(0.185f, 0.275f, 0.052f).gamma; smoothness = 0.44f; return true; }
+            if (n.Contains("cherry_blossom_petal"))   { srgbColor = new Color(0.910f, 0.655f, 0.735f).gamma; smoothness = 0.45f; return true; }
+            if (n.Contains("cherry_blossom_calyx"))   { srgbColor = new Color(0.138f, 0.068f, 0.041f).gamma; smoothness = 0.35f; return true; }
+            if (n.Contains("cherry_blossom_stamen"))  { srgbColor = new Color(0.860f, 0.620f, 0.120f).gamma; smoothness = 0.45f; return true; }
+            if (n.Contains("cherry_fruit"))           { srgbColor = new Color(0.240f, 0.004f, 0.010f).gamma; smoothness = 0.82f; return true; }
+            if (n.Contains("cherry_stem"))            { srgbColor = new Color(0.074f, 0.098f, 0.023f).gamma; smoothness = 0.40f; return true; }
+            return false;
+        }
+
+        private static GameObject BuildProceduralFallbackFruitTree(FruitTreeSpec spec, string objectName, bool isCherry)
+        {
             GameObject root = new GameObject(objectName);
 
             GameObject scaler = new GameObject("VisualScaler");

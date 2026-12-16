@@ -314,9 +314,13 @@ namespace FarmASU.Farming
             {
                 if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostTill, "Çapalamak"))
+                    {
+                        return;
+                    }
                     _state = SoilPlotState.TilledDry;
                     ApplySoilVisualState();
-                    TriggerPlayerActionAnim();
+                    PlayerActionAnimationController.Play(PlayerActionKind.HoeTill);
                     WearHeldTool();
                     ToastNotificationUI.Show("Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.", ToastType.Success);
                 }
@@ -336,6 +340,12 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                if (!PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostHarvest, "Hasat"))
+                {
+                    return;
+                }
+
+                PlayerActionAnimationController.Play(PlayerActionKind.SickleHarvest);
                 HarvestCrop();
                 return;
             }
@@ -349,15 +359,23 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                if (!PlayerEnergyManager.EnsureInstance().HasEnoughEnergy(PlayerEnergyManager.CostWater))
+                {
+                    PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostWater, "Sulamak");
+                    return;
+                }
+
                 if (_wateringCan != null && !_wateringCan.TryConsumeWater(1))
                 {
                     ToastNotificationUI.Show("Sulama Matarası boş! Evin önündeki Su Kuyusu'ndan doldur.", ToastType.Warning);
                     return;
                 }
 
+                PlayerEnergyManager.EnsureInstance().TryConsumeEnergy(PlayerEnergyManager.CostWater, "Sulamak");
+
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
-                TriggerPlayerActionAnim();
+                PlayerActionAnimationController.Play(PlayerActionKind.WaterPour);
                 FarmAudioAndVfxFeedback.PlayWaterFeedback(transform.position);
                 StarterQuestManager.Instance?.NotifyPlotWatered();
 
@@ -402,7 +420,7 @@ namespace FarmASU.Farming
 
                 float totalDur = Mathf.Max(1f, TotalGrowthSeconds);
                 AdvanceGrowth(totalDur * 0.5f);
-                TriggerPlayerActionAnim();
+                PlayerActionAnimationController.Play(PlayerActionKind.PlantSeeds);
                 FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
 
                 string statusMsg = IsMature
@@ -432,7 +450,7 @@ namespace FarmASU.Farming
                     }
 
                     PlantCrop(seedCrop);
-                    TriggerPlayerActionAnim();
+                    PlayerActionAnimationController.Play(PlayerActionKind.PlantSeeds);
                     StarterQuestManager.Instance?.NotifyCropPlanted(seedCrop.CropId);
                     FarmJournalAndAchievementsManager.Instance?.RecordCropPlanted(1);
                     if (IsWatered)
@@ -599,7 +617,6 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledDry;
             }
             ApplySoilVisualState();
-            TriggerPlayerActionAnim();
         }
 
         private void HandleFarmTick(float deltaSeconds)
