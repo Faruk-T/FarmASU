@@ -212,6 +212,17 @@ namespace FarmASU.UI
 
         private void HandleEscapePressed()
         {
+            // If the Unsaved Exit confirmation dialog is open (or just closed on this same frame via Esc),
+            // consume Esc so PauseMenuUI underneath does not simultaneously close.
+            if (UnsavedExitGuardUI.IsBlockingEscape)
+            {
+                if (UnsavedExitGuardUI.Instance != null && UnsavedExitGuardUI.Instance.IsOpen)
+                {
+                    UnsavedExitGuardUI.Instance.CancelDialog();
+                }
+                return;
+            }
+
             // Only route Esc to BuildMenuUI when BuildMenuUI is the actual top-most modal (or no other modal is above it),
             // so Milestone Cinematics & Level-Up popups triggered while building always receive Esc first!
             bool buildIsTop = BuildMenuUI.Instance != null && BuildMenuUI.Instance.IsOpen &&

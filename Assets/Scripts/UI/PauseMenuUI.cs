@@ -262,6 +262,29 @@ namespace FarmASU.UI
                 img.color = new Color32(235, 168, 158, 255);
             }
 
+            // Tighten vertical layout slightly & expand frame slightly so all 6 buttons fit cleanly with zero clipping
+            VerticalLayoutGroup vlg = parent.GetComponent<VerticalLayoutGroup>();
+            if (vlg != null && vlg.spacing > 10f)
+            {
+                vlg.spacing = 10f;
+            }
+            if (parent.parent != null)
+            {
+                RectTransform parchRt = parent.parent.GetComponent<RectTransform>();
+                if (parchRt != null && parchRt.sizeDelta.y < 576f)
+                {
+                    parchRt.sizeDelta = new Vector2(parchRt.sizeDelta.x, 576f);
+                }
+                if (parent.parent.parent != null)
+                {
+                    RectTransform frameRt = parent.parent.parent.GetComponent<RectTransform>();
+                    if (frameRt != null && frameRt.sizeDelta.y < 704f)
+                    {
+                        frameRt.sizeDelta = new Vector2(frameRt.sizeDelta.x, 704f);
+                    }
+                }
+            }
+
             _quitGameButton = clone.GetComponent<Button>();
         }
 

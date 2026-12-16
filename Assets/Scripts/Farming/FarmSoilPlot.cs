@@ -286,7 +286,7 @@ namespace FarmASU.Farming
 
             if (_plantedCrop == null)
             {
-                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
+                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedOrHarvestItemId(heldId) : null;
                 if (seedCrop != null)
                 {
                     if (!GameTestMode.UnlimitedResources &&
@@ -430,10 +430,10 @@ namespace FarmASU.Farming
                 return;
             }
 
-            // 4. Planting seed action (only on tilled soil: TilledDry or TilledWet)
+            // 4. Planting seed or harvested crop action (only on tilled soil: TilledDry or TilledWet)
             if (_plantedCrop == null)
             {
-                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
+                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedOrHarvestItemId(heldId) : null;
                 if (seedCrop != null)
                 {
                     int reqCropLvl = FarmStoryProgression.GetCropUnlockLevel(seedCrop.CropId, seedCrop.UnlockLevel);
@@ -445,7 +445,7 @@ namespace FarmASU.Farming
 
                     if (!GameTestMode.UnlimitedResources && (_inventory == null || !_inventory.RemoveItem(heldId, 1)))
                     {
-                        ToastNotificationUI.Show("Envanterde yeterli tohum yok!", ToastType.Warning);
+                        ToastNotificationUI.Show("Envanterde yeterli tohum veya ekin yok!", ToastType.Warning);
                         return;
                     }
 
@@ -458,19 +458,23 @@ namespace FarmASU.Farming
                         StarterQuestManager.Instance?.NotifyPlotWatered();
                     }
 
+                    Sprite plantedIcon = heldItem != null && heldItem.Icon != null
+                        ? heldItem.Icon
+                        : (seedCrop.SeedItem != null ? seedCrop.SeedItem.Icon : null);
+
                     if (IsWatered)
                     {
                         ToastNotificationUI.Show(
                             $"{seedCrop.DisplayName} sulu toprağa ekildi! Büyüme başladı ({FormattedRemainingTime}).",
                             ToastType.Success,
-                            seedCrop.SeedItem != null ? seedCrop.SeedItem.Icon : null);
+                            plantedIcon);
                     }
                     else
                     {
                         ToastNotificationUI.Show(
                             $"{seedCrop.DisplayName} ekildi! Büyümesi için Sulama Matarası ile sula.",
                             ToastType.Info,
-                            seedCrop.SeedItem != null ? seedCrop.SeedItem.Icon : null);
+                            plantedIcon);
                     }
                     return;
                 }
@@ -909,7 +913,7 @@ namespace FarmASU.Farming
 
             if (_plantedCrop == null)
             {
-                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedId(heldId) : null;
+                CropDefinition seedCrop = _cropDatabase != null ? _cropDatabase.FindBySeedOrHarvestItemId(heldId) : null;
                 if (seedCrop != null)
                 {
                     return $"{seedCrop.DisplayName} Ek";

@@ -1,6 +1,7 @@
 using FarmASU.Core;
 using TMPro;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -48,8 +49,10 @@ namespace FarmASU.UI
         private int _targetSaveSlot;
         private float _previousTimeScale = 1f;
         private bool _pausedByGuard;
+        private int _closedOnFrame = -1;
 
         public bool IsOpen => _dialogRoot != null && _dialogRoot.activeSelf;
+        public static bool IsBlockingEscape => Instance != null && (Instance.IsOpen || Instance._closedOnFrame == Time.frameCount);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticState()
@@ -111,6 +114,14 @@ namespace FarmASU.UI
         {
             Application.wantsToQuit -= HandleApplicationWantsToQuit;
             if (Instance == this) Instance = null;
+        }
+
+        private void Update()
+        {
+            if (IsOpen && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                OnCancelClicked();
+            }
         }
 
         private bool HandleApplicationWantsToQuit()
@@ -215,8 +226,14 @@ namespace FarmASU.UI
             ExecutePendingExit();
         }
 
+        public void CancelDialog()
+        {
+            OnCancelClicked();
+        }
+
         private void OnCancelClicked()
         {
+            _closedOnFrame = Time.frameCount;
             if (_dialogRoot != null) _dialogRoot.SetActive(false);
 
             if (_pausedByGuard)

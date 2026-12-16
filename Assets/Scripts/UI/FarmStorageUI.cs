@@ -4,6 +4,7 @@ using FarmASU.Core;
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
@@ -60,6 +61,9 @@ namespace FarmASU.UI
         // Barn Footer (backpack deposit strip + Tümünü Ekle + Yükselt)
         private GameObject _barnFooterRoot;
         private Transform _barnDepositStrip;
+        private ScrollRect _barnDepositScrollRect;
+        private Button _barnScrollLeftBtn;
+        private Button _barnScrollRightBtn;
         private TextMeshProUGUI _barnEmptyHint;
         private Button _barnUpgradeButton;
         private TextMeshProUGUI _barnUpgradeCostText;
@@ -67,6 +71,9 @@ namespace FarmASU.UI
         // Silo Footer (backpack raw-crop strip + ACTIONS: DEPOSIT / WITHDRAW / UPGRADE / CLOSE)
         private GameObject _siloFooterRoot;
         private Transform _siloDepositStrip;
+        private ScrollRect _siloDepositScrollRect;
+        private Button _siloScrollLeftBtn;
+        private Button _siloScrollRightBtn;
         private TextMeshProUGUI _siloEmptyHint;
         private Button _siloWithdrawButton;
         private Button _siloUpgradeButton;
@@ -441,8 +448,18 @@ namespace FarmASU.UI
         private void RefreshDepositStrip(bool isSilo)
         {
             Transform strip = isSilo ? _siloDepositStrip : _barnDepositStrip;
+            ScrollRect scrollRect = isSilo ? _siloDepositScrollRect : _barnDepositScrollRect;
+            Button leftBtn = isSilo ? _siloScrollLeftBtn : _barnScrollLeftBtn;
+            Button rightBtn = isSilo ? _siloScrollRightBtn : _barnScrollRightBtn;
             TextMeshProUGUI hint = isSilo ? _siloEmptyHint : _barnEmptyHint;
             if (strip == null) return;
+
+            float previousScrollX = 0f;
+            RectTransform stripRt = strip as RectTransform;
+            if (stripRt != null)
+            {
+                previousScrollX = stripRt.anchoredPosition.x;
+            }
 
             for (int i = strip.childCount - 1; i >= 0; i--)
             {
@@ -452,6 +469,7 @@ namespace FarmASU.UI
             if (_inventory == null || _itemDatabase == null)
             {
                 if (hint != null) hint.gameObject.SetActive(true);
+                UpdateDepositScrollBounds(scrollRect, stripRt, 0, previousScrollX, leftBtn, rightBtn);
                 return;
             }
 
@@ -481,6 +499,61 @@ namespace FarmASU.UI
                 ItemDefinition def = _itemDatabase.GetItem(capturedId);
                 CreateBackpackDepositChip(strip, capturedId, def, qty);
             }
+
+            UpdateDepositScrollBounds(scrollRect, stripRt, backpackCounts.Count, previousScrollX, leftBtn, rightBtn);
+        }
+
+        private static void UpdateDepositScrollBounds(
+            ScrollRect scrollRect,
+            RectTransform contentRt,
+            int itemCount,
+            float previousScrollX,
+            Button leftBtn,
+            Button rightBtn)
+        {
+            const float chipWidth = 52f;
+            const float chipSpacing = 6f;
+            const float horizontalPad = 4f;
+
+            if (contentRt != null)
+            {
+                float contentWidth = itemCount > 0
+                    ? horizontalPad + itemCount * chipWidth + (itemCount - 1) * chipSpacing
+                    : 0f;
+                contentRt.sizeDelta = new Vector2(contentWidth, 50f);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
+
+                if (scrollRect != null && scrollRect.viewport != null && scrollRect.viewport.rect.width <= 1f)
+                {
+                    Canvas.ForceUpdateCanvases();
+                }
+
+                float viewportWidth = (scrollRect != null && scrollRect.viewport != null)
+                    ? scrollRect.viewport.rect.width
+                    : 0f;
+                float maxScroll = Mathf.Max(0f, contentWidth - viewportWidth);
+                float clampedX = maxScroll > 0.5f ? Mathf.Clamp(previousScrollX, -maxScroll, 0f) : 0f;
+                contentRt.anchoredPosition = new Vector2(clampedX, 0f);
+
+                bool canScroll = maxScroll > 1f;
+                if (leftBtn != null) leftBtn.interactable = canScroll;
+                if (rightBtn != null) rightBtn.interactable = canScroll;
+            }
+        }
+
+        private static void NudgeDepositScroll(ScrollRect scrollRect, float deltaPixels)
+        {
+            if (scrollRect == null || scrollRect.content == null || scrollRect.viewport == null) return;
+
+            float contentWidth = scrollRect.content.rect.width;
+            float viewportWidth = scrollRect.viewport.rect.width;
+            float maxScroll = Mathf.Max(0f, contentWidth - viewportWidth);
+            if (maxScroll <= 0.5f) return;
+
+            Vector2 pos = scrollRect.content.anchoredPosition;
+            pos.x = Mathf.Clamp(pos.x - deltaPixels, -maxScroll, 0f);
+            scrollRect.content.anchoredPosition = pos;
+            scrollRect.velocity = Vector2.zero;
         }
 
         private void CreateBackpackDepositChip(Transform parent, string itemId, ItemDefinition def, int qty)
@@ -488,11 +561,16 @@ namespace FarmASU.UI
             GameObject chip = new GameObject($"Dep_{itemId}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
             chip.transform.SetParent(parent, false);
 
+            RectTransform chipRt = chip.GetComponent<RectTransform>();
+            chipRt.sizeDelta = new Vector2(52f, 50f);
+
             LayoutElement le = chip.GetComponent<LayoutElement>();
             le.preferredWidth = 52f;
-            le.preferredHeight = 52f;
+            le.preferredHeight = 50f;
             le.minWidth = 52f;
-            le.minHeight = 52f;
+            le.minHeight = 50f;
+            le.flexibleWidth = 0f;
+            le.flexibleHeight = 0f;
 
             Image bg = chip.GetComponent<Image>();
             bg.sprite = s_woodSlotSprite;
@@ -1032,7 +1110,15 @@ namespace FarmASU.UI
             bfRt.sizeDelta = new Vector2(-24f, 68f);
             _barnFooterRoot.GetComponent<Image>().color = new Color32(42, 24, 13, 235);
 
-            BuildDepositStrip(_barnFooterRoot.transform, -286f, "Ambar: Saman, çuvallanmış ürün ve genel envanter (max 25/slot)", out _barnDepositStrip, out _barnEmptyHint);
+            BuildDepositStrip(
+                _barnFooterRoot.transform,
+                -286f,
+                "Ambar: Saman, çuvallanmış ürün ve genel envanter (max 25/slot)",
+                out _barnDepositStrip,
+                out _barnDepositScrollRect,
+                out _barnScrollLeftBtn,
+                out _barnScrollRightBtn,
+                out _barnEmptyHint);
 
             Button barnDepositAll = CreateButton("BarnDepositAllBtn", _barnFooterRoot.transform, "Tümünü Ekle", new Color32(178, 108, 38, 255), HandleDepositAllClicked);
             RectTransform bdaRt = barnDepositAll.GetComponent<RectTransform>();
@@ -1080,7 +1166,15 @@ namespace FarmASU.UI
             sspRt.anchoredPosition = Vector2.zero;
             sspRt.sizeDelta = new Vector2(0f, 56f);
             siloStripPanel.GetComponent<Image>().color = new Color32(42, 24, 13, 210);
-            BuildDepositStrip(siloStripPanel.transform, -12f, "Silo: Sadece ham ekinler depolanır (max 25/slot) — Çantada ham ekin yok", out _siloDepositStrip, out _siloEmptyHint);
+            BuildDepositStrip(
+                siloStripPanel.transform,
+                -8f,
+                "Silo: Sadece ham ekinler ve tohumlar depolanır (max 25/slot) — Çantada uygun eşya yok",
+                out _siloDepositStrip,
+                out _siloDepositScrollRect,
+                out _siloScrollLeftBtn,
+                out _siloScrollRightBtn,
+                out _siloEmptyHint);
 
             // "ACTIONS" label
             TextMeshProUGUI actionsLbl = CreateText("ActionsLabel", _siloFooterRoot.transform, "ACTIONS", 13f, FontStyles.Bold, new Color32(238, 212, 174, 255), TextAlignmentOptions.Center);
@@ -1122,34 +1216,155 @@ namespace FarmASU.UI
             _windowRoot.SetActive(false);
         }
 
-        private void BuildDepositStrip(Transform parent, float rightOffset, string emptyHintMessage, out Transform stripContainer, out TextMeshProUGUI emptyHint)
+        private void BuildDepositStrip(
+            Transform parent,
+            float rightOffset,
+            string emptyHintMessage,
+            out Transform stripContainer,
+            out ScrollRect scrollRect,
+            out Button leftScrollBtn,
+            out Button rightScrollBtn,
+            out TextMeshProUGUI emptyHint)
         {
-            GameObject stripScroll = new GameObject("BackpackDepositStrip", typeof(RectTransform), typeof(RectMask2D));
-            stripScroll.transform.SetParent(parent, false);
-            RectTransform stripRt = stripScroll.GetComponent<RectTransform>();
-            stripRt.anchorMin = Vector2.zero;
-            stripRt.anchorMax = Vector2.one;
-            stripRt.offsetMin = new Vector2(8f, 4f);
-            stripRt.offsetMax = new Vector2(rightOffset, -4f);
+            GameObject host = new GameObject("BackpackDepositStripHost", typeof(RectTransform));
+            host.transform.SetParent(parent, false);
+            RectTransform hostRt = host.GetComponent<RectTransform>();
+            hostRt.anchorMin = Vector2.zero;
+            hostRt.anchorMax = Vector2.one;
+            hostRt.offsetMin = new Vector2(6f, 3f);
+            hostRt.offsetMax = new Vector2(rightOffset, -3f);
 
-            GameObject stripContent = new GameObject("StripContent", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            stripContent.transform.SetParent(stripScroll.transform, false);
+            const float arrowWidth = 24f;
+
+            // Scrollable Viewport centered between < and > buttons
+            GameObject viewportGo = new GameObject(
+                "BackpackDepositViewport",
+                typeof(RectTransform),
+                typeof(Image),
+                typeof(RectMask2D),
+                typeof(ScrollRect));
+            viewportGo.transform.SetParent(host.transform, false);
+            RectTransform viewportRt = viewportGo.GetComponent<RectTransform>();
+            viewportRt.anchorMin = Vector2.zero;
+            viewportRt.anchorMax = Vector2.one;
+            viewportRt.offsetMin = new Vector2(arrowWidth + 4f, 0f);
+            viewportRt.offsetMax = new Vector2(-(arrowWidth + 4f), 0f);
+
+            // Nearly invisible graphic so drag & mouse-wheel scrolling register anywhere inside the strip
+            Image vpImg = viewportGo.GetComponent<Image>();
+            vpImg.color = new Color32(0, 0, 0, 1);
+            vpImg.raycastTarget = true;
+
+            GameObject stripContent = new GameObject(
+                "StripContent",
+                typeof(RectTransform),
+                typeof(HorizontalLayoutGroup),
+                typeof(ContentSizeFitter));
+            stripContent.transform.SetParent(viewportGo.transform, false);
             RectTransform scRt = stripContent.GetComponent<RectTransform>();
             scRt.anchorMin = new Vector2(0f, 0.5f);
-            scRt.anchorMax = new Vector2(1f, 0.5f);
-            scRt.sizeDelta = new Vector2(0f, 52f);
-            HorizontalLayoutGroup hlg = stripContent.GetComponent<HorizontalLayoutGroup>();
-            hlg.spacing = 6f;
-            hlg.childControlWidth = false;
-            hlg.childControlHeight = false;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
-            stripContainer = stripContent.transform;
+            scRt.anchorMax = new Vector2(0f, 0.5f);
+            scRt.pivot = new Vector2(0f, 0.5f);
+            scRt.anchoredPosition = Vector2.zero;
+            scRt.sizeDelta = new Vector2(0f, 50f);
 
-            emptyHint = CreateText("EmptyBackpackHint", stripScroll.transform, emptyHintMessage, 12f, FontStyles.Italic, new Color32(204, 174, 138, 220), TextAlignmentOptions.MidlineLeft);
+            HorizontalLayoutGroup hlg = stripContent.GetComponent<HorizontalLayoutGroup>();
+            hlg.padding = new RectOffset(2, 2, 0, 0);
+            hlg.spacing = 6f;
+            hlg.childControlWidth = true;
+            hlg.childControlHeight = true;
+            hlg.childForceExpandWidth = false;
+            hlg.childForceExpandHeight = false;
+            hlg.childAlignment = TextAnchor.MiddleLeft;
+
+            ContentSizeFitter csf = stripContent.GetComponent<ContentSizeFitter>();
+            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+
+            ScrollRect sr = viewportGo.GetComponent<ScrollRect>();
+            sr.viewport = viewportRt;
+            sr.content = scRt;
+            sr.horizontal = true;
+            sr.vertical = false;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.inertia = true;
+            sr.decelerationRate = 0.12f;
+            sr.scrollSensitivity = 36f;
+
+            HorizontalWheelScrollBridge wheelBridge = viewportGo.AddComponent<HorizontalWheelScrollBridge>();
+            wheelBridge.TargetScrollRect = sr;
+
+            // Left / Right wooden nudge buttons
+            leftScrollBtn = CreateStripScrollArrowButton("ScrollLeftBtn", host.transform, "<", true, arrowWidth, () => NudgeDepositScroll(sr, -174f));
+            rightScrollBtn = CreateStripScrollArrowButton("ScrollRightBtn", host.transform, ">", false, arrowWidth, () => NudgeDepositScroll(sr, 174f));
+
+            stripContainer = stripContent.transform;
+            scrollRect = sr;
+
+            emptyHint = CreateText("EmptyBackpackHint", viewportGo.transform, emptyHintMessage, 12f, FontStyles.Italic, new Color32(204, 174, 138, 220), TextAlignmentOptions.MidlineLeft);
             emptyHint.rectTransform.anchorMin = Vector2.zero;
             emptyHint.rectTransform.anchorMax = Vector2.one;
             emptyHint.rectTransform.offsetMin = new Vector2(4f, 0f);
-            emptyHint.rectTransform.offsetMax = Vector2.zero;
+            emptyHint.rectTransform.offsetMax = new Vector2(-4f, 0f);
+        }
+
+        private Button CreateStripScrollArrowButton(
+            string name,
+            Transform parent,
+            string glyph,
+            bool isLeft,
+            float width,
+            UnityEngine.Events.UnityAction onClick)
+        {
+            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            RectTransform rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+            rt.anchorMax = isLeft ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            rt.pivot = isLeft ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.sizeDelta = new Vector2(width, 0f);
+
+            Image img = go.GetComponent<Image>();
+            img.sprite = s_woodButtonSprite;
+            img.type = Image.Type.Sliced;
+            img.color = new Color32(236, 198, 152, 255);
+
+            Button btn = go.GetComponent<Button>();
+            btn.targetGraphic = img;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = Color.white;
+            cb.highlightedColor = new Color32(255, 232, 185, 255);
+            cb.pressedColor = new Color32(180, 140, 96, 255);
+            cb.disabledColor = new Color32(120, 96, 74, 145);
+            btn.colors = cb;
+            btn.onClick.AddListener(onClick);
+
+            TextMeshProUGUI txt = CreateText("Glyph", go.transform, glyph, 15f, FontStyles.Bold, new Color32(255, 236, 196, 255), TextAlignmentOptions.Center);
+            txt.rectTransform.anchorMin = Vector2.zero;
+            txt.rectTransform.anchorMax = Vector2.one;
+            txt.rectTransform.offsetMin = Vector2.zero;
+            txt.rectTransform.offsetMax = Vector2.zero;
+            return btn;
+        }
+
+        /// <summary>
+        /// Converts vertical mouse-wheel scrolling over the horizontal deposit strip into smooth horizontal scrolling.
+        /// </summary>
+        private sealed class HorizontalWheelScrollBridge : MonoBehaviour, IScrollHandler
+        {
+            public ScrollRect TargetScrollRect;
+
+            public void OnScroll(PointerEventData eventData)
+            {
+                if (TargetScrollRect == null || eventData == null) return;
+                // ScrollRect handles horizontal trackpad swipes natively; bridge vertical mouse wheel to horizontal scroll.
+                if (Mathf.Abs(eventData.scrollDelta.x) > 0.01f) return;
+                float deltaY = -eventData.scrollDelta.y;
+                if (Mathf.Abs(deltaY) < 0.001f) return;
+
+                NudgeDepositScroll(TargetScrollRect, deltaY * 64f);
+            }
         }
 
         private Button CreateCarvedWoodButton(string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick)
