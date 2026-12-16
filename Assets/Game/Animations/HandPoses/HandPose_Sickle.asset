@@ -1,0 +1,54 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 404ccdfc68896a34981975b22d45bb77, type: 3}
+  m_Name: HandPose_Sickle
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Tools.HandPoseData
+  poseId: sickle_primary
+  handleDiameterMeters: 0.033
+  thumb:
+    proximalEuler: {x: 26, y: 0, z: 0}
+    intermediateEuler: {x: 38, y: 0, z: 0}
+    distalEuler: {x: 42, y: 0, z: 0}
+    curlAmount: 1
+    oppositionAmount: 1.05
+    oppositionRotation: {x: 36, y: -26, z: 26}
+    individualOffset: {x: 0, y: 0, z: 0}
+  index:
+    proximalEuler: {x: 64, y: 0, z: 0}
+    intermediateEuler: {x: 76, y: 0, z: 0}
+    distalEuler: {x: 54, y: 0, z: 0}
+    curlAmount: 1
+    spreadAmount: 5
+    individualOffset: {x: 0, y: 0, z: 0}
+  middle:
+    proximalEuler: {x: 70, y: 0, z: 0}
+    intermediateEuler: {x: 80, y: 0, z: 0}
+    distalEuler: {x: 56, y: 0, z: 0}
+    curlAmount: 1
+    spreadAmount: 1
+    individualOffset: {x: 0, y: 0, z: 0}
+  ring:
+    proximalEuler: {x: 74, y: 0, z: 0}
+    intermediateEuler: {x: 82, y: 0, z: 0}
+    distalEuler: {x: 58, y: 0, z: 0}
+    curlAmount: 1
+    spreadAmount: -3
+    individualOffset: {x: 0, y: 0, z: 0}
+  little:
+    proximalEuler: {x: 78, y: 0, z: 0}
+    intermediateEuler: {x: 84, y: 0, z: 0}
+    distalEuler: {x: 60, y: 0, z: 0}
+    curlAmount: 1
+    spreadAmount: -6
+    individualOffset: {x: 0, y: 0, z: 0}
+  wristRotationOffset: {x: -6, y: 4, z: -8}
+  palmContactOffset: {x: 0, y: 0, z: 0}
