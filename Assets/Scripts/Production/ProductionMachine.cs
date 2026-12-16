@@ -82,9 +82,15 @@ namespace FarmASU.Production
         public bool IsWorking => !_isBroken && _queue.Count > 0;
         public bool IsBroken => _isBroken;
         public int CompletedBatchesSinceRepair => _completedBatchesSinceRepair;
-        public int RepairGoldCost => (_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 140 : 80;
-        public int RepairBoltCost => (_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1;
-        public int RepairPlankCost => (_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1;
+        public int RepairGoldCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 70
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 140 : 80);
+        public int RepairBoltCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 0
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1);
+        public int RepairPlankCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 2
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1);
 
         public event Action<ProductionMachine> OnMachineStateChanged;
 
@@ -94,7 +100,9 @@ namespace FarmASU.Production
             {
                 if (_isBroken)
                 {
-                    return $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairBoltCost} Cıvata · {RepairPlankCost} Kalas)";
+                    return RepairBoltCost > 0
+                        ? $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairBoltCost} Cıvata · {RepairPlankCost} Kalas)"
+                        : $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairPlankCost} Kalas)";
                 }
 
                 if (_readyOutputs.Count > 0)
@@ -274,15 +282,16 @@ namespace FarmASU.Production
 
                 if (gold < RepairGoldCost || bolts < RepairBoltCost || planks < RepairPlankCost)
                 {
-                    ToastNotificationUI.Show(
-                        $"Tamir için eksik malzeme! Gerekli: {RepairGoldCost}g, {RepairBoltCost} Cıvata (var: {bolts}), {RepairPlankCost} Kalas (var: {planks}).",
-                        ToastType.Warning);
+                    string reqMsg = RepairBoltCost > 0
+                        ? $"{RepairGoldCost}g, {RepairBoltCost} Cıvata (var: {bolts}), {RepairPlankCost} Kalas (var: {planks})"
+                        : $"{RepairGoldCost}g, {RepairPlankCost} Kalas (var: {planks})";
+                    ToastNotificationUI.Show($"Tamir için eksik malzeme! Gerekli: {reqMsg}.", ToastType.Warning);
                     return false;
                 }
 
                 if (RepairGoldCost > 0) ClockAndGoldHUD.Instance?.AddGold(-RepairGoldCost);
-                ConsumeRepairMaterial(FarmStorageManager.BoltItemId, RepairBoltCost, inv, storage);
-                ConsumeRepairMaterial(FarmStorageManager.PlankItemId, RepairPlankCost, inv, storage);
+                if (RepairBoltCost > 0) ConsumeRepairMaterial(FarmStorageManager.BoltItemId, RepairBoltCost, inv, storage);
+                if (RepairPlankCost > 0) ConsumeRepairMaterial(FarmStorageManager.PlankItemId, RepairPlankCost, inv, storage);
             }
 
             _isBroken = false;
