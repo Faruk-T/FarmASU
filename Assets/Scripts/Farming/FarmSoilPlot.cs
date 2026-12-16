@@ -617,7 +617,6 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledDry;
             }
             ApplySoilVisualState();
-            TriggerPlayerActionAnim();
         }
 
         private void HandleFarmTick(float deltaSeconds)
