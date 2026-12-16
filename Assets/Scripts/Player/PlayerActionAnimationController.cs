@@ -1,0 +1,393 @@
+using FarmASU.Environment;
+using UnityEngine;
+
+namespace FarmASU.Player
+{
+    public enum PlayerActionKind
+    {
+        None = 0,
+        HoeTill = 1,
+        ChopOrMine = 2,
+        WaterPour = 3,
+        SickleHarvest = 4,
+        PlantSeeds = 5,
+        EatFood = 6,
+        RingBell = 7,
+        ChaseWolfShoo = 8,
+        BenchRest = 9
+    }
+
+    /// <summary>
+    /// Procedural Humanoid Upper-Body & Action Animation Layer for the Player Character.
+    /// Runs cleanly in LateUpdate after Unity's locomotion Animator using world-space bone deltas
+    /// (rig-independent, zero AnimatorController asset fragility, automatically yields while driving).
+    /// Covers: Hoe Till, Axe/Pickaxe Swing, Watering Can Pour (+ 3D water stream), Sickle Sweep,
+    /// Seed Scattering, Eating Food [G], Bell Ring, Wolf Shoo/Chase, and Bench Rest!
+    /// </summary>
+    [DefaultExecutionOrder(60)]
+    public class PlayerActionAnimationController : MonoBehaviour
+    {
+        public static PlayerActionAnimationController Instance { get; private set; }
+
+        private Animator _animator;
+        private Transform _spine;
+        private Transform _chest;
+        private Transform _head;
+        private Transform _leftUpperArm;
+        private Transform _leftLowerArm;
+        private Transform _rightUpperArm;
+        private Transform _rightLowerArm;
+        private Transform _rightHand;
+        private Transform _leftUpperLeg;
+        private Transform _rightUpperLeg;
+        private Transform _leftLowerLeg;
+        private Transform _rightLowerLeg;
+
+        private PlayerActionKind _activeAction = PlayerActionKind.None;
+        private float _actionElapsed;
+        private float _actionDuration;
+
+        // Reusable lightweight water stream ParticleSystem attached near right hand during WaterPour
+        private ParticleSystem _waterPourParticles;
+        private Material _waterMat;
+
+        public bool IsPlayingAction => _activeAction != PlayerActionKind.None;
+
+        public static PlayerActionAnimationController EnsureOnPlayer()
+        {
+            if (Instance != null) return Instance;
+
+            PlayerController pc = FindAnyObjectByType<PlayerController>();
+            if (pc == null) return null;
+
+            PlayerActionAnimationController existing = pc.GetComponent<PlayerActionAnimationController>();
+            if (existing != null)
+            {
+                Instance = existing;
+                return existing;
+            }
+
+            Instance = pc.gameObject.AddComponent<PlayerActionAnimationController>();
+            return Instance;
+        }
+
+        public static void Play(PlayerActionKind kind)
+        {
+            PlayerActionAnimationController ctrl = EnsureOnPlayer();
+            if (ctrl != null) ctrl.TriggerAction(kind);
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            Instance = this;
+            ResolveBones();
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+            if (_waterMat != null) Destroy(_waterMat);
+        }
+
+        public void TriggerAction(PlayerActionKind kind)
+        {
+            if (kind == PlayerActionKind.None) return;
+            if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck) return;
+
+            ResolveBones();
+            _activeAction = kind;
+            _actionElapsed = 0f;
+            _actionDuration = GetDurationFor(kind);
+
+            if (kind == PlayerActionKind.WaterPour)
+            {
+                StartWaterPourStream();
+            }
+            else
+            {
+                StopWaterPourStream();
+            }
+        }
+
+        private static float GetDurationFor(PlayerActionKind kind)
+        {
+            switch (kind)
+            {
+                case PlayerActionKind.HoeTill: return 0.56f;
+                case PlayerActionKind.ChopOrMine: return 0.42f;
+                case PlayerActionKind.WaterPour: return 0.78f;
+                case PlayerActionKind.SickleHarvest: return 0.52f;
+                case PlayerActionKind.PlantSeeds: return 0.50f;
+                case PlayerActionKind.EatFood: return 0.76f;
+                case PlayerActionKind.RingBell: return 0.50f;
+                case PlayerActionKind.ChaseWolfShoo: return 0.64f;
+                case PlayerActionKind.BenchRest: return 1.55f;
+                default: return 0.45f;
+            }
+        }
+
+        private void ResolveBones()
+        {
+            if (_animator == null) _animator = GetComponentInChildren<Animator>();
+            if (_animator == null || !_animator.isHuman) return;
+
+            if (_spine == null) _spine = _animator.GetBoneTransform(HumanBodyBones.Spine);
+            if (_chest == null) _chest = _animator.GetBoneTransform(HumanBodyBones.Chest);
+            if (_head == null) _head = _animator.GetBoneTransform(HumanBodyBones.Head);
+            if (_leftUpperArm == null) _leftUpperArm = _animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
+            if (_leftLowerArm == null) _leftLowerArm = _animator.GetBoneTransform(HumanBodyBones.LeftLowerArm);
+            if (_rightUpperArm == null) _rightUpperArm = _animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
+            if (_rightLowerArm == null) _rightLowerArm = _animator.GetBoneTransform(HumanBodyBones.RightLowerArm);
+            if (_rightHand == null) _rightHand = _animator.GetBoneTransform(HumanBodyBones.RightHand);
+            if (_leftUpperLeg == null) _leftUpperLeg = _animator.GetBoneTransform(HumanBodyBones.LeftUpperLeg);
+            if (_rightUpperLeg == null) _rightUpperLeg = _animator.GetBoneTransform(HumanBodyBones.RightUpperLeg);
+            if (_leftLowerLeg == null) _leftLowerLeg = _animator.GetBoneTransform(HumanBodyBones.LeftLowerLeg);
+            if (_rightLowerLeg == null) _rightLowerLeg = _animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
+        }
+
+        private void LateUpdate()
+        {
+            if (_activeAction == PlayerActionKind.None) return;
+            if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck)
+            {
+                _activeAction = PlayerActionKind.None;
+                StopWaterPourStream();
+                return;
+            }
+
+            _actionElapsed += Time.deltaTime;
+            if (_actionElapsed >= _actionDuration)
+            {
+                _activeAction = PlayerActionKind.None;
+                StopWaterPourStream();
+                return;
+            }
+
+            if (_animator == null || !_animator.isHuman) ResolveBones();
+            if (_animator == null || !_animator.isHuman) return;
+
+            float u = Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration));
+            // Smooth entry & exit envelope so bone transitions never snap
+            float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.16f))
+                      * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
+
+            Vector3 right = transform.right;
+            Vector3 up = transform.up;
+            Vector3 fwd = transform.forward;
+
+            switch (_activeAction)
+            {
+                case PlayerActionKind.HoeTill:
+                    ApplyHoeTill(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.ChopOrMine:
+                    ApplyChopOrMine(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.WaterPour:
+                    ApplyWaterPour(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.SickleHarvest:
+                    ApplySickleHarvest(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.PlantSeeds:
+                    ApplyPlantSeeds(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.EatFood:
+                    ApplyEatFood(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.RingBell:
+                    ApplyRingBell(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.ChaseWolfShoo:
+                    ApplyChaseWolfShoo(u, env, right, up, fwd);
+                    break;
+                case PlayerActionKind.BenchRest:
+                    ApplyBenchRest(u, env, right, up, fwd);
+                    break;
+            }
+        }
+
+        private void ApplyHoeTill(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Wind-up (0..0.38) -> crisp downward hoe strike (0.38..0.68) -> recovery
+            float swing = u < 0.38f
+                ? Mathf.Lerp(0f, -62f, Mathf.SmoothStep(0f, 1f, u / 0.38f))
+                : (u < 0.68f
+                    ? Mathf.Lerp(-62f, 54f, Mathf.SmoothStep(0f, 1f, (u - 0.38f) / 0.30f))
+                    : Mathf.Lerp(54f, 0f, Mathf.SmoothStep(0f, 1f, (u - 0.68f) / 0.32f)));
+
+            float spineLean = Mathf.Lerp(-8f, 24f, Mathf.Clamp01((swing + 62f) / 116f));
+            RotateWorld(_spine, right, spineLean * env);
+            RotateWorld(_rightUpperArm, right, swing * env);
+            RotateWorld(_leftUpperArm, right, swing * 0.72f * env);
+            RotateWorld(_rightLowerArm, right, -22f * env);
+        }
+
+        private void ApplyChopOrMine(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Diagonal two-handed axe/pickaxe swing with energetic torso twist
+            float phase = u < 0.40f
+                ? Mathf.Lerp(0f, -1f, Mathf.SmoothStep(0f, 1f, u / 0.40f))
+                : (u < 0.72f
+                    ? Mathf.Lerp(-1f, 1f, Mathf.SmoothStep(0f, 1f, (u - 0.40f) / 0.32f))
+                    : Mathf.Lerp(1f, 0f, Mathf.SmoothStep(0f, 1f, (u - 0.72f) / 0.28f)));
+
+            RotateWorld(_spine, up, -phase * 22f * env);
+            RotateWorld(_spine, right, (phase * 14f + 8f) * env);
+            RotateWorld(_rightUpperArm, right, phase * 76f * env);
+            RotateWorld(_rightUpperArm, fwd, -24f * env);
+            RotateWorld(_leftUpperArm, right, phase * 64f * env);
+            RotateWorld(_leftUpperArm, fwd, 18f * env);
+            RotateWorld(_rightLowerArm, right, -28f * env);
+        }
+
+        private void ApplyWaterPour(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Lean slightly forward, extend right arm with watering can tilted downward, gentle side sway
+            float sway = Mathf.Sin(u * Mathf.PI * 3f) * 14f;
+            RotateWorld(_spine, right, 16f * env);
+            RotateWorld(_spine, up, sway * 0.45f * env);
+            RotateWorld(_rightUpperArm, right, -46f * env);
+            RotateWorld(_rightUpperArm, up, sway * env);
+            RotateWorld(_rightLowerArm, right, -18f * env);
+            RotateWorld(_rightHand, right, 46f * env); // Pour tilt!
+            RotateWorld(_head, right, 14f * env);
+
+            if (_waterPourParticles != null && _rightHand != null)
+            {
+                _waterPourParticles.transform.position = _rightHand.position + fwd * 0.34f - up * 0.06f;
+                _waterPourParticles.transform.rotation = Quaternion.LookRotation((fwd * 0.65f - up * 0.76f).normalized, up);
+            }
+        }
+
+        private void ApplySickleHarvest(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Wide horizontal scythe sweep across crops (right -> left)
+            float arc = Mathf.Lerp(-1f, 1f, Mathf.SmoothStep(0f, 1f, u));
+            RotateWorld(_spine, right, 24f * env);
+            RotateWorld(_spine, up, -arc * 36f * env);
+            RotateWorld(_rightUpperArm, right, -32f * env);
+            RotateWorld(_rightUpperArm, up, -arc * 68f * env);
+            RotateWorld(_rightLowerArm, up, -26f * env);
+            RotateWorld(_leftUpperArm, right, 16f * env);
+        }
+
+        private void ApplyPlantSeeds(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Two rhythmic seed-scattering tosses with right hand while left holds pouch near hip
+            float toss = Mathf.Sin(u * Mathf.PI * 4f);
+            RotateWorld(_spine, right, 14f * env);
+            RotateWorld(_leftUpperArm, right, -26f * env);
+            RotateWorld(_leftLowerArm, up, 35f * env);
+            RotateWorld(_rightUpperArm, right, (-28f + toss * 26f) * env);
+            RotateWorld(_rightUpperArm, up, toss * 18f * env);
+            RotateWorld(_rightLowerArm, right, (-24f + toss * 16f) * env);
+            RotateWorld(_head, right, 16f * env);
+        }
+
+        private void ApplyEatFood(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Raise right hand toward mouth and take two happy bites
+            float chew = Mathf.Sin(u * Mathf.PI * 6f) * 8f;
+            RotateWorld(_rightUpperArm, right, -82f * env);
+            RotateWorld(_rightUpperArm, up, -24f * env);
+            RotateWorld(_rightLowerArm, right, -58f * env);
+            RotateWorld(_head, right, (-10f + chew) * env);
+        }
+
+        private void ApplyRingBell(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Reach up & pull/ring the brass shelter bell twice
+            float pull = Mathf.Sin(u * Mathf.PI * 4f) * 18f;
+            RotateWorld(_rightUpperArm, right, (-105f + pull) * env);
+            RotateWorld(_rightLowerArm, right, -24f * env);
+            RotateWorld(_head, right, -12f * env);
+        }
+
+        private void ApplyChaseWolfShoo(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Energetic two-arm overhead wave ("Hoşt!") to scare night wolves
+            float wave = Mathf.Sin(u * Mathf.PI * 6f) * 28f;
+            RotateWorld(_spine, right, 12f * env);
+            RotateWorld(_rightUpperArm, right, -122f * env);
+            RotateWorld(_rightUpperArm, fwd, (-22f + wave) * env);
+            RotateWorld(_leftUpperArm, right, -118f * env);
+            RotateWorld(_leftUpperArm, fwd, (22f - wave) * env);
+            RotateWorld(_head, right, -8f * env);
+        }
+
+        private void ApplyBenchRest(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        {
+            // Calm breathing & gentle seated/relaxed stretch
+            float breath = Mathf.Sin(u * Mathf.PI * 2f) * 5f;
+            RotateWorld(_spine, right, (-10f + breath) * env);
+            RotateWorld(_head, right, (-12f + breath * 0.8f) * env);
+            RotateWorld(_head, up, Mathf.Sin(u * Mathf.PI * 1.5f) * 18f * env);
+            RotateWorld(_leftUpperLeg, right, -34f * env);
+            RotateWorld(_rightUpperLeg, right, -34f * env);
+            RotateWorld(_leftLowerLeg, right, 32f * env);
+            RotateWorld(_rightLowerLeg, right, 32f * env);
+        }
+
+        private static void RotateWorld(Transform bone, Vector3 worldAxis, float degrees)
+        {
+            if (bone == null || Mathf.Abs(degrees) < 0.01f) return;
+            bone.rotation = Quaternion.AngleAxis(degrees, worldAxis) * bone.rotation;
+        }
+
+        private void StartWaterPourStream()
+        {
+            if (_waterPourParticles == null)
+            {
+                GameObject psGo = new GameObject("WateringCanPourStream");
+                psGo.transform.SetParent(transform, false);
+                _waterPourParticles = psGo.AddComponent<ParticleSystem>();
+
+                ParticleSystem.MainModule main = _waterPourParticles.main;
+                main.loop = true;
+                main.playOnAwake = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.44f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(1.6f, 2.5f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.045f, 0.085f);
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(0.58f, 0.86f, 1.0f, 0.88f),
+                    new Color(0.84f, 0.96f, 1.0f, 0.76f));
+                main.gravityModifier = 1.4f;
+                main.maxParticles = 45;
+
+                ParticleSystem.EmissionModule em = _waterPourParticles.emission;
+                em.rateOverTime = 42f;
+
+                ParticleSystem.ShapeModule sh = _waterPourParticles.shape;
+                sh.shapeType = ParticleSystemShapeType.Cone;
+                sh.angle = 12f;
+                sh.radius = 0.04f;
+
+                Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Sprites/Default");
+                if (s != null)
+                {
+                    _waterMat = new Material(s);
+                    _waterMat.color = new Color(0.68f, 0.90f, 1.0f, 0.85f);
+                    ParticleSystemRenderer psr = psGo.GetComponent<ParticleSystemRenderer>();
+                    if (psr != null) psr.sharedMaterial = _waterMat;
+                }
+            }
+
+            if (!_waterPourParticles.isPlaying) _waterPourParticles.Play();
+        }
+
+        private void StopWaterPourStream()
+        {
+            if (_waterPourParticles != null && _waterPourParticles.isPlaying)
+            {
+                _waterPourParticles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+            }
+        }
+    }
+}
