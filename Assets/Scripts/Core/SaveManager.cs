@@ -379,7 +379,9 @@ namespace FarmASU.Core
                         ActiveElapsedSeconds = activeElapsed,
                         ReadyItemIds = readyItemIds,
                         ReadyQuantities = readyQuantities,
-                        ReadyXps = readyXps
+                        ReadyXps = readyXps,
+                        CompletedBatchesSinceRepair = m.CompletedBatchesSinceRepair,
+                        IsBroken = m.IsBroken
                     });
                 }
                 saveData.World.ProductionMachines = savedMachines.ToArray();
@@ -478,6 +480,7 @@ namespace FarmASU.Core
                     });
                 }
                 saveData.World.WolfInjuries = savedInjuries.ToArray();
+                saveData.World.BrokenFencePositions = StormFenceDamageController.ExportBrokenFencePositionsForSave();
 
                 bool carRepaired = FarmTruckVehicleController.ActiveTruck != null ||
                                    (RuinedCarInteractable.ActiveInstance != null && RuinedCarInteractable.ActiveInstance.IsRepaired);
@@ -692,6 +695,7 @@ namespace FarmASU.Core
                     RestoreCompostBarrelStates(saveData.World.CompostBarrels);
                     RestoreShelterTiers(saveData.World.ShelterTiers);
                     RestoreWolfInjuries(saveData.World.WolfInjuries);
+                    StormFenceDamageController.RestoreBrokenFencesFromSave(saveData.World.BrokenFencePositions);
 
                     PlayerEnergyManager energyMgr = PlayerEnergyManager.EnsureInstance();
                     if (energyMgr != null)
@@ -844,6 +848,7 @@ namespace FarmASU.Core
                 ProductionMachine machine = go.GetComponent<ProductionMachine>();
                 if (machine != null)
                 {
+                    machine.SetWearStateFromSave(s.CompletedBatchesSinceRepair, s.IsBroken);
                     machine.RestoreSavedState(
                         s.UnlockedSlots,
                         s.QueuedRecipeIds,

@@ -215,6 +215,20 @@ namespace FarmASU.Editor
                 NightWolfRaidController.EnsureInstance().TriggerTestMorningReportPreview();
             }
             EditorGUILayout.EndHorizontal();
+
+            EditorGUILayout.Space(6);
+            EditorGUILayout.LabelField("Makine Arızası & Fırtına Çit Hasarı (Test)", EditorStyles.boldLabel);
+            EditorGUILayout.BeginHorizontal();
+            if (GUILayout.Button("Makine Arızası Test Et"))
+            {
+                FarmASU.Production.ProductionMachine m = FindAnyObjectByType<FarmASU.Production.ProductionMachine>(FindObjectsInactive.Exclude);
+                if (m != null) m.ForceBreakForTest();
+            }
+            if (GUILayout.Button("Fırtına Çit Hasarı Test Et"))
+            {
+                StormFenceDamageController.EnsureInstance().TriggerStormFenceSquall(1, 2);
+            }
+            EditorGUILayout.EndHorizontal();
         }
 
         private static string GetPhaseLabel(float hour)
