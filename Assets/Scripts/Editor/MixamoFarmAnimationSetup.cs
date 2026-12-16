@@ -31,7 +31,11 @@ namespace FarmASU.Editor
             ("Action_PickFruit",     "pick fruit.fbx",                                 1.45f, false),
             ("Action_CowMilking",    "cow milking.fbx",                                1.35f, false),
             ("Action_PlantTree",     "plant tree.fbx",                                 1.50f, false),
-            ("Action_KneelRest",     "kneeling idle.fbx",                              1.00f, true)
+            ("Action_KneelRest",     "kneeling idle.fbx",                              1.00f, true),
+            ("Action_RepairWork",    "Ch49_nonPBR@Working On Device.fbx",              1.35f, false),
+            ("Action_ChaseWolfShoo", "Ch49_nonPBR@Yelling.fbx",                        1.30f, false),
+            ("Action_RingBell",      "Ch49_nonPBR@Waving.fbx",                         1.35f, false),
+            ("Action_Talking",       "Ch49_nonPBR@Talking.fbx",                        1.15f, false)
         };
 
         static MixamoFarmAnimationSetup()
