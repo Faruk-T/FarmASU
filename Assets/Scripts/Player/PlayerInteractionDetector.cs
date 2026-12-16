@@ -476,6 +476,11 @@ namespace FarmASU.Player
                 target is ClearableNatureNode ||
                 target is RestBenchInteractable ||
                 target is ShelterHerdBellInteractable ||
+                target is ShelterUpgradeSignInteractable ||
+                target is BrokenFenceInteractable ||
+                target is StrollingVillagerChatInteractable ||
+                target is VillageVisitorNPC ||
+                target is FarmASU.Production.ProductionMachine ||
                 target is WolfChaseInteractable;
 
             if (!usesDedicatedAnimation)

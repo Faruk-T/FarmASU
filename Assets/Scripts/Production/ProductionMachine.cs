@@ -297,6 +297,7 @@ namespace FarmASU.Production
             _isBroken = false;
             _completedBatchesSinceRepair = 0;
             FarmProgressionManager.Instance?.AddXP(15);
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.RepairWork);
             FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.4f);
             OnMachineStateChanged?.Invoke(this);
             return true;

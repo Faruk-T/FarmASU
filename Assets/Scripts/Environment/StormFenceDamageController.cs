@@ -326,6 +326,7 @@ namespace FarmASU.Environment
 
             SetBroken(false, playFx: false);
             FarmProgressionManager.Instance?.AddXP(8);
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.RepairWork);
             FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 0.5f);
         }
 

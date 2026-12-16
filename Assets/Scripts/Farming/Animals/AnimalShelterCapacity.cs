@@ -136,6 +136,7 @@ namespace FarmASU.Farming.Animals
 
             _tier = Mathf.Clamp(_tier + 1, 1, MaxTier);
             FarmProgressionManager.Instance?.AddXP(cost.RewardXP);
+            PlayerActionAnimationController.Play(PlayerActionKind.RepairWork);
             FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.4f);
 
             int used = CountPlacedAnimals(_kind);

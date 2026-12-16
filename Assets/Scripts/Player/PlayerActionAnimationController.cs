@@ -18,7 +18,9 @@ namespace FarmASU.Player
         BenchRest = 9,
         PickFruit = 10,
         CowMilking = 11,
-        PlantTree = 12
+        PlantTree = 12,
+        RepairWork = 13,
+        Talking = 14
     }
 
     /// <summary>
@@ -215,6 +217,10 @@ namespace FarmASU.Player
                 case PlayerActionKind.PickFruit: return "Action_PickFruit";
                 case PlayerActionKind.CowMilking: return "Action_CowMilking";
                 case PlayerActionKind.PlantTree: return "Action_PlantTree";
+                case PlayerActionKind.RepairWork: return "Action_RepairWork";
+                case PlayerActionKind.ChaseWolfShoo: return "Action_ChaseWolfShoo";
+                case PlayerActionKind.RingBell: return "Action_RingBell";
+                case PlayerActionKind.Talking: return "Action_Talking";
                 default: return null;
             }
         }
@@ -231,9 +237,11 @@ namespace FarmASU.Player
                 case PlayerActionKind.PickFruit: return 1.20f;
                 case PlayerActionKind.CowMilking: return 1.45f;
                 case PlayerActionKind.PlantTree: return 1.35f;
+                case PlayerActionKind.RepairWork: return 1.35f;
+                case PlayerActionKind.Talking: return 1.55f;
                 case PlayerActionKind.EatFood: return 0.76f;
-                case PlayerActionKind.RingBell: return 0.50f;
-                case PlayerActionKind.ChaseWolfShoo: return 0.64f;
+                case PlayerActionKind.RingBell: return 1.15f;
+                case PlayerActionKind.ChaseWolfShoo: return 1.25f;
                 case PlayerActionKind.BenchRest: return 1.85f;
                 default: return 0.55f;
             }

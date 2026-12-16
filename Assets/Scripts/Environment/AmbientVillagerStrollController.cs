@@ -327,6 +327,7 @@ namespace FarmASU.Environment
 
         public void Interact(GameObject interactor)
         {
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.Talking);
             if (_lines == null || _lines.Length == 0)
             {
                 ToastNotificationUI.Show($"{_villagerName}: \"Kolay gelsin komşu!\"", ToastType.Info);
