@@ -143,6 +143,7 @@ namespace FarmASU.Environment
                 _lastChopFxTime = Time.time;
                 Vector3 fxPos = transform.position + Vector3.up * (_kind == NatureNodeKind.Tree ? 1.15f : 0.45f);
                 FarmAudioAndVfxFeedback.PlayBuildFeedback(fxPos);
+                PlayerActionAnimationController.Play(PlayerActionKind.ChopOrMine);
             }
         }
 

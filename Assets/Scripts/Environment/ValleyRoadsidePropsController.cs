@@ -316,6 +316,7 @@ namespace FarmASU.Environment
 
             float before = energy.CurrentEnergy;
             energy.RestoreEnergy(25f);
+            PlayerActionAnimationController.Play(PlayerActionKind.BenchRest);
             int gained = Mathf.RoundToInt(energy.CurrentEnergy - before);
             ToastNotificationUI.Show($"{_benchName} üzerinde soluklandın! +{gained} Enerji ({energy.CurrentEnergyInt}/{energy.MaxEnergy})", ToastType.Success);
         }

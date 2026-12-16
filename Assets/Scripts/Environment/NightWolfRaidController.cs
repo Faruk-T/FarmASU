@@ -820,6 +820,7 @@ namespace FarmASU.Environment
 
         public void Interact(GameObject interactor)
         {
+            PlayerActionAnimationController.Play(PlayerActionKind.ChaseWolfShoo);
             NightWolfRaidController.Instance?.ScareWolfByPlayer(gameObject);
         }
     }

@@ -478,6 +478,7 @@ namespace FarmASU.Farming.Animals
 
             _ringTimer = 0.85f;
             AnimalShelterCapacity.PlayFarmBellSound(transform.position);
+            PlayerActionAnimationController.Play(PlayerActionKind.RingBell);
 
             bool callIn = ShouldCallInside();
             if (callIn)
@@ -656,6 +657,7 @@ namespace FarmASU.Farming.Animals
             if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
             {
                 AnimalShelterCapacity.PlayFarmBellSound(_nearShelterPos);
+                PlayerActionAnimationController.Play(PlayerActionKind.RingBell);
                 if (_nearKind == AnimalShelterKind.Barn)
                 {
                     ShelterHerdBellInteractable.HerdAllBarnAnimals(callIn);
