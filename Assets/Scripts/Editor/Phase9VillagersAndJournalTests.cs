@@ -13,11 +13,11 @@ namespace FarmASU.Editor
     /// Automated verification tests for Phase 9 (Village Visitors, Achievements & Farm Journal):
     /// - Lifetime stats recording, 10 achievement unlocks, and Save/Load state persistence
     /// - VillageVisitorNPC direct farm sale stock check, Silo consumption, and villager_friend achievement
-    /// Run via Unity menu: FarmASU -> Tests -> Run Phase 9 Villagers & Achievements Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Phase 9 Villagers & Achievements Tests
     /// </summary>
     public static class Phase9VillagersAndJournalTests
     {
-        [MenuItem("FarmASU/Tests/Run Phase 9 Villagers & Achievements Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Phase 9 Villagers & Achievements Tests")]
         public static void RunAll()
         {
             int passed = 0;

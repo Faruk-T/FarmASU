@@ -73,7 +73,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup New Animal Barn Prefab")]
+        [MenuItem("Valley of Legacy/Setup New Animal Barn Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// plus the native Unity 6 URP Dynamic Sky & Clouds shader, stored in Resources/Environment so both
     /// Unity Editor and standalone player builds always render crisp clouds with zero manual setup.
     /// </summary>
-    [CreateAssetMenu(fileName = "DynamicSkyCloudAssetConfig", menuName = "FarmASU/Environment/Dynamic Sky Cloud Config")]
+    [CreateAssetMenu(fileName = "DynamicSkyCloudAssetConfig", menuName = "Valley of Legacy/Environment/Dynamic Sky Cloud Config")]
     public class DynamicSkyCloudAssetConfig : ScriptableObject
     {
         public Shader SkyCloudShader;

@@ -9,11 +9,11 @@ namespace FarmASU.Editor
     /// <summary>
     /// Automated verification tests for Phase 6 (Level-Up Celebration Rewards, Unlock Registry,
     /// and Multi-Level Progression).
-    /// Run via Unity menu: FarmASU -> Tests -> Run Phase 6 Polish & Level-Up Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Phase 6 Polish & Level-Up Tests
     /// </summary>
     public static class Phase6PolishTests
     {
-        [MenuItem("FarmASU/Tests/Run Phase 6 Polish & Level-Up Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Phase 6 Polish & Level-Up Tests")]
         public static void RunAll()
         {
             int passed = 0;

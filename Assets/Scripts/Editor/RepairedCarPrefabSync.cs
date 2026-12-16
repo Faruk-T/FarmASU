@@ -65,7 +65,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup Repaired Car (Tamirli Araba) Prefab")]
+        [MenuItem("Valley of Legacy/Setup Repaired Car (Tamirli Araba) Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

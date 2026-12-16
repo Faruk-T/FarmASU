@@ -19,7 +19,7 @@ namespace FarmASU.Editor
         private const string TestScenesFolder = "Assets/Scenes/Test";
         private const string DevScenePath = "Assets/Scenes/Test/Mustafa_UI_Dev.unity";
 
-        [MenuItem("FarmASU/UI/Open UI Dev Scene (Mustafa)")]
+        [MenuItem("Valley of Legacy/UI/Open UI Dev Scene (Mustafa)")]
         public static void OpenOrCreateUIDevScene()
         {
             if (!Directory.Exists(TestScenesFolder))

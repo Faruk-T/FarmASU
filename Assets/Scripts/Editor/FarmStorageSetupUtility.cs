@@ -22,7 +22,7 @@ namespace FarmASU.Editor
         private const string LegacyBarnPrefabPath = "Assets/Aletheia/Prefabs/barn_01.prefab";
         private const string CustomSiloPrefabPath = "Assets/Prefabs/Buildings/silo.prefab";
 
-        [MenuItem("FarmASU/Farming/Faz 2 - Silo ve Ambar Kur", false, 1)]
+        [MenuItem("Valley of Legacy/Farming/Faz 2 - Silo ve Ambar Kur", false, 1)]
         public static void SetupSiloAndBarnInActiveScene()
         {
             EnsureDir(ItemsDir);

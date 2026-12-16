@@ -27,7 +27,7 @@ namespace FarmASU.Editor
             EditorApplication.delayCall += () => SyncConfig(logIfUnchanged: false);
         }
 
-        [MenuItem("FarmASU/Setup Interactive Grass Assets (Nyxis)")]
+        [MenuItem("Valley of Legacy/Setup Interactive Grass Assets (Nyxis)")]
         public static void SyncConfigMenu()
         {
             SyncConfig(logIfUnchanged: true);

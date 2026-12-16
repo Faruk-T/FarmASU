@@ -26,7 +26,7 @@ namespace FarmASU.Editor
         private const string CropDatabasePath = "Assets/ScriptableObjects/Definitions/Farming/CropDatabase.asset";
         private const string CornVisualPrefabPath = "Assets/Prefabs/Farming/Crops/Crop_Corn_Visual.prefab";
 
-        [MenuItem("FarmASU/Farming/Faz 4 - Firin Mandira Seker Degirmeni Kur", false, 3)]
+        [MenuItem("Valley of Legacy/Farming/Faz 4 - Firin Mandira Seker Degirmeni Kur", false, 3)]
         public static void SetupPhase4ProductionInActiveScene()
         {
             EnsureDir(ItemsDir);

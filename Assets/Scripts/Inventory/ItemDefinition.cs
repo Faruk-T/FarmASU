@@ -19,7 +19,7 @@ namespace FarmASU.Inventory
     /// ScriptableObject containing immutable design properties.
     /// Holds no runtime state.
     /// </summary>
-    [CreateAssetMenu(fileName = "NewItemDefinition", menuName = "FarmASU/Inventory/Item Definition")]
+    [CreateAssetMenu(fileName = "NewItemDefinition", menuName = "Valley of Legacy/Inventory/Item Definition")]
     public class ItemDefinition : ScriptableObject
     {
         [Header("Identity")]

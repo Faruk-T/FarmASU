@@ -34,7 +34,7 @@ namespace FarmASU.Editor
         private const string ValleyAssetFolder = "Assets/Art/Environment";
         private const string TerrainDataAssetPath = ValleyAssetFolder + "/FarmValleyTerrainData.asset";
 
-        [MenuItem("FarmASU/⭐ Bu Açık Olan Çiçekli Araziyi MainScene'e Aktar", false, -10)]
+        [MenuItem("Valley of Legacy/⭐ Bu Açık Olan Çiçekli Araziyi MainScene'e Aktar", false, -10)]
         public static void TransferOpenDemoTerrainIntoMainScene()
         {
             Terrain sourceTerrain = Object.FindAnyObjectByType<Terrain>();
@@ -145,7 +145,7 @@ namespace FarmASU.Editor
             Debug.Log("[TerrainTransfer] === TEBRİKLER! ÇİÇEKLİ VE ÇİMENLİ DEMO ARAZİSİ BİREBİR MAİNSCENE'E AKTARILDI! ===");
         }
 
-        [MenuItem("FarmASU/Setup Valley World in MainScene", false, 0)]
+        [MenuItem("Valley of Legacy/Setup Valley World in MainScene", false, 0)]
         public static void SetupValleyWorldInMainScene()
         {
             Debug.Log("[ValleySetup] Starting Valley World setup...");
@@ -353,7 +353,7 @@ namespace FarmASU.Editor
             return td;
         }
 
-        [MenuItem("FarmASU/Calibrate Grass Scale & Clear Farmstead Yard", false, 1)]
+        [MenuItem("Valley of Legacy/Calibrate Grass Scale & Clear Farmstead Yard", false, 1)]
         public static void CalibrateGrassScaleAndClearYard()
         {
             Terrain terrain = Object.FindAnyObjectByType<Terrain>();
@@ -455,7 +455,7 @@ namespace FarmASU.Editor
             Debug.Log("[GrassCalibration] SUCCESS: Calibrated grass/flower heights to human scale and cleared farmstead yard & pathways!");
         }
 
-        [MenuItem("FarmASU/Clear Grass & Flowers (Keep Ground)", false, 2)]
+        [MenuItem("Valley of Legacy/Clear Grass & Flowers (Keep Ground)", false, 2)]
         public static void ClearGrassAndFlowersKeepGround()
         {
             Terrain terrain = Object.FindAnyObjectByType<Terrain>();
@@ -517,7 +517,7 @@ namespace FarmASU.Editor
             RenderSettings.fogColor = new Color(0.78f, 0.86f, 0.90f);
         }
 
-        [MenuItem("FarmASU/Transform Scene to Living Farm World")]
+        [MenuItem("Valley of Legacy/Transform Scene to Living Farm World")]
         public static void TransformSceneToLivingFarmWorld()
         {
             Debug.Log("[FarmAtmosphere] === STARTING FARM WORLD TRANSFORMATION ===");
@@ -550,7 +550,7 @@ namespace FarmASU.Editor
             Debug.Log("[FarmAtmosphere] === FARM WORLD TRANSFORMATION COMPLETE! ===");
         }
 
-        [MenuItem("FarmASU/Configure Atmosphere & Lighting Only")]
+        [MenuItem("Valley of Legacy/Configure Atmosphere & Lighting Only")]
         public static void MenuConfigureAtmosphere()
         {
             EnsureDirectories();
@@ -559,7 +559,7 @@ namespace FarmASU.Editor
             Debug.Log("[FarmAtmosphere] Atmosphere, Sun & Lighting configured successfully!");
         }
 
-        [MenuItem("FarmASU/Generate Farm Textures Only")]
+        [MenuItem("Valley of Legacy/Generate Farm Textures Only")]
         public static void MenuGenerateTextures()
         {
             EnsureDirectories();
@@ -567,7 +567,7 @@ namespace FarmASU.Editor
             Debug.Log("[FarmAtmosphere] Farm textures generated and imported successfully!");
         }
 
-        [MenuItem("FarmASU/Clear Generated Environment Objects")]
+        [MenuItem("Valley of Legacy/Clear Generated Environment Objects")]
         public static void ClearGeneratedEnvironment()
         {
             GameObject env = GameObject.Find("[Farm_Environment]");

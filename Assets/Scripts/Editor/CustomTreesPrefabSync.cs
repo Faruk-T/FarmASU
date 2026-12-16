@@ -87,7 +87,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup Custom Trees (Akasya, Mese, Ladin)")]
+        [MenuItem("Valley of Legacy/Setup Custom Trees (Akasya, Mese, Ladin)")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

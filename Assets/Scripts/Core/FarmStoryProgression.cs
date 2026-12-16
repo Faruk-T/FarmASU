@@ -3,7 +3,7 @@ using UnityEngine;
 namespace FarmASU.Core
 {
     /// <summary>
-    /// Single source of truth for FarmASU's 6-chapter sequential story & level progression
+    /// Single source of truth for Valley of Legacy's 6-chapter sequential story & level progression
     /// ("Miras Kalan Vadi" — Levels 1 through 6+):
     ///
     /// - Sv.1 (Bölüm 1: Miras Çiftlik): Wheat farming, basic fences/paths, Silo, Barn, Merchant, Order Board.

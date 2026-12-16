@@ -6,7 +6,7 @@ using UnityEngine.InputSystem;
 namespace FarmASU.UI
 {
     /// <summary>
-    /// Interactive 3D soil/crop plot for testing and demonstrating all FarmASU HUD & Inventory interactions:
+    /// Interactive 3D soil/crop plot for testing and demonstrating all Valley of Legacy HUD & Inventory interactions:
     /// [E] Toprağı Sür -> [E] Buğday Ek -> [E] Toprağı Sula -> [E] Büyüt (2/3 -> 3/3 Gün) -> [E] Hasat Et (+2 Buğday).
     /// Also implements IInteractable so PlayerInteractionDetector works with it in 3D gameplay scenes.
     /// </summary>

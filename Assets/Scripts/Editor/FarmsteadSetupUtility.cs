@@ -59,7 +59,7 @@ namespace FarmASU.Editor
             ("Pointer", new Vector3(2.5f, 0.0f, 5.0f), new Vector3(0, -60.0f, 0), new Vector3(0.28f, 0.28f, 0.28f), true, true)
         };
 
-        [MenuItem("FarmASU/Setup Farm House & Environment in Scene")]
+        [MenuItem("Valley of Legacy/Setup Farm House & Environment in Scene")]
         public static void SetupFarmstead()
         {
             Debug.Log("[FarmsteadSetup] Starting Farmstead setup with realistic human proportions...");
@@ -125,7 +125,7 @@ namespace FarmASU.Editor
             Debug.Log($"[FarmsteadSetup] SUCCESS: Placed {placedCount} farmstead structures at human scale with solid colliders!");
         }
 
-        [MenuItem("FarmASU/Rescale Existing Farmstead to Human Scale")]
+        [MenuItem("Valley of Legacy/Rescale Existing Farmstead to Human Scale")]
         public static void RescaleExistingFarmstead()
         {
             GameObject farmsteadRoot = GameObject.Find("[Farmstead]");

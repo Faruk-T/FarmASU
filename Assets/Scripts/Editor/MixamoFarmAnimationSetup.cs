@@ -126,7 +126,7 @@ namespace FarmASU.Editor
             SyncMixamoAnimationsIntoPlayerController();
         }
 
-        [MenuItem("FarmASU/Animations/Sync Mixamo Farming Animations")]
+        [MenuItem("Valley of Legacy/Animations/Sync Mixamo Farming Animations")]
         public static void SyncMixamoAnimationsIntoPlayerController()
         {
             AnimatorController controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);

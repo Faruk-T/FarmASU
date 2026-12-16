@@ -14,7 +14,7 @@ using UnityEngine.SceneManagement;
 namespace FarmASU.Editor
 {
     /// <summary>
-    /// One-click end-to-end builder for FarmASU's interconnected Farming, Merchant, Water Well, and Sleep loop.
+    /// One-click end-to-end builder for Valley of Legacy's interconnected Farming, Merchant, Water Well, and Sleep loop.
     /// Uses the real imported SoilPack (Untilled -> TilledDry -> TilledWet), Wheat, Barley, Corn, and Aletheia 3D assets.
     /// </summary>
     public static class FarmingLoopSetupUtility
@@ -31,14 +31,14 @@ namespace FarmASU.Editor
         private const string CropDatabasePath = FarmingDefsDir + "/CropDatabase.asset";
         private const string SoilPlotPrefabPath = FarmingPrefabsDir + "/FarmSoilPlot.prefab";
 
-        [MenuItem("FarmASU/Farming/Sınırsız Test Materyali Modunu Aç-Kapat", false, 10)]
+        [MenuItem("Valley of Legacy/Farming/Sınırsız Test Materyali Modunu Aç-Kapat", false, 10)]
         public static void ToggleUnlimitedTestResources()
         {
             GameTestMode.UnlimitedResources = !GameTestMode.UnlimitedResources;
             Debug.Log($"[FarmingLoopSetup] Sınırsız Test Materyali Modu: {(GameTestMode.UnlimitedResources ? "AÇIK (Sınırsız)" : "KAPALI (Normal Ekonomi)")}");
         }
 
-        [MenuItem("FarmASU/Farming/⭐ Tüm Bağlantılı Tarım & Tüccar Sistemini MainScene'e Kur", false, 0)]
+        [MenuItem("Valley of Legacy/Farming/⭐ Tüm Bağlantılı Tarım & Tüccar Sistemini MainScene'e Kur", false, 0)]
         public static void SetupConnectedFarmingLoopInMainScene()
         {
             if (Application.isPlaying)
