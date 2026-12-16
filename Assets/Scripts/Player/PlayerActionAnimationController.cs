@@ -155,14 +155,20 @@ namespace FarmASU.Player
         public void StartBenchSit(Transform benchTransform)
         {
             if (benchTransform == null || FarmTruckVehicleController.IsPlayerDrivingAnyTruck) return;
-            if (_activeAction != PlayerActionKind.None || _isSeatedOnBench) return;
+            if (_isSeatedOnBench)
+            {
+                EndBenchSit();
+                _activeAction = PlayerActionKind.None;
+                return;
+            }
+            if (_activeAction != PlayerActionKind.None) return;
 
             ResolveBones();
             _activeBench = benchTransform;
             _isSeatedOnBench = true;
             _activeAction = PlayerActionKind.BenchRest;
             _actionElapsed = 0f;
-            _actionDuration = 2.65f;
+            _actionDuration = float.PositiveInfinity; // Stay seated until the player explicitly moves or stands up!
             _playingMixamoClip = false;
             StopWaterPourStream();
 
@@ -260,12 +266,12 @@ namespace FarmASU.Player
 
         private void Update()
         {
-            // Allow standing up immediately from a bench if player presses WASD or Space after 0.35s
-            if (_isSeatedOnBench && _actionElapsed > 0.35f && Keyboard.current != null)
+            // Stay seated indefinitely on the bench until player presses WASD, Space, Esc, or E (after 0.30s debounce)
+            if (_isSeatedOnBench && _actionElapsed > 0.30f && Keyboard.current != null)
             {
-                if (Keyboard.current.wKey.isPressed || Keyboard.current.sKey.isPressed ||
-                    Keyboard.current.aKey.isPressed || Keyboard.current.dKey.isPressed ||
-                    Keyboard.current.spaceKey.wasPressedThisFrame)
+                if (Keyboard.current.wKey.wasPressedThisFrame || Keyboard.current.sKey.wasPressedThisFrame ||
+                    Keyboard.current.aKey.wasPressedThisFrame || Keyboard.current.dKey.wasPressedThisFrame ||
+                    Keyboard.current.spaceKey.wasPressedThisFrame || Keyboard.current.escapeKey.wasPressedThisFrame)
                 {
                     EndBenchSit();
                     _activeAction = PlayerActionKind.None;
@@ -309,9 +315,8 @@ namespace FarmASU.Player
             }
 
             _actionElapsed += Time.deltaTime;
-            if (_actionElapsed >= _actionDuration)
+            if (!_isSeatedOnBench && _actionElapsed >= _actionDuration)
             {
-                EndBenchSit();
                 _activeAction = PlayerActionKind.None;
                 _playingMixamoClip = false;
                 StopWaterPourStream();
@@ -334,10 +339,12 @@ namespace FarmASU.Player
                 return;
             }
 
-            float u = Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration));
-            // Smooth entry & exit envelope so bone transitions never snap
-            float env = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.16f))
-                      * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
+            float u = _isSeatedOnBench ? _actionElapsed : Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration));
+            // Smooth entry & exit envelope so bone transitions never snap (bench stays at full 1.0 until player stands)
+            float env = _isSeatedOnBench
+                ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_actionElapsed / 0.28f))
+                : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.16f))
+                  * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
 
             Vector3 right = transform.right;
             Vector3 up = transform.up;
@@ -484,7 +491,7 @@ namespace FarmASU.Player
             RotateWorld(_head, right, -8f * env);
         }
 
-        private void ApplyBenchRest(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
+        private void ApplyBenchRest(float timeSec, float env, Vector3 right, Vector3 up, Vector3 fwd)
         {
             // Genuine full-body seated bench pose: hips settled onto seat plank, thighs horizontal, shins hanging down, hands on knees
             if (_hips != null && _hasSavedHipsLocalPos)
@@ -492,10 +499,10 @@ namespace FarmASU.Player
                 _hips.localPosition = _savedHipsLocalPos + new Vector3(0f, -0.34f * env, -0.08f * env);
             }
 
-            float breath = Mathf.Sin(u * Mathf.PI * 3f) * 3.5f;
+            float breath = Mathf.Sin(timeSec * 1.6f) * 3.0f;
             RotateWorld(_spine, right, (-10f + breath) * env);
-            RotateWorld(_head, right, (-4f + breath * 0.6f) * env);
-            RotateWorld(_head, up, Mathf.Sin(u * Mathf.PI * 1.5f) * 22f * env);
+            RotateWorld(_head, right, (-4f + breath * 0.5f) * env);
+            RotateWorld(_head, up, Mathf.Sin(timeSec * 0.55f) * 20f * env);
 
             // Thighs forward 84 deg, shins hanging 82 deg straight down
             RotateWorld(_leftUpperLeg, right, -84f * env);
