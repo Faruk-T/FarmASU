@@ -7,10 +7,10 @@ namespace FarmASU.Editor
 {
     public static class BuildScript
     {
-        [MenuItem("FarmASU/Build Windows Development Player")]
+        [MenuItem("Valley of Legacy/Build Windows Development Player")]
         public static void BuildWindowsDevelopmentPlayer()
         {
-            string buildPath = "Builds/Windows/FarmASU.exe";
+            string buildPath = "Builds/Windows/Valley of Legacy.exe";
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { "Assets/Scenes/Main/MainScene.unity" },
