@@ -236,6 +236,7 @@ namespace FarmASU.Farming
             // Award XP, journal stats, SFX/VFX, and bonus upgrade drop roll
             FarmProgressionManager.Instance?.AddXP(spec.HarvestXP);
             FarmJournalAndAchievementsManager.Instance?.RecordCropHarvested(storedTotal);
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.PickFruit);
             FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position + Vector3.up * 2.1f);
             if (storage != null)
             {

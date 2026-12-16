@@ -14,7 +14,10 @@ namespace FarmASU.Player
         EatFood = 6,
         RingBell = 7,
         ChaseWolfShoo = 8,
-        BenchRest = 9
+        BenchRest = 9,
+        PickFruit = 10,
+        CowMilking = 11,
+        PlantTree = 12
     }
 
     /// <summary>
@@ -46,6 +49,10 @@ namespace FarmASU.Player
         private PlayerActionKind _activeAction = PlayerActionKind.None;
         private float _actionElapsed;
         private float _actionDuration;
+        private bool _playingMixamoClip;
+        private int _actionLayerIndex = -1;
+        private float _currentLayerWeight;
+        private CharacterController _charController;
 
         // Reusable lightweight water stream ParticleSystem attached near right hand during WaterPour
         private ParticleSystem _waterPourParticles;
@@ -103,6 +110,19 @@ namespace FarmASU.Player
             _activeAction = kind;
             _actionElapsed = 0f;
             _actionDuration = GetDurationFor(kind);
+            _playingMixamoClip = false;
+
+            // Prefer REAL Mixamo Humanoid clip on the "FarmActions" Animator layer when available!
+            string mixamoState = GetMixamoStateName(kind);
+            if (!string.IsNullOrEmpty(mixamoState) && _animator != null && _actionLayerIndex >= 0)
+            {
+                int hash = Animator.StringToHash(mixamoState);
+                if (_animator.HasState(_actionLayerIndex, hash))
+                {
+                    _playingMixamoClip = true;
+                    _animator.CrossFadeInFixedTime(hash, 0.10f, _actionLayerIndex, 0f);
+                }
+            }
 
             if (kind == PlayerActionKind.WaterPour)
             {
@@ -114,26 +134,51 @@ namespace FarmASU.Player
             }
         }
 
+        private static string GetMixamoStateName(PlayerActionKind kind)
+        {
+            switch (kind)
+            {
+                case PlayerActionKind.HoeTill: return "Action_HoeTill";
+                case PlayerActionKind.ChopOrMine: return "Action_ChopOrMine";
+                case PlayerActionKind.WaterPour: return "Action_WaterPour";
+                case PlayerActionKind.SickleHarvest: return "Action_SickleHarvest";
+                case PlayerActionKind.PlantSeeds: return "Action_PlantSeeds";
+                case PlayerActionKind.PickFruit: return "Action_PickFruit";
+                case PlayerActionKind.CowMilking: return "Action_CowMilking";
+                case PlayerActionKind.PlantTree: return "Action_PlantTree";
+                case PlayerActionKind.BenchRest: return "Action_KneelRest";
+                default: return null;
+            }
+        }
+
         private static float GetDurationFor(PlayerActionKind kind)
         {
             switch (kind)
             {
-                case PlayerActionKind.HoeTill: return 0.56f;
-                case PlayerActionKind.ChopOrMine: return 0.42f;
-                case PlayerActionKind.WaterPour: return 0.78f;
-                case PlayerActionKind.SickleHarvest: return 0.52f;
-                case PlayerActionKind.PlantSeeds: return 0.50f;
+                case PlayerActionKind.HoeTill: return 1.10f;
+                case PlayerActionKind.ChopOrMine: return 0.65f;
+                case PlayerActionKind.WaterPour: return 1.25f;
+                case PlayerActionKind.SickleHarvest: return 0.95f;
+                case PlayerActionKind.PlantSeeds: return 1.15f;
+                case PlayerActionKind.PickFruit: return 1.20f;
+                case PlayerActionKind.CowMilking: return 1.45f;
+                case PlayerActionKind.PlantTree: return 1.35f;
                 case PlayerActionKind.EatFood: return 0.76f;
                 case PlayerActionKind.RingBell: return 0.50f;
                 case PlayerActionKind.ChaseWolfShoo: return 0.64f;
-                case PlayerActionKind.BenchRest: return 1.55f;
-                default: return 0.45f;
+                case PlayerActionKind.BenchRest: return 1.85f;
+                default: return 0.55f;
             }
         }
 
         private void ResolveBones()
         {
+            if (_charController == null) _charController = GetComponent<CharacterController>();
             if (_animator == null) _animator = GetComponentInChildren<Animator>();
+            if (_animator != null && _actionLayerIndex < 0)
+            {
+                _actionLayerIndex = _animator.GetLayerIndex("FarmActions");
+            }
             if (_animator == null || !_animator.isHuman) return;
 
             if (_spine == null) _spine = _animator.GetBoneTransform(HumanBodyBones.Spine);
@@ -150,12 +195,39 @@ namespace FarmASU.Player
             if (_rightLowerLeg == null) _rightLowerLeg = _animator.GetBoneTransform(HumanBodyBones.RightLowerLeg);
         }
 
+        private void Update()
+        {
+            if (_animator == null || _actionLayerIndex < 0) return;
+
+            bool shouldBlendIn = _activeAction != PlayerActionKind.None && _playingMixamoClip && !FarmTruckVehicleController.IsPlayerDrivingAnyTruck;
+
+            // Cancel smoothly if player starts walking/running mid-animation so controls always feel responsive!
+            if (shouldBlendIn && _actionElapsed > 0.22f && _charController != null)
+            {
+                Vector3 horizVel = _charController.velocity;
+                horizVel.y = 0f;
+                if (horizVel.sqrMagnitude > 0.35f)
+                {
+                    _activeAction = PlayerActionKind.None;
+                    _playingMixamoClip = false;
+                    StopWaterPourStream();
+                    shouldBlendIn = false;
+                }
+            }
+
+            float targetWeight = shouldBlendIn ? 1f : 0f;
+            float blendSpeed = shouldBlendIn ? 10f : 7.5f;
+            _currentLayerWeight = Mathf.MoveTowards(_currentLayerWeight, targetWeight, Time.deltaTime * blendSpeed);
+            _animator.SetLayerWeight(_actionLayerIndex, _currentLayerWeight);
+        }
+
         private void LateUpdate()
         {
             if (_activeAction == PlayerActionKind.None) return;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck)
             {
                 _activeAction = PlayerActionKind.None;
+                _playingMixamoClip = false;
                 StopWaterPourStream();
                 return;
             }
@@ -164,12 +236,26 @@ namespace FarmASU.Player
             if (_actionElapsed >= _actionDuration)
             {
                 _activeAction = PlayerActionKind.None;
+                _playingMixamoClip = false;
                 StopWaterPourStream();
                 return;
             }
 
             if (_animator == null || !_animator.isHuman) ResolveBones();
             if (_animator == null || !_animator.isHuman) return;
+
+            // When playing a REAL Mixamo Humanoid clip on the FarmActions layer, only update the water pour stream
+            if (_playingMixamoClip)
+            {
+                if (_activeAction == PlayerActionKind.WaterPour && _waterPourParticles != null && _rightHand != null)
+                {
+                    Vector3 pUp = transform.up;
+                    Vector3 pFwd = transform.forward;
+                    _waterPourParticles.transform.position = _rightHand.position + pFwd * 0.34f - pUp * 0.06f;
+                    _waterPourParticles.transform.rotation = Quaternion.LookRotation((pFwd * 0.65f - pUp * 0.76f).normalized, pUp);
+                }
+                return;
+            }
 
             float u = Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration));
             // Smooth entry & exit envelope so bone transitions never snap
