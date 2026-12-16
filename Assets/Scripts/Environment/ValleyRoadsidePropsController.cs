@@ -292,18 +292,18 @@ namespace FarmASU.Environment
 
         public void Interact(GameObject interactor)
         {
+            PlayerActionAnimationController.PlayBenchSit(transform);
+
             PlayerEnergyManager energy = PlayerEnergyManager.EnsureInstance();
             if (energy == null) return;
 
             if (energy.CurrentEnergyInt >= energy.MaxEnergy)
             {
-                ToastNotificationUI.Show("Enerjin zaten tam dolu!", ToastType.Info);
                 return;
             }
 
             if (IsOnCooldown())
             {
-                ToastNotificationUI.Show("Bu bankta az önce soluklandın. Biraz sonra tekrar dinlenebilirsin.", ToastType.Info);
                 return;
             }
 
@@ -316,7 +316,6 @@ namespace FarmASU.Environment
 
             float before = energy.CurrentEnergy;
             energy.RestoreEnergy(25f);
-            PlayerActionAnimationController.Play(PlayerActionKind.BenchRest);
             int gained = Mathf.RoundToInt(energy.CurrentEnergy - before);
             ToastNotificationUI.Show($"{_benchName} üzerinde soluklandın! +{gained} Enerji ({energy.CurrentEnergyInt}/{energy.MaxEnergy})", ToastType.Success);
         }

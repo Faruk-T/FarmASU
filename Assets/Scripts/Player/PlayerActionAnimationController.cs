@@ -1,5 +1,6 @@
 using FarmASU.Environment;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace FarmASU.Player
 {
@@ -33,6 +34,7 @@ namespace FarmASU.Player
         public static PlayerActionAnimationController Instance { get; private set; }
 
         private Animator _animator;
+        private Transform _hips;
         private Transform _spine;
         private Transform _chest;
         private Transform _head;
@@ -53,6 +55,13 @@ namespace FarmASU.Player
         private int _actionLayerIndex = -1;
         private float _currentLayerWeight;
         private CharacterController _charController;
+
+        // Bench sitting state
+        private bool _isSeatedOnBench;
+        private Transform _activeBench;
+        private Vector3 _benchStandExitPos;
+        private Vector3 _savedHipsLocalPos;
+        private bool _hasSavedHipsLocalPos;
 
         // Reusable lightweight water stream ParticleSystem attached near right hand during WaterPour
         private ParticleSystem _waterPourParticles;
@@ -84,6 +93,12 @@ namespace FarmASU.Player
             if (ctrl != null) ctrl.TriggerAction(kind);
         }
 
+        public static void PlayBenchSit(Transform benchTransform)
+        {
+            PlayerActionAnimationController ctrl = EnsureOnPlayer();
+            if (ctrl != null) ctrl.StartBenchSit(benchTransform);
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
@@ -105,6 +120,9 @@ namespace FarmASU.Player
         {
             if (kind == PlayerActionKind.None) return;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck) return;
+
+            // Never interrupt or restart a currently playing action animation from frame 0!
+            if (_activeAction != PlayerActionKind.None || _isSeatedOnBench) return;
 
             ResolveBones();
             _activeAction = kind;
@@ -134,6 +152,51 @@ namespace FarmASU.Player
             }
         }
 
+        public void StartBenchSit(Transform benchTransform)
+        {
+            if (benchTransform == null || FarmTruckVehicleController.IsPlayerDrivingAnyTruck) return;
+            if (_activeAction != PlayerActionKind.None || _isSeatedOnBench) return;
+
+            ResolveBones();
+            _activeBench = benchTransform;
+            _isSeatedOnBench = true;
+            _activeAction = PlayerActionKind.BenchRest;
+            _actionElapsed = 0f;
+            _actionDuration = 2.65f;
+            _playingMixamoClip = false;
+            StopWaterPourStream();
+
+            Vector3 seatPos = benchTransform.position + benchTransform.forward * 0.14f;
+            _benchStandExitPos = benchTransform.position + benchTransform.forward * 0.88f;
+
+            if (_charController != null) _charController.enabled = false;
+            transform.position = seatPos;
+            Vector3 benchFwd = benchTransform.forward;
+            benchFwd.y = 0f;
+            if (benchFwd.sqrMagnitude > 0.001f)
+            {
+                transform.rotation = Quaternion.LookRotation(benchFwd.normalized, Vector3.up);
+            }
+            if (_hips != null)
+            {
+                _savedHipsLocalPos = _hips.localPosition;
+                _hasSavedHipsLocalPos = true;
+            }
+        }
+
+        private void EndBenchSit()
+        {
+            if (!_isSeatedOnBench) return;
+            _isSeatedOnBench = false;
+            if (_hips != null && _hasSavedHipsLocalPos)
+            {
+                _hips.localPosition = _savedHipsLocalPos;
+            }
+            transform.position = _benchStandExitPos;
+            if (_charController != null) _charController.enabled = true;
+            _activeBench = null;
+        }
+
         private static string GetMixamoStateName(PlayerActionKind kind)
         {
             switch (kind)
@@ -146,7 +209,6 @@ namespace FarmASU.Player
                 case PlayerActionKind.PickFruit: return "Action_PickFruit";
                 case PlayerActionKind.CowMilking: return "Action_CowMilking";
                 case PlayerActionKind.PlantTree: return "Action_PlantTree";
-                case PlayerActionKind.BenchRest: return "Action_KneelRest";
                 default: return null;
             }
         }
@@ -181,6 +243,7 @@ namespace FarmASU.Player
             }
             if (_animator == null || !_animator.isHuman) return;
 
+            if (_hips == null) _hips = _animator.GetBoneTransform(HumanBodyBones.Hips);
             if (_spine == null) _spine = _animator.GetBoneTransform(HumanBodyBones.Spine);
             if (_chest == null) _chest = _animator.GetBoneTransform(HumanBodyBones.Chest);
             if (_head == null) _head = _animator.GetBoneTransform(HumanBodyBones.Head);
@@ -197,6 +260,18 @@ namespace FarmASU.Player
 
         private void Update()
         {
+            // Allow standing up immediately from a bench if player presses WASD or Space after 0.35s
+            if (_isSeatedOnBench && _actionElapsed > 0.35f && Keyboard.current != null)
+            {
+                if (Keyboard.current.wKey.isPressed || Keyboard.current.sKey.isPressed ||
+                    Keyboard.current.aKey.isPressed || Keyboard.current.dKey.isPressed ||
+                    Keyboard.current.spaceKey.wasPressedThisFrame)
+                {
+                    EndBenchSit();
+                    _activeAction = PlayerActionKind.None;
+                }
+            }
+
             if (_animator == null || _actionLayerIndex < 0) return;
 
             bool shouldBlendIn = _activeAction != PlayerActionKind.None && _playingMixamoClip && !FarmTruckVehicleController.IsPlayerDrivingAnyTruck;
@@ -226,6 +301,7 @@ namespace FarmASU.Player
             if (_activeAction == PlayerActionKind.None) return;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck)
             {
+                EndBenchSit();
                 _activeAction = PlayerActionKind.None;
                 _playingMixamoClip = false;
                 StopWaterPourStream();
@@ -235,6 +311,7 @@ namespace FarmASU.Player
             _actionElapsed += Time.deltaTime;
             if (_actionElapsed >= _actionDuration)
             {
+                EndBenchSit();
                 _activeAction = PlayerActionKind.None;
                 _playingMixamoClip = false;
                 StopWaterPourStream();
@@ -409,15 +486,28 @@ namespace FarmASU.Player
 
         private void ApplyBenchRest(float u, float env, Vector3 right, Vector3 up, Vector3 fwd)
         {
-            // Calm breathing & gentle seated/relaxed stretch
-            float breath = Mathf.Sin(u * Mathf.PI * 2f) * 5f;
+            // Genuine full-body seated bench pose: hips settled onto seat plank, thighs horizontal, shins hanging down, hands on knees
+            if (_hips != null && _hasSavedHipsLocalPos)
+            {
+                _hips.localPosition = _savedHipsLocalPos + new Vector3(0f, -0.34f * env, -0.08f * env);
+            }
+
+            float breath = Mathf.Sin(u * Mathf.PI * 3f) * 3.5f;
             RotateWorld(_spine, right, (-10f + breath) * env);
-            RotateWorld(_head, right, (-12f + breath * 0.8f) * env);
-            RotateWorld(_head, up, Mathf.Sin(u * Mathf.PI * 1.5f) * 18f * env);
-            RotateWorld(_leftUpperLeg, right, -34f * env);
-            RotateWorld(_rightUpperLeg, right, -34f * env);
-            RotateWorld(_leftLowerLeg, right, 32f * env);
-            RotateWorld(_rightLowerLeg, right, 32f * env);
+            RotateWorld(_head, right, (-4f + breath * 0.6f) * env);
+            RotateWorld(_head, up, Mathf.Sin(u * Mathf.PI * 1.5f) * 22f * env);
+
+            // Thighs forward 84 deg, shins hanging 82 deg straight down
+            RotateWorld(_leftUpperLeg, right, -84f * env);
+            RotateWorld(_rightUpperLeg, right, -84f * env);
+            RotateWorld(_leftLowerLeg, right, 82f * env);
+            RotateWorld(_rightLowerLeg, right, 82f * env);
+
+            // Arms resting comfortably forward on thighs/knees
+            RotateWorld(_leftUpperArm, right, -34f * env);
+            RotateWorld(_rightUpperArm, right, -34f * env);
+            RotateWorld(_leftLowerArm, right, -28f * env);
+            RotateWorld(_rightLowerArm, right, -28f * env);
         }
 
         private static void RotateWorld(Transform bone, Vector3 worldAxis, float degrees)
