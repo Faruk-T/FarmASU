@@ -12,11 +12,11 @@ namespace FarmASU.Editor
     /// <summary>
     /// Comprehensive test suite validating Phase 3 specifications:
     /// Physical Interaction, Item Pickups, Inventory Stacking, Save/Load Serialization, and Resilience.
-    /// Can be executed via Unity Editor menu: FarmASU -> Run Phase 3 Tests
+    /// Can be executed via Unity Editor menu: Valley of Legacy -> Run Phase 3 Tests
     /// </summary>
     public static class Phase3Tests
     {
-        [MenuItem("FarmASU/Run Phase 3 Tests")]
+        [MenuItem("Valley of Legacy/Run Phase 3 Tests")]
         public static void RunAllTests()
         {
             Debug.Log("==================================================");

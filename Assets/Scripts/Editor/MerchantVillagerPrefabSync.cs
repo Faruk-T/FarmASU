@@ -69,7 +69,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Sync Merchant Villager Prefab")]
+        [MenuItem("Valley of Legacy/Sync Merchant Villager Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

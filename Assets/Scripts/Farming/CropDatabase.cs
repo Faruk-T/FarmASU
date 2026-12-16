@@ -6,7 +6,7 @@ namespace FarmASU.Farming
     /// <summary>
     /// Scene/Asset catalog mapping seed ItemDefinition IDs to their corresponding CropDefinition.
     /// </summary>
-    [CreateAssetMenu(fileName = "CropDatabase", menuName = "FarmASU/Farming/Crop Database")]
+    [CreateAssetMenu(fileName = "CropDatabase", menuName = "Valley of Legacy/Farming/Crop Database")]
     public class CropDatabase : ScriptableObject
     {
         [SerializeField] private CropDefinition[] _crops = Array.Empty<CropDefinition>();

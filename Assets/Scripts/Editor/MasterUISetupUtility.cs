@@ -13,7 +13,7 @@ namespace FarmASU.Editor
     /// </summary>
     public static class MasterUISetupUtility
     {
-        [MenuItem("FarmASU/UI/Setup ALL UI & Prefabs (Tek Tıkla Tümünü Kur)", priority = 0)]
+        [MenuItem("Valley of Legacy/UI/Setup ALL UI & Prefabs (Tek Tıkla Tümünü Kur)", priority = 0)]
         public static void SetupAllUIUnderSingleRoot()
         {
             if (Application.isPlaying)

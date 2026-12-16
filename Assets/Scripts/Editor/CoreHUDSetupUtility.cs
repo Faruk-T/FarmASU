@@ -41,7 +41,7 @@ namespace FarmASU.Editor
             public ItemDefinition Carrot;
         }
 
-        [MenuItem("FarmASU/UI/Setup Core HUD & Prefabs")]
+        [MenuItem("Valley of Legacy/UI/Setup Core HUD & Prefabs")]
         public static void SetupCoreHUDAndPrefabs()
         {
             EnsureDirectories();
@@ -117,7 +117,7 @@ namespace FarmASU.Editor
             Debug.Log("[CoreHUDSetup] All 7 Cozy Rustic Farm UI designs created as prefabs in Assets/Prefabs/UI/ and wired interactively!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Çanta Window Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Çanta Window Preview (Edit Mode)")]
         public static void ToggleInventoryPreviewInEditor()
         {
             InventoryScreenUI inv = Object.FindAnyObjectByType<InventoryScreenUI>(FindObjectsInactive.Include);

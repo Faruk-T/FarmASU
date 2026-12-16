@@ -26,7 +26,7 @@ namespace FarmASU.Editor
             EditorApplication.delayCall += () => Sync(verbose: false);
         }
 
-        [MenuItem("FarmASU/Environment/Sync Dynamic Sky & Cloud Assets")]
+        [MenuItem("Valley of Legacy/Environment/Sync Dynamic Sky & Cloud Assets")]
         public static void SyncFromMenu()
         {
             Sync(verbose: true);

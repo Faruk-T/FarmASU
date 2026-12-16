@@ -23,7 +23,7 @@ namespace FarmASU.UI
     }
 
     /// <summary>
-    /// Plays short, skippable 3D real-time mini-cinematics (3.8-4.4s) for FarmASU's story milestones:
+    /// Plays short, skippable 3D real-time mini-cinematics (3.8-4.4s) for Valley of Legacy's story milestones:
     /// - Old Red Farm Truck Restoration (6 Kalas + 4 Civata)
     /// - Chapter 2: First Bakery built (chimney smoke + village bread reaction)
     /// - Chapter 3: First Chicken placed (coop comes alive)

@@ -106,7 +106,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Dunya/Dunyayi Duzlestir ve Temiz Baslangic Kur", false, -20)]
+        [MenuItem("Valley of Legacy/Dunya/Dunyayi Duzlestir ve Temiz Baslangic Kur", false, -20)]
         public static void FlattenWorldAndCleanStarterScene()
         {
             Scene activeScene = EditorSceneManager.GetActiveScene();
@@ -125,7 +125,7 @@ namespace FarmASU.Editor
             SnapStarterObjectsToFlatGround(targetScene);
         }
 
-        [MenuItem("FarmASU/Dunya/Sadece Dunyayi Duzlestir (Y = 0)", false, -19)]
+        [MenuItem("Valley of Legacy/Dunya/Sadece Dunyayi Duzlestir (Y = 0)", false, -19)]
         public static void FlattenTerrainOnly()
         {
             Scene activeScene = EditorSceneManager.GetActiveScene();

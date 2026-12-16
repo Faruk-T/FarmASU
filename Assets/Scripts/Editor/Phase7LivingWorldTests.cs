@@ -11,11 +11,11 @@ namespace FarmASU.Editor
     /// Automated verification tests for Phase 7 (Living World & Atmosphere):
     /// - Weather rolling, labels, Save/Load state restore, and Rain auto-watering of tilled plots
     /// - Day/Night lighting evaluation across Sunrise, Midday, Sunset, Night, and Rain dimming
-    /// Run via Unity menu: FarmASU -> Tests -> Run Phase 7 Living World & Atmosphere Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Phase 7 Living World & Atmosphere Tests
     /// </summary>
     public static class Phase7LivingWorldTests
     {
-        [MenuItem("FarmASU/Tests/Run Phase 7 Living World & Atmosphere Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Phase 7 Living World & Atmosphere Tests")]
         public static void RunAll()
         {
             int passed = 0;

@@ -22,7 +22,7 @@ namespace FarmASU.Editor
         private const string PauseBtnPrefabPath = "Assets/Prefabs/UI/PauseButtonHUD.prefab";
         private const string PauseMenuPrefabPath = "Assets/Prefabs/UI/PauseMenuUI.prefab";
 
-        [MenuItem("FarmASU/UI/Setup Pause Button & Menu (Duraklatıldı)")]
+        [MenuItem("Valley of Legacy/UI/Setup Pause Button & Menu (Duraklatıldı)")]
         public static void SetupPauseButtonAndMenu()
         {
             if (!Directory.Exists(PrefabsFolder))
@@ -113,7 +113,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/UI/Toggle Duraklatıldı Window Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Duraklatıldı Window Preview (Edit Mode)")]
         public static void TogglePauseMenuPreviewInEditor()
         {
             PauseMenuUI pause = Object.FindAnyObjectByType<PauseMenuUI>(FindObjectsInactive.Include);

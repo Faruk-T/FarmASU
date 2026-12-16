@@ -23,7 +23,7 @@ namespace FarmASU.Editor
         private const string PrefabsFolder = "Assets/Prefabs/UI";
         private const string PrefabPath = "Assets/Prefabs/UI/BuildMenuUI.prefab";
 
-        [MenuItem("FarmASU/UI/Setup Build Menu (İnşa Modu) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Build Menu (İnşa Modu) & Prefab")]
         public static void SetupBuildMenuAndPrefab()
         {
             if (Application.isPlaying)
@@ -48,7 +48,7 @@ namespace FarmASU.Editor
             Debug.Log("[BuildMenuSetup] BuildMenuUI.prefab created in Assets/Prefabs/UI/ and linked in active scene!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle İnşa Modu Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle İnşa Modu Preview (Edit Mode)")]
         public static void ToggleBuildMenuPreviewInEditor()
         {
             BuildMenuUI bm = Object.FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);

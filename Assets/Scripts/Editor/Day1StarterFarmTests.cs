@@ -11,11 +11,11 @@ namespace FarmASU.Editor
     /// <summary>
     /// Automated verification tests for Day-1 Starter Farm bootstrap, Pure Hay Day Gold Economy,
     /// and the 6-step StarterQuestManager onboarding progression & Save/Load persistence.
-    /// Run via Unity menu: FarmASU -> Tests -> Run Day-1 Starter Farm & Quest Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Day-1 Starter Farm & Quest Tests
     /// </summary>
     public static class Day1StarterFarmTests
     {
-        [MenuItem("FarmASU/Tests/Run Day-1 Starter Farm & Quest Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Day-1 Starter Farm & Quest Tests")]
         public static void RunAll()
         {
             int passed = 0;

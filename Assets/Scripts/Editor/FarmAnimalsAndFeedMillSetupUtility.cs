@@ -30,7 +30,7 @@ namespace FarmASU.Editor
         private const string CustomChickenPrefabPath = "Assets/Prefabs/Animals/chicken_custom.prefab";
         private const string CustomSheepPrefabPath = "Assets/Prefabs/Animals/sheep_custom.prefab";
 
-        [MenuItem("FarmASU/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
+        [MenuItem("Valley of Legacy/Farming/Faz 3 - Yem Degirmeni ve Hayvanlari Kur", false, 2)]
         public static void SetupFeedMillAndAnimalsInActiveScene()
         {
             EnsureDir(ItemsDir);

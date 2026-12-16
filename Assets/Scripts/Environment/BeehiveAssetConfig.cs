@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// and UI icon sprite under Resources/Environment so BuildMenuUI ("HAYVANLAR") places the
     /// exact Blender beehive with an autonomous, animated honeybee colony.
     /// </summary>
-    [CreateAssetMenu(fileName = "BeehiveAssetConfig", menuName = "FarmASU/Environment/Beehive Asset Config")]
+    [CreateAssetMenu(fileName = "BeehiveAssetConfig", menuName = "Valley of Legacy/Environment/Beehive Asset Config")]
     public class BeehiveAssetConfig : ScriptableObject
     {
         public GameObject BeehivePrefab;

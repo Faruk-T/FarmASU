@@ -59,7 +59,7 @@ namespace FarmASU.Editor
             new EntrySpec { ActionId = KeybindingsModalUI.BindActionId.Pause, Label = "Duraklat", DefaultToken = "Escape" }
         };
 
-        [MenuItem("FarmASU/UI/Setup Keybindings Modal (Kontrolleri Değiştir) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Keybindings Modal (Kontrolleri Değiştir) & Prefab")]
         public static void SetupKeybindingsModalAndPrefab()
         {
             if (!Directory.Exists(PrefabsFolder))
@@ -80,7 +80,7 @@ namespace FarmASU.Editor
             Debug.Log("[KeybindingsSetup] KeybindingsModalUI.prefab ('KONTROLLERİ DEĞİŞTİR') created in Assets/Prefabs/UI/ and added to active scene!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Kontrolleri Değiştir Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Kontrolleri Değiştir Preview (Edit Mode)")]
         public static void ToggleKeybindingsPreviewInEditor()
         {
             KeybindingsModalUI kb = Object.FindAnyObjectByType<KeybindingsModalUI>(FindObjectsInactive.Include);

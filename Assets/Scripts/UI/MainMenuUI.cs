@@ -9,7 +9,7 @@ using UnityEngine.UI;
 namespace FarmASU.UI
 {
     /// <summary>
-    /// Cozy Rustic Farm Main Menu ("FarmASU") with all 6 functional buttons:
+    /// Cozy Rustic Farm Main Menu ("Valley of Legacy") with all 6 functional buttons:
     /// DEVAM ET (with live Day/Time subtitle), YENİ OYUN, OYUNU YÜKLE (3-slot picker),
     /// AYARLAR (opens SettingsUI + KeybindingsModalUI), YAPIMCILAR (Credits modal), and ÇIKIŞ.
     /// </summary>

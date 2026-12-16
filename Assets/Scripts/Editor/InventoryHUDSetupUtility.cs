@@ -18,7 +18,7 @@ namespace FarmASU.Editor
         private const string IconsFolder = "Assets/Art/UI/Icons";
         private const string DefinitionsFolder = "Assets/ScriptableObjects/Definitions";
 
-        [MenuItem("FarmASU/Setup Inventory & Hotbar HUD in MainScene")]
+        [MenuItem("Valley of Legacy/Setup Inventory & Hotbar HUD in MainScene")]
         public static void SetupInventoryHUDInMainScene()
         {
             Debug.Log("[InventoryHUD] Starting Inventory, Hotbar & Interaction HUD setup...");

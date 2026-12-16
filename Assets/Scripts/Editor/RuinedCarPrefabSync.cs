@@ -61,7 +61,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup Ruined Car (Harabe Araba) Prefab")]
+        [MenuItem("Valley of Legacy/Setup Ruined Car (Harabe Araba) Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

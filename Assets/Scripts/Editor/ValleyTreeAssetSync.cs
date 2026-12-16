@@ -56,7 +56,7 @@ namespace FarmASU.Editor
             EditorApplication.delayCall += () => SyncConfig(logIfUnchanged: false);
         }
 
-        [MenuItem("FarmASU/Setup Realistic Thick Tree Assets")]
+        [MenuItem("Valley of Legacy/Setup Realistic Thick Tree Assets")]
         public static void SyncConfigMenu()
         {
             SyncConfig(logIfUnchanged: true);

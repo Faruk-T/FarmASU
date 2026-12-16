@@ -7,7 +7,7 @@ namespace FarmASU.Farming
     /// Static ScriptableObject defining a farmable crop's seed, harvest output, growth duration,
     /// tool requirement, and multi-stage 3D visual prefab.
     /// </summary>
-    [CreateAssetMenu(fileName = "Crop_", menuName = "FarmASU/Farming/Crop Definition")]
+    [CreateAssetMenu(fileName = "Crop_", menuName = "Valley of Legacy/Farming/Crop Definition")]
     public class CropDefinition : ScriptableObject
     {
         [Header("Identity")]

@@ -24,7 +24,7 @@ namespace FarmASU.Production
     /// Static ScriptableObject defining a Hay Day production machine recipe
     /// (used by Feed Mill in Phase 3, and Bakery / Dairy / Sugar Mill in Phase 4).
     /// </summary>
-    [CreateAssetMenu(fileName = "Recipe_", menuName = "FarmASU/Production/Recipe Definition")]
+    [CreateAssetMenu(fileName = "Recipe_", menuName = "Valley of Legacy/Production/Recipe Definition")]
     public class ProductionRecipeDefinition : ScriptableObject
     {
         [Header("Identity")]

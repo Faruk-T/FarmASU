@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Cow ("İnek") prefab, UI icon sprite, and AnimalDefinition under
     /// Resources/Environment so BuildMenuUI ("HAYVANLAR") and animal pens spawn the exact Blender Holstein cow.
     /// </summary>
-    [CreateAssetMenu(fileName = "CowAssetConfig", menuName = "FarmASU/Environment/Cow Asset Config")]
+    [CreateAssetMenu(fileName = "CowAssetConfig", menuName = "Valley of Legacy/Environment/Cow Asset Config")]
     public class CowAssetConfig : ScriptableObject
     {
         public GameObject CowPrefab;

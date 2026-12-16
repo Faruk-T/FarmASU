@@ -14,7 +14,7 @@ using UnityEngine.UI;
 namespace FarmASU.Editor
 {
     /// <summary>
-    /// Builds Assets/Prefabs/UI/MainMenuUI.prefab ("FarmASU" Ana Menü) matching the reference mockup 1:1,
+    /// Builds Assets/Prefabs/UI/MainMenuUI.prefab ("Valley of Legacy" Ana Menü) matching the reference mockup 1:1,
     /// creates & opens Assets/Scenes/Main/MainMenu.unity with SettingsUI + KeybindingsModalUI + UIManager,
     /// and registers MainMenu.unity & MainScene.unity in Build Settings.
     /// </summary>
@@ -25,7 +25,7 @@ namespace FarmASU.Editor
         private const string MainMenuScenePath = "Assets/Scenes/Main/MainMenu.unity";
         private const string MainScenePath = "Assets/Scenes/Main/MainScene.unity";
 
-        [MenuItem("FarmASU/UI/Setup Main Menu Scene (Ana Menü) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Main Menu Scene (Ana Menü) & Prefab")]
         public static void SetupMainMenuSceneAndPrefab()
         {
             if (Application.isPlaying)
@@ -130,8 +130,8 @@ namespace FarmASU.Editor
             SetRect(parchment.GetComponent<RectTransform>(), Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-42f, -44f));
             AddFourFlourishes(parchment.transform, art.ParchmentFlourishTL, 44f, 8f);
 
-            // Top "FarmASU" Script Logo Perched on Top Edge
-            GameObject logoObj = CreateSimpleImage("FarmASULogo", frame.transform, art.MainMenuLogo, Color.white);
+            // Top "Valley of Legacy" Script Logo Perched on Top Edge
+            GameObject logoObj = CreateSimpleImage("ValleyOfLegacyLogo", frame.transform, art.MainMenuLogo, Color.white);
             SetRect(logoObj.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, 32f), new Vector2(440f, 112f));
             logoObj.GetComponent<Image>().raycastTarget = false;
 
@@ -352,7 +352,7 @@ namespace FarmASU.Editor
             TextMeshProUGUI body = CreateTMP(
                 "CreditsBody",
                 parchment.transform,
-                "FarmASU Geliştirme Ekibi\n\n" +
+                "Valley of Legacy Geliştirme Ekibi\n\n" +
                 "• Faruk\n" +
                 "• Tamer\n" +
                 "• Mustafa Ekmen\n\n" +

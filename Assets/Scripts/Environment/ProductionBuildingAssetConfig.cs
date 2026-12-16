@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// and exact WorldSize under Resources/Environment so BuildMenuUI ("YAPILAR") and ProductionMachineCatalog
     /// spawn the exact Blender building seamlessly.
     /// </summary>
-    [CreateAssetMenu(fileName = "ProductionBuildingAssetConfig", menuName = "FarmASU/Environment/Production Building Asset Config")]
+    [CreateAssetMenu(fileName = "ProductionBuildingAssetConfig", menuName = "Valley of Legacy/Environment/Production Building Asset Config")]
     public class ProductionBuildingAssetConfig : ScriptableObject
     {
         public GameObject BuildingPrefab;

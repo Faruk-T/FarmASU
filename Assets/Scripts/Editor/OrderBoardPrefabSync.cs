@@ -45,7 +45,7 @@ namespace FarmASU.Editor
             };
         }
 
-        [MenuItem("FarmASU/Setup Order Board Prefab")]
+        [MenuItem("Valley of Legacy/Setup Order Board Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

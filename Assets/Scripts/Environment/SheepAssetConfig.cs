@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Sheep ("Koyun") prefab, UI icon sprite, and AnimalDefinition under
     /// Resources/Environment so BuildMenuUI ("HAYVANLAR") and animal pens spawn the exact Blender sheep.
     /// </summary>
-    [CreateAssetMenu(fileName = "SheepAssetConfig", menuName = "FarmASU/Environment/Sheep Asset Config")]
+    [CreateAssetMenu(fileName = "SheepAssetConfig", menuName = "Valley of Legacy/Environment/Sheep Asset Config")]
     public class SheepAssetConfig : ScriptableObject
     {
         public GameObject SheepPrefab;

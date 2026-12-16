@@ -75,7 +75,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup New Seker Degirmeni Prefab")]
+        [MenuItem("Valley of Legacy/Setup New Seker Degirmeni Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

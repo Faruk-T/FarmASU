@@ -10,11 +10,11 @@ namespace FarmASU.Editor
     /// <summary>
     /// Automated verification tests for modular 2.0m Fence 4-way auto-connection (straight, L-corner,
     /// T-junction, axis-aware gate, auto-disconnect on remove) and straight Click-Drag grid line math.
-    /// Run via Unity menu: FarmASU -> Tests -> Run Modular Fence & Path Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Modular Fence & Path Tests
     /// </summary>
     public static class ModularFenceAndPathTests
     {
-        [MenuItem("FarmASU/Tests/Run Modular Fence & Path Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Modular Fence & Path Tests")]
         public static void RunAll()
         {
             int passed = 0;

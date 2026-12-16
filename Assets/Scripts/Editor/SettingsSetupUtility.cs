@@ -21,7 +21,7 @@ namespace FarmASU.Editor
         private const string PrefabsFolder = "Assets/Prefabs/UI";
         private const string PrefabPath = "Assets/Prefabs/UI/SettingsUI.prefab";
 
-        [MenuItem("FarmASU/UI/Setup Settings Menu (Ayarlar) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Settings Menu (Ayarlar) & Prefab")]
         public static void SetupSettingsMenuAndPrefab()
         {
             if (!Directory.Exists(PrefabsFolder))
@@ -62,7 +62,7 @@ namespace FarmASU.Editor
             Debug.Log("[SettingsSetup] SettingsUI.prefab ('AYARLAR') created in Assets/Prefabs/UI/ and added to active scene!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Ayarlar Window Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Ayarlar Window Preview (Edit Mode)")]
         public static void ToggleSettingsPreviewInEditor()
         {
             SettingsUI settings = Object.FindAnyObjectByType<SettingsUI>(FindObjectsInactive.Include);

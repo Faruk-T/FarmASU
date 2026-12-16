@@ -26,7 +26,7 @@ namespace FarmASU.Editor
         private const string MaterialPath = CharactersFolder + "/M_PeasantMan.mat";
         private const string PickUpPath = CharactersFolder + "/Peasant Man@Picking Up.fbx";
 
-        [MenuItem("FarmASU/Setup Character & Animations")]
+        [MenuItem("Valley of Legacy/Setup Character & Animations")]
         public static void SetupCharacter()
         {
             Debug.Log("[CharacterSetup] Starting Peasant Man Rig, Material & Animation Setup...");
@@ -118,7 +118,7 @@ namespace FarmASU.Editor
             Debug.Log("[CharacterSetup] SUCCESS! Peasant Man character, Humanoid rigs, and Locomotion/Jump Blend Tree successfully configured!");
         }
 
-        [MenuItem("FarmASU/Attach Peasant Man to Player in Scene")]
+        [MenuItem("Valley of Legacy/Attach Peasant Man to Player in Scene")]
         public static void AttachCharacterToPlayerInScene()
         {
             // 1. Locate or create Player GameObject
