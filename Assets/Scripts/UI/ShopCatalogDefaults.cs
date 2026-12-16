@@ -1,9 +1,10 @@
+using FarmASU.Farming;
 using FarmASU.Inventory;
 
 namespace FarmASU.UI
 {
     /// <summary>
-    /// Single source of truth for the merchant "SATIN AL" catalog (farming loop + a few flavor extras).
+    /// Single source of truth for the merchant "SATIN AL" catalog (farming loop + essential materials & energy snack).
     /// </summary>
     public static class ShopCatalogDefaults
     {
@@ -20,8 +21,10 @@ namespace FarmASU.UI
             ("corn_seed", 18),
             ("tomato_seed", 20),
             ("sugarcane_seed", 22),
+            ("apple", 28),
+            ("upgrade_plank", 45),
+            ("upgrade_bolt", 65),
             ("strawberry", 40),
-            ("wool", 110),
         };
 
         public static bool CatalogHasFarmingEssentials(ShopUI.ShopCatalogItem[] catalog)
@@ -33,6 +36,10 @@ namespace FarmASU.UI
             bool hasAxe = false;
             bool hasPickaxe = false;
             bool hasSeed = false;
+            bool hasApple = false;
+            bool hasPlank = false;
+            bool hasBolt = false;
+            bool hasWool = false;
 
             for (int i = 0; i < catalog.Length; i++)
             {
@@ -44,14 +51,20 @@ namespace FarmASU.UI
                 if (id == "axe") hasAxe = true;
                 if (id == "pickaxe") hasPickaxe = true;
                 if (id == "wheat_seed_bag" || id == "barley_seed") hasSeed = true;
+                if (id == "apple") hasApple = true;
+                if (id == FarmStorageManager.PlankItemId) hasPlank = true;
+                if (id == FarmStorageManager.BoltItemId) hasBolt = true;
+                if (id == "wool") hasWool = true;
             }
 
-            return hasSoil && hasHoe && hasAxe && hasPickaxe && hasSeed;
+            return hasSoil && hasHoe && hasAxe && hasPickaxe && hasSeed && hasApple && hasPlank && hasBolt && !hasWool;
         }
 
         public static ShopUI.ShopCatalogItem[] BuildFromDatabase(ItemDatabase database)
         {
             if (database == null) return new ShopUI.ShopCatalogItem[0];
+
+            FruitTreeCatalog.EnsureFruitItemsRegistered(database);
 
             var list = new System.Collections.Generic.List<ShopUI.ShopCatalogItem>(BuyEntries.Length);
             for (int i = 0; i < BuyEntries.Length; i++)
