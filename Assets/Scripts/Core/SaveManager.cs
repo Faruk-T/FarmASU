@@ -25,6 +25,8 @@ namespace FarmASU.Core
         public static SaveManager Instance { get; private set; }
         public static int PendingLoadSlotOnStart { get; set; } = -1;
         public static bool StartFreshNewGame { get; set; } = false;
+        public static int ActiveSaveSlot { get; set; } = 0;
+        public static float LastSaveRealtime { get; private set; } = -1f;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticStartFlags()
@@ -32,6 +34,8 @@ namespace FarmASU.Core
             Instance = null;
             PendingLoadSlotOnStart = -1;
             StartFreshNewGame = false;
+            ActiveSaveSlot = 0;
+            LastSaveRealtime = -1f;
         }
 
         [Header("System References")]
@@ -503,6 +507,8 @@ namespace FarmASU.Core
 
                 Debug.Log($"[SaveManager] World saved to '{targetPath}' ({LastSavedStructureCount} structures, {LastSavedPlotCount} plots, {saveData.Player.Gold}g).");
                 OnGameSaved?.Invoke(saveData);
+                ActiveSaveSlot = Mathf.Max(0, slotIndex);
+                LastSaveRealtime = Time.realtimeSinceStartup;
                 return true;
             }
             catch (Exception ex)
@@ -755,6 +761,7 @@ namespace FarmASU.Core
 
                 Debug.Log($"[SaveManager] Full world loaded successfully from: {path}");
                 OnGameLoaded?.Invoke(saveData);
+                ActiveSaveSlot = Mathf.Max(0, slotIndex);
                 return true;
             }
             catch (Exception ex)
