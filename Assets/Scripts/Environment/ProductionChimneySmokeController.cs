@@ -19,6 +19,7 @@ namespace FarmASU.Environment
             public ProductionMachine Machine;
             public ParticleSystem Smoke;
             public bool LastWorking;
+            public bool LastBroken;
         }
 
         private readonly Dictionary<ProductionMachine, ChimneyBinding> _bindings = new Dictionary<ProductionMachine, ChimneyBinding>();
@@ -87,15 +88,14 @@ namespace FarmASU.Environment
                 }
 
                 bool working = b.Machine.IsWorking;
-                if (working != b.LastWorking)
+                bool broken = b.Machine.IsBroken;
+                if (working != b.LastWorking || broken != b.LastBroken)
                 {
                     b.LastWorking = working;
+                    b.LastBroken = broken;
                     _bindings[key] = b;
 
-                    ParticleSystem.EmissionModule em = b.Smoke.emission;
-                    em.enabled = working;
-                    if (working && !b.Smoke.isPlaying) b.Smoke.Play();
-                    else if (!working && b.Smoke.isPlaying) b.Smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                    ApplySmokeVisualState(b.Smoke, working, broken);
                 }
             }
 
@@ -116,16 +116,15 @@ namespace FarmASU.Environment
                 Vector3 chimneyWorldPos = ResolveChimneyWorldPosition(m.transform);
                 ParticleSystem smoke = CreateChimneySmoke(m.transform, chimneyWorldPos);
                 bool working = m.IsWorking;
-
-                ParticleSystem.EmissionModule em = smoke.emission;
-                em.enabled = working;
-                if (working) smoke.Play();
+                bool broken = m.IsBroken;
+                ApplySmokeVisualState(smoke, working, broken);
 
                 _bindings[m] = new ChimneyBinding
                 {
                     Machine = m,
                     Smoke = smoke,
-                    LastWorking = working
+                    LastWorking = working,
+                    LastBroken = broken
                 };
             }
         }
@@ -214,6 +213,37 @@ namespace FarmASU.Environment
             }
 
             return ps;
+        }
+
+        private static void ApplySmokeVisualState(ParticleSystem smoke, bool working, bool broken)
+        {
+            if (smoke == null) return;
+            bool shouldEmit = working || broken;
+
+            ParticleSystem.MainModule main = smoke.main;
+            ParticleSystem.EmissionModule em = smoke.emission;
+            em.enabled = shouldEmit;
+
+            if (broken)
+            {
+                // Thick dark soot smoke visually signals a broken machine from across the valley (no toast spam!)
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(0.14f, 0.13f, 0.13f, 0.78f),
+                    new Color(0.28f, 0.24f, 0.22f, 0.56f));
+                main.startSize = new ParticleSystem.MinMaxCurve(0.32f, 0.54f);
+                em.rateOverTime = 6.5f;
+            }
+            else
+            {
+                main.startColor = new ParticleSystem.MinMaxGradient(
+                    new Color(0.95f, 0.92f, 0.88f, 0.44f),
+                    new Color(0.84f, 0.82f, 0.78f, 0.30f));
+                main.startSize = new ParticleSystem.MinMaxCurve(0.22f, 0.36f);
+                em.rateOverTime = 3.2f;
+            }
+
+            if (shouldEmit && !smoke.isPlaying) smoke.Play();
+            else if (!shouldEmit && smoke.isPlaying) smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         }
     }
 }

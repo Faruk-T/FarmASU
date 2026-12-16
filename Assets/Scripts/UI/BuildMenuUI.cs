@@ -3060,8 +3060,9 @@ namespace FarmASU.UI
                         def.Category = BuildCategory.Animals;
                         break;
                     case DoghouseController.StructureId:
-                        def.GoldCost = 160;
-                        def.Category = BuildCategory.Structures;
+                        def.GoldCost = 320;
+                        def.WoodCost = 5;
+                        def.Category = BuildCategory.Animals;
                         break;
                     case "barn_custom":
                         def.GoldCost = 520;
@@ -3569,9 +3570,10 @@ namespace FarmASU.UI
 
             existing.Id = DoghouseController.StructureId;
             existing.DisplayName = "Köpek Kulübesi";
-            existing.Category = BuildCategory.Structures;
+            existing.Category = BuildCategory.Animals;
             existing.Icon = icon;
-            existing.GoldCost = 160;
+            existing.GoldCost = 320;
+            existing.WoodCost = 5;
             existing.WorldSize = new Vector3(1.40f, 1.25f, 1.55f);
             existing.StructureColor = new Color32(158, 108, 62, 255);
             existing.StructurePrefab = template;

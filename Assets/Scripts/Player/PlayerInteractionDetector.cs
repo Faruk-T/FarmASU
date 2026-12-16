@@ -1,6 +1,8 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Environment;
 using FarmASU.Farming;
+using FarmASU.Farming.Animals;
 using FarmASU.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -465,17 +467,36 @@ namespace FarmASU.Player
         {
             if (!IsAlive(target)) return;
 
-            PlayerController pc = GetComponent<PlayerController>();
-            if (pc != null)
+            // Skip generic PickUp waist-bend on interactables that manage their own dedicated Mixamo/seated animations
+            // (prevents awkward waist-bending when clicking already-watered/tilled soil or sitting on a bench!)
+            bool usesDedicatedAnimation =
+                target is FarmSoilPlot ||
+                target is FruitTreePlot ||
+                target is CowBarnAI ||
+                target is ClearableNatureNode ||
+                target is RestBenchInteractable ||
+                target is ShelterHerdBellInteractable ||
+                target is ShelterUpgradeSignInteractable ||
+                target is BrokenFenceInteractable ||
+                target is StrollingVillagerChatInteractable ||
+                target is VillageVisitorNPC ||
+                target is FarmASU.Production.ProductionMachine ||
+                target is WolfChaseInteractable;
+
+            if (!usesDedicatedAnimation)
             {
-                pc.PlayPickUpAnimation();
-            }
-            else
-            {
-                Animator anim = GetComponentInChildren<Animator>();
-                if (anim != null && PlayerController.AnimatorHasParameter(anim, "PickUp", AnimatorControllerParameterType.Trigger))
+                PlayerController pc = GetComponent<PlayerController>();
+                if (pc != null)
                 {
-                    anim.SetTrigger("PickUp");
+                    pc.PlayPickUpAnimation();
+                }
+                else
+                {
+                    Animator anim = GetComponentInChildren<Animator>();
+                    if (anim != null && PlayerController.AnimatorHasParameter(anim, "PickUp", AnimatorControllerParameterType.Trigger))
+                    {
+                        anim.SetTrigger("PickUp");
+                    }
                 }
             }
 

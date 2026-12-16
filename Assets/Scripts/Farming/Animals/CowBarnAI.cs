@@ -292,6 +292,7 @@ namespace FarmASU.Farming.Animals
 
             if (_milkPen.ReadyCount > 0)
             {
+                FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.CowMilking);
                 var inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
                 var storage = FarmASU.Inventory.FarmStorageManager.EnsureInstance();
                 if (_milkPen.CollectAllReady(inv, storage) > 0)

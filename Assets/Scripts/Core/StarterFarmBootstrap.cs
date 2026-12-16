@@ -67,6 +67,7 @@ namespace FarmASU.Core
             ValleyRoadsidePropsController.EnsureInstance();
             AmbientVillagerStrollController.EnsureInstance();
             NightWolfRaidController.EnsureInstance();
+            StormFenceDamageController.EnsureInstance();
             WolfMorningCinematicAndReportUI.EnsureCreated();
             ShelterProximityHerdController.EnsureInstance();
             MapAndVillageShortcutButtons.EnsureCreated();

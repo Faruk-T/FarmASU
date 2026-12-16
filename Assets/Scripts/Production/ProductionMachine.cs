@@ -60,8 +60,14 @@ namespace FarmASU.Production
         [Header("Optional Visual Indicator")]
         [SerializeField] private GameObject _readyBadgeObject;
 
+        public const int BatchesBeforeBreakdown = 12;
+
         private readonly List<ProductionJob> _queue = new List<ProductionJob>();
         private readonly List<ReadyProductionOutput> _readyOutputs = new List<ReadyProductionOutput>();
+
+        [Header("Wear & Breakdown")]
+        [SerializeField] private int _completedBatchesSinceRepair = 0;
+        [SerializeField] private bool _isBroken = false;
 
         public string MachineId => _machineId;
         public string DisplayName => string.IsNullOrEmpty(_displayName) ? _machineId : _displayName;
@@ -73,7 +79,18 @@ namespace FarmASU.Production
         public IReadOnlyList<ProductionJob> Queue => _queue;
         public IReadOnlyList<ReadyProductionOutput> ReadyOutputs => _readyOutputs;
         public bool HasReadyOutputs => _readyOutputs.Count > 0;
-        public bool IsWorking => _queue.Count > 0;
+        public bool IsWorking => !_isBroken && _queue.Count > 0;
+        public bool IsBroken => _isBroken;
+        public int CompletedBatchesSinceRepair => _completedBatchesSinceRepair;
+        public int RepairGoldCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 70
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 140 : 80);
+        public int RepairBoltCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 0
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1);
+        public int RepairPlankCost => _machineId == ProductionMachineCatalog.BakeryId
+            ? 2
+            : ((_machineId == ProductionMachineCatalog.DairyId || _machineId == ProductionMachineCatalog.SugarMillId) ? 2 : 1);
 
         public event Action<ProductionMachine> OnMachineStateChanged;
 
@@ -81,6 +98,13 @@ namespace FarmASU.Production
         {
             get
             {
+                if (_isBroken)
+                {
+                    return RepairBoltCost > 0
+                        ? $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairBoltCost} Cıvata · {RepairPlankCost} Kalas)"
+                        : $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairPlankCost} Kalas)";
+                }
+
                 if (_readyOutputs.Count > 0)
                 {
                     int totalReady = 0;
@@ -146,6 +170,12 @@ namespace FarmASU.Production
 
         public void Interact(GameObject interactor)
         {
+            if (_isBroken)
+            {
+                TryRepair();
+                return;
+            }
+
             // Hay Day convenience: if outputs are ready, collect them immediately first!
             if (_readyOutputs.Count > 0)
             {
@@ -174,12 +204,12 @@ namespace FarmASU.Production
         /// </summary>
         public void AdvanceProduction(float deltaSeconds)
         {
-            if (_queue.Count == 0 || deltaSeconds <= 0f) return;
+            if (_isBroken || _queue.Count == 0 || deltaSeconds <= 0f) return;
 
             float remaining = deltaSeconds;
             bool changed = false;
 
-            while (_queue.Count > 0 && remaining > 0f)
+            while (_queue.Count > 0 && remaining > 0f && !_isBroken)
             {
                 ProductionJob current = _queue[0];
                 if (current.Recipe == null)
@@ -198,6 +228,13 @@ namespace FarmASU.Production
                         current.Recipe.OutputItem,
                         current.Recipe.OutputQuantity,
                         current.Recipe.CompletionXP));
+
+                    _completedBatchesSinceRepair++;
+                    if (_completedBatchesSinceRepair >= BatchesBeforeBreakdown && !GameTestMode.UnlimitedResources)
+                    {
+                        _isBroken = true;
+                        FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.6f);
+                    }
                     changed = true;
                 }
                 else
@@ -212,6 +249,75 @@ namespace FarmASU.Production
             {
                 UpdateReadyVisual();
                 OnMachineStateChanged?.Invoke(this);
+            }
+        }
+
+        public void ForceBreakForTest()
+        {
+            _isBroken = true;
+            _completedBatchesSinceRepair = BatchesBeforeBreakdown;
+            FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.6f);
+            OnMachineStateChanged?.Invoke(this);
+        }
+
+        public void SetWearStateFromSave(int completedBatches, bool isBroken)
+        {
+            _completedBatchesSinceRepair = Mathf.Max(0, completedBatches);
+            _isBroken = isBroken;
+            OnMachineStateChanged?.Invoke(this);
+        }
+
+        public bool TryRepair()
+        {
+            if (!_isBroken) return false;
+
+            InventoryController inv = FindAnyObjectByType<InventoryController>();
+            FarmStorageManager storage = FarmStorageManager.Instance;
+
+            if (!GameTestMode.FreeBuildAndCraftMaterials)
+            {
+                int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
+                int bolts = GetTotalAvailableIngredient(FarmStorageManager.BoltItemId, inv, storage);
+                int planks = GetTotalAvailableIngredient(FarmStorageManager.PlankItemId, inv, storage);
+
+                if (gold < RepairGoldCost || bolts < RepairBoltCost || planks < RepairPlankCost)
+                {
+                    string reqMsg = RepairBoltCost > 0
+                        ? $"{RepairGoldCost}g, {RepairBoltCost} Cıvata (var: {bolts}), {RepairPlankCost} Kalas (var: {planks})"
+                        : $"{RepairGoldCost}g, {RepairPlankCost} Kalas (var: {planks})";
+                    ToastNotificationUI.Show($"Tamir için eksik malzeme! Gerekli: {reqMsg}.", ToastType.Warning);
+                    return false;
+                }
+
+                if (RepairGoldCost > 0) ClockAndGoldHUD.Instance?.AddGold(-RepairGoldCost);
+                if (RepairBoltCost > 0) ConsumeRepairMaterial(FarmStorageManager.BoltItemId, RepairBoltCost, inv, storage);
+                if (RepairPlankCost > 0) ConsumeRepairMaterial(FarmStorageManager.PlankItemId, RepairPlankCost, inv, storage);
+            }
+
+            _isBroken = false;
+            _completedBatchesSinceRepair = 0;
+            FarmProgressionManager.Instance?.AddXP(15);
+            FarmASU.Player.PlayerActionAnimationController.Play(FarmASU.Player.PlayerActionKind.RepairWork);
+            FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.4f);
+            OnMachineStateChanged?.Invoke(this);
+            return true;
+        }
+
+        private static void ConsumeRepairMaterial(string itemId, int amount, InventoryController inv, FarmStorageManager storage)
+        {
+            int remaining = amount;
+            if (inv != null && remaining > 0)
+            {
+                int has = inv.CountItem(itemId);
+                if (has > 0)
+                {
+                    int take = Mathf.Min(has, remaining);
+                    if (inv.RemoveItem(itemId, take)) remaining -= take;
+                }
+            }
+            if (storage != null && remaining > 0)
+            {
+                storage.TryWithdraw(FarmStorageKind.Barn, itemId, remaining);
             }
         }
 
@@ -230,6 +336,11 @@ namespace FarmASU.Production
         public bool CanEnqueue(ProductionRecipeDefinition recipe, InventoryController inv, FarmStorageManager storage, out string reason)
         {
             reason = string.Empty;
+            if (_isBroken)
+            {
+                reason = $"{DisplayName} arızalı! Önce tamir etmelisin.";
+                return false;
+            }
             if (recipe == null)
             {
                 reason = "Geçersiz tarif.";

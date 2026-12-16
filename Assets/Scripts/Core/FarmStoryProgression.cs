@@ -78,20 +78,22 @@ namespace FarmASU.Core
                 case "merchant_shop":
                     return 1;
 
-                // Chapter 2 (Sv.2) — Village Bakery, Compost & Yard Lighting
+                // Chapter 2 (Sv.2) — Village Bakery, Compost, Beehive & Yard Lighting
                 case "bakery":
                 case "compost_barrel":
+                case "bee_hive_custom":
                 case "harvest_wheelbarrow":
                 case "lantern_post_iron":
                 case "lantern_post":
                 case "stone_wall":
                     return 2;
 
-                // Chapter 3 (Sv.3) — Feed Mill, Chicken Coop, Rigged Chickens & Rooster, Apple Orchard
+                // Chapter 3 (Sv.3) — Feed Mill, Chicken Coop, Rigged Chickens & Rooster, Doghouse, Apple Orchard
                 case "feed_mill":
                 case "chicken_coop_custom":
                 case "farm_chicken":
                 case "farm_rooster":
+                case "doghouse_custom":
                 case "fruit_tree_apple":
                 case "watering_trough":
                     return 3;
@@ -129,12 +131,15 @@ namespace FarmASU.Core
                 case "watering_can":
                 case "scythe":
                 case "wheat_seed_bag":
+                case "apple":
                     return 1;
 
-                // Chapter 2 (Sv.2) — New grains + Axe for Ring 1 land expansion trees
+                // Chapter 2 (Sv.2) — New grains, Axe, and emergency Kalas/Civata construction materials
                 case "barley_seed":
                 case "corn_seed":
                 case "axe":
+                case "upgrade_plank":
+                case "upgrade_bolt":
                     return 2;
 
                 // Chapter 3 (Sv.3) — Pickaxe for clearing rocks & gathering bolts

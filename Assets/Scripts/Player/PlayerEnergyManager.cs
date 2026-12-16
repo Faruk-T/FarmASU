@@ -315,6 +315,7 @@ namespace FarmASU.Player
             RestoreEnergy(spec.RestoreAmount);
             int gained = Mathf.RoundToInt(CurrentEnergy - before);
 
+            PlayerActionAnimationController.Play(PlayerActionKind.EatFood);
             PlayerController pc = FindAnyObjectByType<PlayerController>();
             if (pc != null)
             {

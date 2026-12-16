@@ -136,6 +136,7 @@ namespace FarmASU.Farming.Animals
 
             _tier = Mathf.Clamp(_tier + 1, 1, MaxTier);
             FarmProgressionManager.Instance?.AddXP(cost.RewardXP);
+            PlayerActionAnimationController.Play(PlayerActionKind.RepairWork);
             FarmAudioAndVfxFeedback.PlayBuildFeedback(transform.position + Vector3.up * 1.4f);
 
             int used = CountPlacedAnimals(_kind);
@@ -478,6 +479,7 @@ namespace FarmASU.Farming.Animals
 
             _ringTimer = 0.85f;
             AnimalShelterCapacity.PlayFarmBellSound(transform.position);
+            PlayerActionAnimationController.Play(PlayerActionKind.RingBell);
 
             bool callIn = ShouldCallInside();
             if (callIn)
@@ -656,6 +658,7 @@ namespace FarmASU.Farming.Animals
             if (Keyboard.current != null && Keyboard.current.hKey.wasPressedThisFrame)
             {
                 AnimalShelterCapacity.PlayFarmBellSound(_nearShelterPos);
+                PlayerActionAnimationController.Play(PlayerActionKind.RingBell);
                 if (_nearKind == AnimalShelterKind.Barn)
                 {
                     ShelterHerdBellInteractable.HerdAllBarnAnimals(callIn);

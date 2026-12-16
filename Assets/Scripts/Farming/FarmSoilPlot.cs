@@ -320,7 +320,7 @@ namespace FarmASU.Farming
                     }
                     _state = SoilPlotState.TilledDry;
                     ApplySoilVisualState();
-                    TriggerPlayerActionAnim();
+                    PlayerActionAnimationController.Play(PlayerActionKind.HoeTill);
                     WearHeldTool();
                     ToastNotificationUI.Show("Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.", ToastType.Success);
                 }
@@ -345,6 +345,7 @@ namespace FarmASU.Farming
                     return;
                 }
 
+                PlayerActionAnimationController.Play(PlayerActionKind.SickleHarvest);
                 HarvestCrop();
                 return;
             }
@@ -374,7 +375,7 @@ namespace FarmASU.Farming
 
                 _state = SoilPlotState.TilledWet;
                 ApplySoilVisualState();
-                TriggerPlayerActionAnim();
+                PlayerActionAnimationController.Play(PlayerActionKind.WaterPour);
                 FarmAudioAndVfxFeedback.PlayWaterFeedback(transform.position);
                 StarterQuestManager.Instance?.NotifyPlotWatered();
 
@@ -419,7 +420,7 @@ namespace FarmASU.Farming
 
                 float totalDur = Mathf.Max(1f, TotalGrowthSeconds);
                 AdvanceGrowth(totalDur * 0.5f);
-                TriggerPlayerActionAnim();
+                PlayerActionAnimationController.Play(PlayerActionKind.PlantSeeds);
                 FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position);
 
                 string statusMsg = IsMature
@@ -449,7 +450,7 @@ namespace FarmASU.Farming
                     }
 
                     PlantCrop(seedCrop);
-                    TriggerPlayerActionAnim();
+                    PlayerActionAnimationController.Play(PlayerActionKind.PlantSeeds);
                     StarterQuestManager.Instance?.NotifyCropPlanted(seedCrop.CropId);
                     FarmJournalAndAchievementsManager.Instance?.RecordCropPlanted(1);
                     if (IsWatered)
@@ -616,7 +617,6 @@ namespace FarmASU.Farming
                 _state = SoilPlotState.TilledDry;
             }
             ApplySoilVisualState();
-            TriggerPlayerActionAnim();
         }
 
         private void HandleFarmTick(float deltaSeconds)
