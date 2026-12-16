@@ -152,6 +152,7 @@ namespace FarmASU.UI
         public void Open()
         {
             OrderBoardManager mgr = OrderBoardManager.EnsureInstance();
+            mgr.EnsureBoardHasPlayableOrders(notify: false);
             mgr.OnOrdersChanged -= RefreshAllCards;
             mgr.OnOrdersChanged += RefreshAllCards;
 
