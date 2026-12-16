@@ -561,6 +561,8 @@ namespace FarmASU.Environment
                 }
                 else if (id.Contains("fence") || id.Contains("stone_wall"))
                 {
+                    BrokenFenceInteractable bf = s.GetComponent<BrokenFenceInteractable>();
+                    if (bf != null && bf.IsBroken) continue; // Storm-broken fences leave a gap in wolf defense!
                     _fencePositions.Add(s.transform.position);
                 }
             }
