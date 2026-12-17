@@ -6,7 +6,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Animal Barn ("Hayvan Ahırı") prefab under Resources/Environment
     /// so BuildMenuUI, FarmAnimalsAndFeedMillSetupUtility, and SaveManager spawn the new Animal Barn seamlessly.
     /// </summary>
-    [CreateAssetMenu(fileName = "AnimalBarnAssetConfig", menuName = "FarmASU/Environment/Animal Barn Asset Config")]
+    [CreateAssetMenu(fileName = "AnimalBarnAssetConfig", menuName = "Valley of Legacy/Environment/Animal Barn Asset Config")]
     public class AnimalBarnAssetConfig : ScriptableObject
     {
         public GameObject AnimalBarnPrefab;

@@ -14,11 +14,11 @@ namespace FarmASU.Editor
     /// - Combined stock check & fulfillment across Inventory + Silo + Barn
     /// - Gold/XP reward + immediate replacement order + Trash cooldown + Save/Load persistence
     /// - Instant single-tap [E] rule verification (InteractableHoldRules == 0s)
-    /// Run via Unity menu: FarmASU -> Tests -> Run Phase 5 Order Board Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Phase 5 Order Board Tests
     /// </summary>
     public static class Phase5OrderBoardTests
     {
-        [MenuItem("FarmASU/Tests/Run Phase 5 Order Board Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Phase 5 Order Board Tests")]
         public static void RunAll()
         {
             int passed = 0;

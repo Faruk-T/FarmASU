@@ -11,11 +11,11 @@ namespace FarmASU.Editor
 {
     /// <summary>
     /// Phase 3 automated verification tests (Feed Mill production queue & Animal Pen feed/produce/collect loop).
-    /// Run via Unity menu: FarmASU -> Tests -> Run Hay Day Phase 3 Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Hay Day Phase 3 Tests
     /// </summary>
     public static class HayDayFarmingPhase3Tests
     {
-        [MenuItem("FarmASU/Tests/Run Hay Day Phase 3 Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Hay Day Phase 3 Tests")]
         public static void RunAll()
         {
             bool prevUnlimited = GameTestMode.UnlimitedResources;

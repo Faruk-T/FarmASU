@@ -7,11 +7,11 @@ namespace FarmASU.Editor
 {
     /// <summary>
     /// Test suite validating all 10 required Game Clock Engine specifications for Phase 2.
-    /// Can be executed via Unity Editor menu: FarmASU -> Run Game Clock Tests
+    /// Can be executed via Unity Editor menu: Valley of Legacy -> Run Game Clock Tests
     /// </summary>
     public static class TimeManagerTests
     {
-        [MenuItem("FarmASU/Run Game Clock Tests")]
+        [MenuItem("Valley of Legacy/Run Game Clock Tests")]
         public static void RunAllTests()
         {
             Debug.Log("==================================================");

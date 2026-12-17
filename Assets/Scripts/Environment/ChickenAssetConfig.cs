@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Chicken ("Tavuk") prefab, UI icon sprite, and AnimalDefinition under
     /// Resources/Environment so BuildMenuUI ("HAYVANLAR") and chicken coops spawn the exact rigged Blender chicken.
     /// </summary>
-    [CreateAssetMenu(fileName = "ChickenAssetConfig", menuName = "FarmASU/Environment/Chicken Asset Config")]
+    [CreateAssetMenu(fileName = "ChickenAssetConfig", menuName = "Valley of Legacy/Environment/Chicken Asset Config")]
     public class ChickenAssetConfig : ScriptableObject
     {
         public GameObject ChickenPrefab;

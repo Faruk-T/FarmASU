@@ -83,7 +83,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup New Beehive & Bees Prefabs")]
+        [MenuItem("Valley of Legacy/Setup New Beehive & Bees Prefabs")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

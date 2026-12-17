@@ -1965,7 +1965,7 @@ GameObject:
   - component: {fileID: 1695230924968016614}
   - component: {fileID: 1863988031552406863}
   m_Layer: 0
-  m_Name: FarmASULogo
+  m_Name: ValleyOfLegacyLogo
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9101,7 +9101,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "FarmASU Geli\u015Ftirme Ekibi\n\n\u2022 Faruk\n\u2022 Tamer\n\u2022 Mustafa Ekmen\n\nCozy Rustic Farm Engine \u2022 Unity 6"
+  m_text: "Valley of Legacy Geli\u015Ftirme Ekibi\n\n\u2022 Faruk\n\u2022 Tamer\n\u2022 Mustafa Ekmen\n\nCozy Rustic Farm Engine \u2022 Unity 6"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

@@ -26,7 +26,7 @@ namespace FarmASU.Editor
         private const string UIItemsFolder = "Assets/ScriptableObjects/Definitions/UIItems";
         private const string ItemDatabasePath = "Assets/ScriptableObjects/Definitions/ItemDatabase.asset";
 
-        [MenuItem("FarmASU/UI/Setup Crafting Menu (Üretim) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Crafting Menu (Üretim) & Prefab")]
         public static void SetupCraftingMenuAndPrefab()
         {
             if (Application.isPlaying)
@@ -67,7 +67,7 @@ namespace FarmASU.Editor
             Debug.Log("[CraftingSetup] CraftingUI.prefab ('ÜRETİM') created in Assets/Prefabs/UI/ and wired to InventoryController & [C] Üretim!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Üretim Window Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Üretim Window Preview (Edit Mode)")]
         public static void ToggleCraftingPreviewInEditor()
         {
             CraftingUI craft = Object.FindAnyObjectByType<CraftingUI>(FindObjectsInactive.Include);

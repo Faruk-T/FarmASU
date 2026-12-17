@@ -7,7 +7,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Rooster ("Horoz") prefab, UI icon sprite, and AnimalDefinition under
     /// Resources/Environment so BuildMenuUI ("HAYVANLAR") spawns the exact Blender rooster.
     /// </summary>
-    [CreateAssetMenu(fileName = "RoosterAssetConfig", menuName = "FarmASU/Environment/Rooster Asset Config")]
+    [CreateAssetMenu(fileName = "RoosterAssetConfig", menuName = "Valley of Legacy/Environment/Rooster Asset Config")]
     public class RoosterAssetConfig : ScriptableObject
     {
         public GameObject RoosterPrefab;

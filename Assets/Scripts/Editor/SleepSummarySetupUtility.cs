@@ -21,7 +21,7 @@ namespace FarmASU.Editor
         private const string PrefabsFolder = "Assets/Prefabs/UI";
         private const string PrefabPath = "Assets/Prefabs/UI/SleepSummaryUI.prefab";
 
-        [MenuItem("FarmASU/UI/Setup Sleep Summary (Günün Özeti) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Sleep Summary (Günün Özeti) & Prefab")]
         public static void SetupSleepSummaryAndPrefab()
         {
             if (!Directory.Exists(PrefabsFolder))
@@ -58,7 +58,7 @@ namespace FarmASU.Editor
             Debug.Log("[SleepSummarySetup] SleepSummaryUI.prefab ('GÜNÜN ÖZETİ') created in Assets/Prefabs/UI/ and added to active scene!");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Günün Özeti Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Günün Özeti Preview (Edit Mode)")]
         public static void ToggleSleepSummaryPreviewInEditor()
         {
             SleepSummaryUI sleep = Object.FindAnyObjectByType<SleepSummaryUI>(FindObjectsInactive.Include);

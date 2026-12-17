@@ -9,13 +9,13 @@ using UnityEngine;
 namespace FarmASU.Editor
 {
     /// <summary>
-    /// Out-of-game Unity Editor Control Window ("FarmASU -> Zaman ve Gökyüzü Kontrolü")
+    /// Out-of-game Unity Editor Control Window ("Valley of Legacy -> Zaman ve Gökyüzü Kontrolü")
     /// to scrub 24-hour time, pause/speed up the clock, preview Dawn/Noon/Sunset/Moonlit Night,
     /// and switch Weather (Sunny / Cloudy / Rainy) without cluttering the in-game UI.
     /// </summary>
     public class FarmTimeAndSkyEditorWindow : EditorWindow
     {
-        [MenuItem("FarmASU/Zaman ve Gökyüzü Kontrolü")]
+        [MenuItem("Valley of Legacy/Zaman ve Gökyüzü Kontrolü")]
         public static void OpenWindow()
         {
             FarmTimeAndSkyEditorWindow win = GetWindow<FarmTimeAndSkyEditorWindow>("Zaman & Gökyüzü");
@@ -23,13 +23,13 @@ namespace FarmASU.Editor
             win.Show();
         }
 
-        [MenuItem("FarmASU/Giriş Hikayesini Önizle (Play Mode)")]
+        [MenuItem("Valley of Legacy/Giriş Hikayesini Önizle (Play Mode)")]
         public static void PreviewOpeningStoryIntro()
         {
             if (!Application.isPlaying)
             {
                 EditorUtility.DisplayDialog(
-                    "FarmASU — Giriş Hikayesi Önizleme",
+                    "Valley of Legacy — Giriş Hikayesi Önizleme",
                     "Giriş hikayesini (Dedenin Mektubu + 3D Vadi Sinematiği) izlemek için önce Play Mode'a gir.",
                     "Tamam");
                 return;
@@ -49,7 +49,7 @@ namespace FarmASU.Editor
         private void OnGUI()
         {
             EditorGUILayout.Space(6);
-            EditorGUILayout.LabelField("FarmASU — Oyun Dışı Zaman & Gökyüzü Kontrolü", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Valley of Legacy — Oyun Dışı Zaman & Gökyüzü Kontrolü", EditorStyles.boldLabel);
             EditorGUILayout.Space(4);
 
             if (!Application.isPlaying)

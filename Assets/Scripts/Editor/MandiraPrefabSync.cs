@@ -73,7 +73,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Setup New Mandira Prefab")]
+        [MenuItem("Valley of Legacy/Setup New Mandira Prefab")]
         public static void BuildAllMenu()
         {
             BuildAll(logAlways: true);

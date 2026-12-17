@@ -507,8 +507,8 @@ namespace FarmASU.UI
             Quaternion s3StartRot = Quaternion.LookRotation((playerPos + Vector3.up * 1.4f - s3Start).normalized, Vector3.up);
             Quaternion s3EndRot = _savedGameplayCamRot;
 
-            if (_titleMainText != null) _titleMainText.text = "MİRAS KALAN VADİ";
-            if (_titleSubText != null) _titleSubText.text = "BÖLÜM 1  •  BAHAR, 1. GÜN";
+            if (_titleMainText != null) _titleMainText.text = "VALLEY OF LEGACY";
+            if (_titleSubText != null) _titleSubText.text = "MİRAS KALAN VADİ  •  BÖLÜM 1  •  BAHAR, 1. GÜN";
 
             float shot3Dur = 4.0f;
             float elapsed = 0f;

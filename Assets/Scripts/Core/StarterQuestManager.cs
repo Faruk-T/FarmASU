@@ -73,7 +73,7 @@ namespace FarmASU.Core
     }
 
     /// <summary>
-    /// Tracks FarmASU's 18-step, 5-chapter sequential story guide ("Miras Kalan Vadi"):
+    /// Tracks Valley of Legacy's 18-step, 5-chapter sequential story guide ("Miras Kalan Vadi"):
     /// - Chapter 1 (Sv.1): Plant -> Water -> Harvest -> Fences -> Merchant -> Order Board
     /// - Chapter 2 (Sv.2): Bakery -> Bake Bread -> Land Expansion / Chop Tree / Compost Barrel
     /// - Chapter 3 (Sv.3): Feed Mill -> Chicken Coop -> Place Chicken -> Collect Egg

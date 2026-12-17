@@ -7,7 +7,7 @@ namespace FarmASU.Farming.Animals
     /// Static ScriptableObject defining a farm animal species (Chicken, Cow, Sheep),
     /// its required feed, produced animal good, real-time production duration, and XP.
     /// </summary>
-    [CreateAssetMenu(fileName = "Animal_", menuName = "FarmASU/Farming/Animal Definition")]
+    [CreateAssetMenu(fileName = "Animal_", menuName = "Valley of Legacy/Farming/Animal Definition")]
     public class AnimalDefinition : ScriptableObject
     {
         [Header("Identity")]

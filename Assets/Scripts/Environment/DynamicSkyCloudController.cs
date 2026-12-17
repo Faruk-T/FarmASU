@@ -341,7 +341,7 @@ namespace FarmASU.Environment
         {
             float h = Mathf.Repeat(hourOfDay, 24f);
 
-            // Keyframe palettes crafted to harmonize with FarmASU's cozy valley greens & warm wood
+            // Keyframe palettes crafted to harmonize with Valley of Legacy's cozy valley greens & warm wood
             Color nightZenith = new Color(0.05f, 0.08f, 0.17f);
             Color nightHorizon = new Color(0.14f, 0.19f, 0.31f);
             Color nightCloudLit = new Color(0.30f, 0.37f, 0.52f);

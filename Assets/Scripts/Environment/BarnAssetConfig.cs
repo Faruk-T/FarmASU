@@ -6,7 +6,7 @@ namespace FarmASU.Environment
     /// Stores the shared custom 3D Barn ("Ambar") prefab under Resources/Environment
     /// so BuildMenuUI, StarterFarmBootstrap, and SaveManager spawn the new Barn prefab seamlessly.
     /// </summary>
-    [CreateAssetMenu(fileName = "BarnAssetConfig", menuName = "FarmASU/Environment/Barn Asset Config")]
+    [CreateAssetMenu(fileName = "BarnAssetConfig", menuName = "Valley of Legacy/Environment/Barn Asset Config")]
     public class BarnAssetConfig : ScriptableObject
     {
         public GameObject BarnPrefab;

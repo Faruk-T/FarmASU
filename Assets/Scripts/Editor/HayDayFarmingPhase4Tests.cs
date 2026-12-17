@@ -10,11 +10,11 @@ namespace FarmASU.Editor
 {
     /// <summary>
     /// Phase 4 automated verification tests (Bakery, Dairy, Sugar Mill runtime catalog & multi-stage chain).
-    /// Run via Unity menu: FarmASU -> Tests -> Run Hay Day Phase 4 Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Hay Day Phase 4 Tests
     /// </summary>
     public static class HayDayFarmingPhase4Tests
     {
-        [MenuItem("FarmASU/Tests/Run Hay Day Phase 4 Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Hay Day Phase 4 Tests")]
         public static void RunAll()
         {
             bool prevUnlimited = GameTestMode.UnlimitedResources;

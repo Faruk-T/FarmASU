@@ -113,7 +113,7 @@ namespace FarmASU.Editor
             };
         }
 
-        [MenuItem("FarmASU/Build/Export BuildModels to Shared Prefabs")]
+        [MenuItem("Valley of Legacy/Build/Export BuildModels to Shared Prefabs")]
         public static void ExportAllBuildModelPrefabs()
         {
             TextAsset manifestText = AssetDatabase.LoadAssetAtPath<TextAsset>(ManifestAssetPath);

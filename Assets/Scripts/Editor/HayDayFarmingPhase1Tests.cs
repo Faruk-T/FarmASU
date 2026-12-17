@@ -10,11 +10,11 @@ namespace FarmASU.Editor
 {
     /// <summary>
     /// Phase 1 automated verification tests (XP/Level progression, plot limit, real-time water-gated growth).
-    /// Run via Unity menu: FarmASU -> Tests -> Run Hay Day Phase 1 Tests
+    /// Run via Unity menu: Valley of Legacy -> Tests -> Run Hay Day Phase 1 Tests
     /// </summary>
     public static class HayDayFarmingPhase1Tests
     {
-        [MenuItem("FarmASU/Tests/Run Hay Day Phase 1 Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Hay Day Phase 1 Tests")]
         public static void RunAll()
         {
             bool prevUnlimited = GameTestMode.UnlimitedResources;

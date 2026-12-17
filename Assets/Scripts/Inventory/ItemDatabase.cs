@@ -8,7 +8,7 @@ namespace FarmASU.Inventory
     /// Central catalog asset mapping stable string IDs to their static ItemDefinition assets.
     /// Used by Save/Load systems and spawning to resolve definitions from saved string IDs.
     /// </summary>
-    [CreateAssetMenu(fileName = "ItemDatabase", menuName = "FarmASU/Inventory/Item Database")]
+    [CreateAssetMenu(fileName = "ItemDatabase", menuName = "Valley of Legacy/Inventory/Item Database")]
     public class ItemDatabase : ScriptableObject
     {
         [Tooltip("List of all recognized item definitions in the project.")]

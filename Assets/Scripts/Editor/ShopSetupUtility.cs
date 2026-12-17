@@ -25,7 +25,7 @@ namespace FarmASU.Editor
         private const string UIItemsFolder = "Assets/ScriptableObjects/Definitions/UIItems";
         private const string ItemDatabasePath = "Assets/ScriptableObjects/Definitions/ItemDatabase.asset";
 
-        [MenuItem("FarmASU/UI/Setup Shop Menu (Tüccar) & Prefab")]
+        [MenuItem("Valley of Legacy/UI/Setup Shop Menu (Tüccar) & Prefab")]
         public static void SetupShopAndPrefab()
         {
             if (Application.isPlaying)
@@ -54,7 +54,7 @@ namespace FarmASU.Editor
             Debug.Log("[ShopSetup] ShopUI.prefab ('TÜCCAR') created in Assets/Prefabs/UI/ and added to active scene! Visit the Merchant station and press [E] to open.");
         }
 
-        [MenuItem("FarmASU/UI/Toggle Tüccar Window Preview (Edit Mode)")]
+        [MenuItem("Valley of Legacy/UI/Toggle Tüccar Window Preview (Edit Mode)")]
         public static void ToggleShopPreviewInEditor()
         {
             ShopUI shop = Object.FindAnyObjectByType<ShopUI>(FindObjectsInactive.Include);

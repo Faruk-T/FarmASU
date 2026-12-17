@@ -60,7 +60,7 @@ namespace FarmASU.Environment
         [Range(0.2f, 0.85f)]
         [SerializeField] private float _alphaCutoff = 0.38f;
 
-        [Header("Cozy Valley Palette (Blends with FarmASU Terrain)")]
+        [Header("Cozy Valley Palette (Blends with Valley of Legacy Terrain)")]
         [SerializeField] private Color _baseBottomColor = new Color(0.18f, 0.28f, 0.10f, 1f);
         [SerializeField] private Color _baseTopColor = new Color(0.46f, 0.64f, 0.21f, 1f);
         [SerializeField] private Color _accentBottomColor = new Color(0.21f, 0.31f, 0.11f, 1f);

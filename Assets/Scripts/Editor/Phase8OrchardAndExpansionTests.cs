@@ -17,7 +17,7 @@ namespace FarmASU.Editor
     /// </summary>
     public static class Phase8OrchardAndExpansionTests
     {
-        [MenuItem("FarmASU/Tests/Run Phase 8 Orchard & Land Expansion Tests")]
+        [MenuItem("Valley of Legacy/Tests/Run Phase 8 Orchard & Land Expansion Tests")]
         public static void RunAllTests()
         {
             int passed = 0;

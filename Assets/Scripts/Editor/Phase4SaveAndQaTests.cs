@@ -11,13 +11,13 @@ using UnityEngine;
 namespace FarmASU.Editor
 {
     /// <summary>
-    /// Phase 4 Automated QA & Save/Load Integrity Suite ("FarmASU -> Faz 4 — Kayıt, Ayar & Sistem QA Testi"):
+    /// Phase 4 Automated QA & Save/Load Integrity Suite ("Valley of Legacy -> Faz 4 — Kayıt, Ayar & Sistem QA Testi"):
     /// Verifies JSON SaveData round-trip fidelity (including Villager Trust, Story Milestones, Truck, Zones),
     /// Season & Festival calendar math, Villager name/rank/perk integrity, and critical Resources assets.
     /// </summary>
     public static class Phase4SaveAndQaTests
     {
-        [MenuItem("FarmASU/Faz 4 — Kayıt, Ayar & Sistem QA Testi")]
+        [MenuItem("Valley of Legacy/Faz 4 — Kayıt, Ayar & Sistem QA Testi")]
         public static void RunAllPhase4QaChecks()
         {
             List<string> failures = new List<string>();
@@ -98,19 +98,19 @@ namespace FarmASU.Editor
 
             if (failures.Count == 0)
             {
-                string msg = $"[FarmASU Faz 4 QA] TÜM {passed}/{passed} KONTROL BAŞARILI!\n\n" +
+                string msg = $"[Valley of Legacy Faz 4 QA] TÜM {passed}/{passed} KONTROL BAŞARILI!\n\n" +
                              "• SaveData JSON (Kamyonet, Güven, Hikaye, Parseller): TAMAM\n" +
                              "• 4 Mevsim & 4 Festival Takvimi: TAMAM\n" +
                              "• 6 Köylü İsim Eşleme & Bonus Sistemi: TAMAM\n" +
                              "• Kritik Resources (Shader, Ses, Config) Varlıkları: TAMAM";
                 Debug.Log(msg);
-                EditorUtility.DisplayDialog("FarmASU — Faz 4 QA Başarılı", msg, "Harika!");
+                EditorUtility.DisplayDialog("Valley of Legacy — Faz 4 QA Başarılı", msg, "Harika!");
             }
             else
             {
-                string err = $"[FarmASU Faz 4 QA] {passed} geçti, {failures.Count} HATA:\n- " + string.Join("\n- ", failures);
+                string err = $"[Valley of Legacy Faz 4 QA] {passed} geçti, {failures.Count} HATA:\n- " + string.Join("\n- ", failures);
                 Debug.LogError(err);
-                EditorUtility.DisplayDialog("FarmASU — Faz 4 QA Hatası", err, "Tamam");
+                EditorUtility.DisplayDialog("Valley of Legacy — Faz 4 QA Hatası", err, "Tamam");
             }
         }
     }

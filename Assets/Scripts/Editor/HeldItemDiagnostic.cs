@@ -8,7 +8,7 @@ namespace FarmASU.Editor
 {
     public static class HeldItemDiagnostic
     {
-        [MenuItem("FarmASU/Diagnose Meshes And Build Perfect Held Prefabs")]
+        [MenuItem("Valley of Legacy/Diagnose Meshes And Build Perfect Held Prefabs")]
         public static void DiagnoseAndBuild()
         {
             Debug.Log("=== HELD ITEM DIAGNOSTIC START ===");

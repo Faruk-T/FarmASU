@@ -6,7 +6,7 @@ namespace FarmASU.Core
     /// Static design configuration for the Game Clock.
     /// This ScriptableObject holds read-only designer parameters and must NEVER mutate at runtime.
     /// </summary>
-    [CreateAssetMenu(fileName = "GameTimeConfig", menuName = "FarmASU/Config/GameTimeConfig")]
+    [CreateAssetMenu(fileName = "GameTimeConfig", menuName = "Valley of Legacy/Config/GameTimeConfig")]
     public class GameTimeConfig : ScriptableObject
     {
         [Header("Time Scale Ratio")]
