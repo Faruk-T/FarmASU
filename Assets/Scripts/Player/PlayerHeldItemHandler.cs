@@ -564,6 +564,22 @@ namespace FarmASU.Player
                 return root;
             }
 
+            // Strawberry cluster (glossy ruby berries + leafy green caps)
+            if (id.Contains("strawberry"))
+            {
+                Color32 berryCol = new Color32(222, 28, 42, 255);
+                Color32 calyxCol = new Color32(58, 152, 48, 255);
+                AddPart(root.transform, "Berry1", PrimitiveType.Sphere,
+                    new Vector3(0f, 0f, 0f), new Vector3(0.14f, 0.17f, 0.14f), Quaternion.identity, berryCol, 0.65f);
+                AddPart(root.transform, "Calyx1", PrimitiveType.Sphere,
+                    new Vector3(0f, 0.085f, 0f), new Vector3(0.10f, 0.035f, 0.10f), Quaternion.identity, calyxCol, 0.30f);
+                AddPart(root.transform, "Berry2", PrimitiveType.Sphere,
+                    new Vector3(0.08f, -0.02f, 0.05f), new Vector3(0.11f, 0.14f, 0.11f), Quaternion.Euler(0f, 0f, -18f), berryCol, 0.65f);
+                AddPart(root.transform, "Calyx2", PrimitiveType.Sphere,
+                    new Vector3(0.10f, 0.05f, 0.05f), new Vector3(0.08f, 0.03f, 0.08f), Quaternion.Euler(0f, 0f, -18f), calyxCol, 0.30f);
+                return root;
+            }
+
             // Apple / Cherry / Tomato
             if (id.Contains("apple") || id.Contains("cherry") || id.Contains("tomato"))
             {

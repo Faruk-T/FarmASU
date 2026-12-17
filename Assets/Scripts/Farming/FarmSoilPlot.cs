@@ -171,6 +171,7 @@ namespace FarmASU.Farming
         private void Start()
         {
             ResolvePlayerReferences();
+            StrawberryCropCatalog.EnsureRegistered(_cropDatabase, _hotbar != null ? _hotbar.ItemDatabase : null);
             SubscribeFarmTick();
             FarmProgressionManager.EnsureInstance();
 
