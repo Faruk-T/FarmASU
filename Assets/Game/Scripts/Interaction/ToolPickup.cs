@@ -6,7 +6,7 @@ namespace FarmASU.Tools
 {
     /// <summary>
     /// World interactable pickup for custom traditional agricultural tools (Sickle, Axe, Hoe, Pickaxe).
-    /// Integrates directly with FarmASU's existing IInteractable + PlayerInteractionDetector ([E]):
+    /// Integrates directly with Valley of Legacy's existing IInteractable + PlayerInteractionDetector ([E]):
     /// 1) Player approaches -> prompt "Al: [Tool Name]" appears.
     /// 2) Pressing [E] triggers ToolManager.BeginWorldPickup(this) so the character physically reaches toward
     ///    the handle, closes all 5 fingers around it, attaches at the exact animation moment, adds the tool

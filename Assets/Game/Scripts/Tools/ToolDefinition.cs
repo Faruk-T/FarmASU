@@ -24,11 +24,11 @@ namespace FarmASU.Tools
     /// wrist offsets, IK targets, optional two-handed grip settings, and animation timings.
     /// Adding future tools requires only creating a new ToolDefinition asset — zero C# rewrites!
     /// </summary>
-    [CreateAssetMenu(fileName = "ToolDef_New", menuName = "FarmASU/Tools/Tool Definition")]
+    [CreateAssetMenu(fileName = "ToolDef_New", menuName = "Valley of Legacy/Tools/Tool Definition")]
     public class ToolDefinition : ScriptableObject
     {
         [Header("Identity & Inventory Link")]
-        [Tooltip("Matches FarmASU ItemDatabase item ID (e.g. 'scythe', 'axe', 'hoe', 'pickaxe').")]
+        [Tooltip("Matches Valley of Legacy ItemDatabase item ID (e.g. 'scythe', 'axe', 'hoe', 'pickaxe').")]
         public string toolId = "axe";
 
         [Tooltip("Optional alias IDs mapped to this tool (e.g. 'sickle' -> 'scythe').")]

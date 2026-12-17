@@ -335,7 +335,7 @@ namespace FarmASU.Tools
                 return;
             }
 
-            // Add tool into existing FarmASU InventoryController (never replaces existing inventory!)
+            // Add tool into existing Valley of Legacy InventoryController (never replaces existing inventory!)
             ResolveItemDatabase();
             if (_inventory != null && _itemDatabase != null)
             {

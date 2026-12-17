@@ -197,7 +197,7 @@ namespace FarmASU.Editor
                 HandIcon = BuildHandIcon($"{IconsDir}/UI_Hand.png", 64),
                 HammerIcon = BuildHammerIcon($"{IconsDir}/UI_Hammer.png", 64),
 
-                MainMenuLogo = LoadOrImportExistingSprite("Assets/Art/UI/MainMenu_FarmASU_Logo.png"),
+                MainMenuLogo = LoadOrImportExistingSprite("Assets/Art/UI/MainMenu_ValleyOfLegacy_Logo.png"),
                 MainMenuBackdrop = LoadOrImportExistingSprite("Assets/Art/UI/MainMenu_Backdrop.png")
             };
 
