@@ -25,6 +25,7 @@ namespace FarmASU.Environment
 
         [SerializeField] private string _nodeId = string.Empty;
         [SerializeField] private NatureNodeKind _kind = NatureNodeKind.Tree;
+        [SerializeField] private int _rewardAmount = 1;
 
         private Quaternion _baseRotation;
         private bool _hasBaseRotation;
@@ -37,7 +38,11 @@ namespace FarmASU.Environment
         public int RequiredToolShopPrice => _kind == NatureNodeKind.Tree ? 60 : 75;
         public string RewardItemId => _kind == NatureNodeKind.Tree ? FarmStorageManager.PlankItemId : FarmStorageManager.BoltItemId;
         public string RewardDisplayName => _kind == NatureNodeKind.Tree ? "Kalas" : "Civata";
-        public int RewardXP => _kind == NatureNodeKind.Tree ? 5 : 6;
+        public int RewardAmount => Mathf.Clamp(_rewardAmount, 1, 3);
+        public int RewardXP => _kind == NatureNodeKind.Tree
+            ? (RewardAmount == 3 ? 12 : (RewardAmount == 2 ? 8 : 5))
+            : (RewardAmount == 3 ? 13 : (RewardAmount == 2 ? 9 : 6));
+        public string SizeTierLabel => RewardAmount == 3 ? "Büyük" : (RewardAmount == 2 ? "Orta" : "Küçük");
 
         public string InteractionPrompt
         {
@@ -45,29 +50,70 @@ namespace FarmASU.Environment
             {
                 if (IsInsideLockedExpansion(out LandExpansionZoneDef lockedZone))
                 {
-                    string objName = _kind == NatureNodeKind.Tree ? "Ağaç" : "Kaya";
+                    string objName = _kind == NatureNodeKind.Tree ? $"{SizeTierLabel} Ağaç" : $"{SizeTierLabel} Kaya";
                     return $"{objName} — Kilitli Arazi ({lockedZone.DisplayName})";
                 }
 
                 if (IsHoldingRequiredTool(out _, out _))
                 {
                     return _kind == NatureNodeKind.Tree
-                        ? $"[Basılı Tut] Ağacı Kes (+1 {RewardDisplayName} · +{RewardXP} XP)"
-                        : $"[Basılı Tut] Kayayı Kır (+1 {RewardDisplayName} · +{RewardXP} XP)";
+                        ? $"[Basılı Tut] {SizeTierLabel} Ağacı Kes (+{RewardAmount} {RewardDisplayName} · +{RewardXP} XP)"
+                        : $"[Basılı Tut] {SizeTierLabel} Kayayı Kır (+{RewardAmount} {RewardDisplayName} · +{RewardXP} XP)";
                 }
 
                 return _kind == NatureNodeKind.Tree
-                    ? $"Ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)"
-                    : $"Kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)";
+                    ? $"{SizeTierLabel} ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)"
+                    : $"{SizeTierLabel} kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)";
             }
         }
 
-        public void Configure(string nodeId, NatureNodeKind kind)
+        public void Configure(string nodeId, NatureNodeKind kind, int rewardAmountOverride = 0)
         {
             _nodeId = nodeId ?? string.Empty;
             _kind = kind;
+            _rewardAmount = rewardAmountOverride > 0
+                ? Mathf.Clamp(rewardAmountOverride, 1, 3)
+                : ComputeRewardAmountFromBounds(kind);
             _baseRotation = transform.localRotation;
             _hasBaseRotation = true;
+        }
+
+        /// <summary>
+        /// Maps a normalized [0..1] node size to 1 (small), 2 (medium), or 3 (large) drops.
+        /// </summary>
+        public static int ComputeRewardTierFromNormalizedSize(float size01)
+        {
+            float clamped = Mathf.Clamp01(size01);
+            if (clamped >= 0.67f) return 3;
+            if (clamped >= 0.33f) return 2;
+            return 1;
+        }
+
+        private int ComputeRewardAmountFromBounds(NatureNodeKind kind)
+        {
+            Renderer[] rends = GetComponentsInChildren<Renderer>(true);
+            if (rends != null && rends.Length > 0)
+            {
+                Bounds b = rends[0].bounds;
+                for (int i = 1; i < rends.Length; i++)
+                {
+                    if (rends[i] != null) b.Encapsulate(rends[i].bounds);
+                }
+
+                if (kind == NatureNodeKind.Tree)
+                {
+                    float size01 = Mathf.InverseLerp(5.8f, 10.6f, b.size.y);
+                    return ComputeRewardTierFromNormalizedSize(size01);
+                }
+                else
+                {
+                    float avgSpan = (b.size.x + b.size.z) * 0.35f + b.size.y * 0.30f;
+                    float size01 = Mathf.InverseLerp(0.85f, 1.58f, avgSpan);
+                    return ComputeRewardTierFromNormalizedSize(size01);
+                }
+            }
+
+            return 1;
         }
 
         private void Awake()
@@ -120,7 +166,8 @@ namespace FarmASU.Environment
                 return 0f; // Instant tap shows low-energy warning toast
             }
 
-            return DefaultHoldSeconds;
+            // Larger trees/rocks take slightly longer to chop/mine while yielding up to 3x resources
+            return RewardAmount == 3 ? 1.80f : (RewardAmount == 2 ? 1.50f : 1.25f);
         }
 
         public void OnHoldTick(GameObject interactor, float progress01)
@@ -194,36 +241,44 @@ namespace FarmASU.Environment
                 }
             }
 
-            // 2. Deposit reward (Kalas / Civata) into Barn (or Inventory fallback). TryDeposit returns unfitted remainder.
-            bool stored = false;
-            bool storedInBarn = false;
+            // 2. Deposit size-scaled reward (1–3 Kalas / Civata) into Barn, spilling any remainder into Inventory.
+            int desiredCount = RewardAmount;
+            int depositedBarn = 0;
+            int addedInventory = 0;
+
             FarmStorageManager storage = FarmStorageManager.Instance;
+            int remaining = desiredCount;
             if (storage != null)
             {
-                int rem = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, 1);
-                stored = rem == 0;
-                storedInBarn = stored;
+                remaining = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, desiredCount);
+                depositedBarn = desiredCount - remaining;
             }
 
-            if (!stored && inventory != null)
+            if (remaining > 0 && inventory != null)
             {
                 ItemDatabase db = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase();
                 ItemDefinition rewardDef = db != null ? db.GetItem(RewardItemId) : null;
                 if (rewardDef != null)
                 {
-                    int unadded = inventory.TryAddItem(rewardDef, 1);
-                    stored = unadded == 0;
+                    int unadded = inventory.TryAddItem(rewardDef, remaining);
+                    addedInventory = remaining - unadded;
                 }
             }
+
+            int totalGranted = depositedBarn + addedInventory;
 
             // 3. XP, VFX/SFX, persistence & destroy
             FarmProgressionManager.Instance?.AddXP(RewardXP);
             Vector3 fxPos = transform.position + Vector3.up * (_kind == NatureNodeKind.Tree ? 1.3f : 0.5f);
             FarmAudioAndVfxFeedback.PlayHarvestFeedback(fxPos);
 
-            string verb = _kind == NatureNodeKind.Tree ? "Ağaç kesildi" : "Kaya kırıldı";
-            string destLabel = storedInBarn ? "Ambar'a eklendi" : "Çanta'ya eklendi";
-            string rewardMsg = stored ? $" (+1 {RewardDisplayName} {destLabel} · +{RewardXP} XP)" : $" (+{RewardXP} XP)";
+            string verb = _kind == NatureNodeKind.Tree ? $"{SizeTierLabel} ağaç kesildi" : $"{SizeTierLabel} kaya kırıldı";
+            string destLabel = depositedBarn > 0 && addedInventory > 0
+                ? "Ambar + Çanta'ya eklendi"
+                : (depositedBarn > 0 ? "Ambar'a eklendi" : "Çanta'ya eklendi");
+            string rewardMsg = totalGranted > 0
+                ? $" (+{totalGranted} {RewardDisplayName} {destLabel} · +{RewardXP} XP)"
+                : $" (+{RewardXP} XP)";
             ToastNotificationUI.Show($"{verb}!{rewardMsg}", ToastType.Success);
 
             LivingWorldNatureSpawner.Instance?.MarkNodeCleared(_nodeId);

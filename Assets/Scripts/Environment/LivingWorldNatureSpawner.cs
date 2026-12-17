@@ -534,7 +534,11 @@ namespace FarmASU.Environment
                     }
 
                     ClearableNatureNode clearable = treeObj.AddComponent<ClearableNatureNode>();
-                    clearable.Configure(nodeId, NatureNodeKind.Tree);
+                    float treeSize01 = useRealisticTrees
+                        ? Mathf.InverseLerp(6.2f, 10.4f, targetHeight)
+                        : Mathf.InverseLerp(0.84f, 1.38f, scale);
+                    int treeDropCount = ClearableNatureNode.ComputeRewardTierFromNormalizedSize(treeSize01);
+                    clearable.Configure(nodeId, NatureNodeKind.Tree, treeDropCount);
                     _spawnedClearableNodes[nodeId] = treeObj;
                 }
 
@@ -583,7 +587,10 @@ namespace FarmASU.Environment
                         if (rr != null) rr.sharedMaterial = _rockMat;
 
                         ClearableNatureNode clearable = rock.AddComponent<ClearableNatureNode>();
-                        clearable.Configure(rockId, NatureNodeKind.Boulder);
+                        float rockMetric = ((sx + sz) * 0.5f) * 0.70f + sy * 0.30f;
+                        float rockSize01 = Mathf.InverseLerp(0.85f, 1.56f, rockMetric);
+                        int rockDropCount = ClearableNatureNode.ComputeRewardTierFromNormalizedSize(rockSize01);
+                        clearable.Configure(rockId, NatureNodeKind.Boulder, rockDropCount);
                         _spawnedClearableNodes[rockId] = rock;
                     }
                 }
