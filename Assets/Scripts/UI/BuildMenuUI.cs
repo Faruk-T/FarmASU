@@ -2738,10 +2738,23 @@ namespace FarmASU.UI
                 _runtimeTemplatesRoot.SetActive(false);
             }
 
-            // Obtain pipeline-compatible default Lit material once via temporary primitive
-            GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Material baseLitMat = tempCube.GetComponent<Renderer>().sharedMaterial;
-            Destroy(tempCube);
+            // Obtain URP Lit shader directly (GameObject.CreatePrimitive falls back to Built-in Standard in standalone URP builds -> pink/magenta!)
+            Shader urpLitShader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Simple Lit")
+                ?? Shader.Find("Standard");
+            Material baseLitMat = null;
+            bool ownsBaseLitMat = false;
+            if (urpLitShader != null)
+            {
+                baseLitMat = new Material(urpLitShader);
+                ownsBaseLitMat = true;
+            }
+            else
+            {
+                GameObject tempCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                baseLitMat = tempCube.GetComponent<Renderer>().sharedMaterial;
+                Destroy(tempCube);
+            }
 
             List<BuildItemDef> catalogList = _catalog != null ? new List<BuildItemDef>(_catalog) : new List<BuildItemDef>();
 
@@ -2937,6 +2950,11 @@ namespace FarmASU.UI
                 {
                     SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
                 }
+            }
+
+            if (ownsBaseLitMat && baseLitMat != null)
+            {
+                Destroy(baseLitMat);
             }
 
             // Phase 4: Register Hay Day Production Buildings (Yem Değirmeni, Fırın, Mandıra, Şeker Değirmeni) in Build Menu
