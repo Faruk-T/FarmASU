@@ -29,6 +29,30 @@ namespace FarmASU.Farming
             return null;
         }
 
+        /// <summary>
+        /// Finds a crop definition matching either its dedicated SeedItem ID (e.g. "tomato_seed")
+        /// or its harvested crop ItemDefinition ID (e.g. "tomato", "wheat", "barley", "corn", "sugarcane"),
+        /// allowing players to replant harvested crops directly after withdrawing them from the Silo.
+        /// </summary>
+        public CropDefinition FindBySeedOrHarvestItemId(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId) || _crops == null) return null;
+
+            CropDefinition bySeed = FindBySeedId(itemId);
+            if (bySeed != null) return bySeed;
+
+            for (int i = 0; i < _crops.Length; i++)
+            {
+                CropDefinition crop = _crops[i];
+                if (crop != null && crop.HarvestItem != null &&
+                    string.Equals(crop.HarvestItem.Id, itemId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return crop;
+                }
+            }
+            return null;
+        }
+
         public CropDefinition FindByCropId(string cropId)
         {
             if (string.IsNullOrEmpty(cropId) || _crops == null) return null;

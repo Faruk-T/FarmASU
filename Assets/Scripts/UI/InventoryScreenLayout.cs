@@ -1,3 +1,4 @@
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -42,6 +43,7 @@ namespace FarmASU.UI
         };
 
         private static readonly Rect BagSlot = new Rect(630f, 334f, 73f, 69f);
+        private static readonly Rect PageBarRect = new Rect(334f, 603f, 360f, 32f);
 
         public static void Apply(Transform inventoryRoot, int backpackPage = 0)
         {
@@ -73,6 +75,7 @@ namespace FarmASU.UI
             ParkHotbarSlots(frame);
             SetBackpackPage(inventoryRoot, backpackPage);
             BuildArtButtons(frame);
+            BuildPageSwitcherBar(frame);
             LayoutCornerButton(frame, "CloseButton", 36f);
         }
 
@@ -89,6 +92,33 @@ namespace FarmASU.UI
                 Transform second = frame.Find("GridSlot_" + (20 + i).ToString("00"));
                 if (first != null) first.gameObject.SetActive(safePage == 0);
                 if (second != null) second.gameObject.SetActive(safePage == 1);
+            }
+        }
+
+        public static void UpdatePageIndicator(Transform inventoryRoot, int page, int page1OccupiedSlots, int page2OccupiedSlots)
+        {
+            RectTransform frame = FindRect(inventoryRoot, "WindowBackdrop/MainWoodFrame");
+            if (frame == null) frame = inventoryRoot as RectTransform;
+            if (frame == null) return;
+
+            Transform bar = frame.Find("BackpackPageBar");
+            if (bar == null) return;
+
+            Transform lblTr = bar.Find("PageLabel");
+            TextMeshProUGUI label = lblTr != null ? lblTr.GetComponent<TextMeshProUGUI>() : null;
+            if (label == null) return;
+
+            int safePage = page <= 0 ? 0 : 1;
+            int otherOccupied = safePage == 0 ? page2OccupiedSlots : page1OccupiedSlots;
+            int otherPageNum = safePage == 0 ? 2 : 1;
+
+            if (otherOccupied > 0)
+            {
+                label.text = $"Sayfa {safePage + 1} / 2   •   <color=#FFE082>{otherPageNum}. Sayfada {otherOccupied} eşya</color>";
+            }
+            else
+            {
+                label.text = $"Çanta Sayfa {safePage + 1} / 2";
             }
         }
 
@@ -187,6 +217,129 @@ namespace FarmASU.UI
                 InventoryScreenUI screen = frame.GetComponentInParent<InventoryScreenUI>();
                 if (screen != null) screen.ToggleBackpackPage();
             });
+        }
+
+        private static void BuildPageSwitcherBar(RectTransform frame)
+        {
+            Transform existing = frame.Find("BackpackPageBar");
+            RectTransform barRt;
+            if (existing == null)
+            {
+                GameObject barGo = new GameObject("BackpackPageBar", typeof(RectTransform), typeof(Image), typeof(Outline));
+                barGo.transform.SetParent(frame, false);
+                barRt = barGo.GetComponent<RectTransform>();
+
+                Image barBg = barGo.GetComponent<Image>();
+                barBg.color = new Color32(58, 36, 20, 238);
+                barBg.raycastTarget = true;
+
+                Outline border = barGo.GetComponent<Outline>();
+                border.effectColor = new Color32(196, 152, 82, 230);
+                border.effectDistance = new Vector2(1.5f, -1.5f);
+
+                TMP_FontAsset font = FindAnyFont(frame);
+
+                Button prevBtn = CreatePageArrowButton(barGo.transform, "PrevPageBtn", "<", true, font);
+                Button nextBtn = CreatePageArrowButton(barGo.transform, "NextPageBtn", ">", false, font);
+
+                GameObject centerBtnGo = new GameObject("PageLabel", typeof(RectTransform), typeof(TextMeshProUGUI), typeof(Button));
+                centerBtnGo.transform.SetParent(barGo.transform, false);
+                RectTransform lblRt = centerBtnGo.GetComponent<RectTransform>();
+                lblRt.anchorMin = new Vector2(0f, 0f);
+                lblRt.anchorMax = new Vector2(1f, 1f);
+                lblRt.offsetMin = new Vector2(44f, 0f);
+                lblRt.offsetMax = new Vector2(-44f, 0f);
+
+                TextMeshProUGUI tmp = centerBtnGo.GetComponent<TextMeshProUGUI>();
+                if (font != null) tmp.font = font;
+                tmp.text = "Çanta Sayfa 1 / 2";
+                tmp.fontSize = 13.5f;
+                tmp.fontStyle = FontStyles.Bold;
+                tmp.richText = true;
+                tmp.color = new Color32(246, 232, 204, 255);
+                tmp.alignment = TextAlignmentOptions.Center;
+                tmp.textWrappingMode = TextWrappingModes.NoWrap;
+                tmp.overflowMode = TextOverflowModes.Ellipsis;
+                tmp.raycastTarget = true;
+
+                Button centerBtn = centerBtnGo.GetComponent<Button>();
+                centerBtn.targetGraphic = tmp;
+                centerBtn.onClick.AddListener(() =>
+                {
+                    InventoryScreenUI screen = frame.GetComponentInParent<InventoryScreenUI>();
+                    if (screen != null) screen.ToggleBackpackPage();
+                });
+
+                prevBtn.onClick.AddListener(() =>
+                {
+                    InventoryScreenUI screen = frame.GetComponentInParent<InventoryScreenUI>();
+                    if (screen != null) screen.ToggleBackpackPage();
+                });
+
+                nextBtn.onClick.AddListener(() =>
+                {
+                    InventoryScreenUI screen = frame.GetComponentInParent<InventoryScreenUI>();
+                    if (screen != null) screen.ToggleBackpackPage();
+                });
+            }
+            else
+            {
+                barRt = existing as RectTransform;
+            }
+
+            if (barRt != null)
+            {
+                PlaceOnBoard(barRt, PageBarRect);
+                barRt.SetAsLastSibling();
+            }
+        }
+
+        private static Button CreatePageArrowButton(Transform parent, string name, string glyph, bool isLeft, TMP_FontAsset font)
+        {
+            GameObject btnGo = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
+            btnGo.transform.SetParent(parent, false);
+            RectTransform rt = btnGo.GetComponent<RectTransform>();
+            rt.anchorMin = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
+            rt.anchorMax = isLeft ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
+            rt.pivot = isLeft ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f);
+            rt.anchoredPosition = isLeft ? new Vector2(3f, 0f) : new Vector2(-3f, 0f);
+            rt.sizeDelta = new Vector2(36f, -6f);
+
+            Image bg = btnGo.GetComponent<Image>();
+            bg.color = new Color32(126, 82, 42, 255);
+
+            Button btn = btnGo.GetComponent<Button>();
+            btn.targetGraphic = bg;
+
+            GameObject txtGo = new GameObject("Glyph", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(btnGo.transform, false);
+            RectTransform trt = txtGo.GetComponent<RectTransform>();
+            trt.anchorMin = Vector2.zero;
+            trt.anchorMax = Vector2.one;
+            trt.offsetMin = Vector2.zero;
+            trt.offsetMax = Vector2.zero;
+
+            TextMeshProUGUI tmp = txtGo.GetComponent<TextMeshProUGUI>();
+            if (font != null) tmp.font = font;
+            tmp.text = glyph;
+            tmp.fontSize = 16f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.color = new Color32(255, 238, 196, 255);
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.raycastTarget = false;
+
+            return btn;
+        }
+
+        private static TMP_FontAsset FindAnyFont(Transform root)
+        {
+            if (root != null)
+            {
+                TextMeshProUGUI childTmp = root.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (childTmp != null && childTmp.font != null) return childTmp.font;
+            }
+            TextMeshProUGUI anyTmp = Object.FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
+            return anyTmp != null ? anyTmp.font : null;
         }
 
         private static Button EnsureHitButton(RectTransform frame, string name)

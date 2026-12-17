@@ -101,6 +101,10 @@ namespace FarmASU.UI
             {
                 DiscardInspectedItem();
             }
+            else if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.rightArrowKey.wasPressedThisFrame)
+            {
+                ToggleBackpackPage();
+            }
         }
 
         private void OnDestroy()
@@ -310,6 +314,24 @@ namespace FarmASU.UI
         {
             _backpackPage = 1 - _backpackPage;
             InventoryScreenLayout.SetBackpackPage(transform, _backpackPage);
+            RefreshBackpackPageIndicator();
+        }
+
+        private void RefreshBackpackPageIndicator()
+        {
+            if (_inventory == null) return;
+            int page1Used = 0;
+            int page2Used = 0;
+            int count = _inventory.SlotCount;
+            for (int i = 8; i < Mathf.Min(20, count); i++)
+            {
+                if (!_inventory.GetSlot(i).IsEmpty) page1Used++;
+            }
+            for (int i = 20; i < Mathf.Min(32, count); i++)
+            {
+                if (!_inventory.GetSlot(i).IsEmpty) page2Used++;
+            }
+            InventoryScreenLayout.UpdatePageIndicator(transform, _backpackPage, page1Used, page2Used);
         }
 
         public void RequestClose()
@@ -368,6 +390,7 @@ namespace FarmASU.UI
             }
 
             RefreshDetailCards();
+            RefreshBackpackPageIndicator();
         }
 
         private void RefreshTabVisuals()

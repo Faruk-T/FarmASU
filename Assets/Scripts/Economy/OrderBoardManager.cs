@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using FarmASU.Core;
+using FarmASU.Farming.Animals;
 using FarmASU.Inventory;
+using FarmASU.Production;
 using FarmASU.UI;
 using UnityEngine;
 
@@ -49,6 +51,10 @@ namespace FarmASU.Economy
     {
         public const int OrderSlotCount = 6;
         public const float TrashCooldownSeconds = 90f;
+        public const float CompletedOrderCooldownSeconds = 35f;
+        public const float StockRescueCooldownSeconds = 180f;
+        private const float NormalOrderGoldMultiplier = 0.98f;
+        private const float StockRescueGoldMultiplier = 0.78f;
 
         public static OrderBoardManager Instance { get; private set; }
 
@@ -123,6 +129,7 @@ namespace FarmASU.Economy
         private readonly FarmOrderEntry[] _slots = new FarmOrderEntry[OrderSlotCount];
         private int _totalCompletedOrders;
         private int _orderCounter = 1;
+        private float _stockRescueCooldown;
         private bool _initialized;
 
         public int TotalCompletedOrders => _totalCompletedOrders;
@@ -189,6 +196,10 @@ namespace FarmASU.Economy
             if (!_initialized) return;
 
             float dt = Time.deltaTime * Mathf.Max(0.1f, GameTestMode.GrowthSpeedMultiplier);
+            if (_stockRescueCooldown > 0f)
+            {
+                _stockRescueCooldown = Mathf.Max(0f, _stockRescueCooldown - dt);
+            }
             bool anyRefreshed = false;
 
             for (int i = 0; i < _slots.Length; i++)
@@ -235,6 +246,7 @@ namespace FarmASU.Economy
         {
             _initialized = true;
             _totalCompletedOrders = 0;
+            _stockRescueCooldown = 0f;
             for (int i = 0; i < _slots.Length; i++)
             {
                 _slots[i] = GenerateOrderForCurrentLevel(i);
@@ -305,6 +317,49 @@ namespace FarmASU.Economy
             }
 
             OnOrdersChanged?.Invoke();
+        }
+
+        /// <summary>
+        /// Balanced anti-soft-lock lifeline (never spammable):
+        /// Triggers ONLY when ALL active slots on the board are unfulfillable (0 completable orders)
+        /// AND the 180s rescue cooldown has elapsed. Refreshes at most 1 slot with a modest-gold (0.78x)
+        /// order using items the player currently owns, preventing economy deadlocks without enabling easy gold farming.
+        /// </summary>
+        public void EnsureBoardHasPlayableOrders(bool notify = true)
+        {
+            EnsureInitialized();
+            if (GameTestMode.UnlimitedResources) return;
+            if (_stockRescueCooldown > 0.05f) return;
+
+            List<PoolItem> ownedPool = GetCurrentlyOwnedPoolItems();
+            if (ownedPool.Count == 0) return;
+
+            int activeCount = 0;
+            int completableCount = 0;
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                FarmOrderEntry entry = _slots[i];
+                if (entry == null || entry.IsOnCooldown) continue;
+                activeCount++;
+                if (CanFulfillOrder(i)) completableCount++;
+            }
+
+            // Only intervene if the board is genuinely deadlocked (0 completable out of active slots)
+            if (activeCount == 0 || completableCount > 0) return;
+
+            for (int i = 0; i < _slots.Length; i++)
+            {
+                FarmOrderEntry entry = _slots[i];
+                if (entry == null || entry.IsOnCooldown) continue;
+
+                _slots[i] = GenerateOwnedStockOrder(ownedPool);
+                _stockRescueCooldown = StockRescueCooldownSeconds;
+                if (notify)
+                {
+                    OnOrdersChanged?.Invoke();
+                }
+                return;
+            }
         }
 
         public int GetTotalOwnedCount(string itemId)
@@ -408,7 +463,17 @@ namespace FarmASU.Economy
             }
 
             _totalCompletedOrders++;
-            _slots[slotIndex] = GenerateOrderForCurrentLevel(slotIndex);
+            // Put delivered slot on a brief 35s courier cooldown instead of instant infinite-click refills
+            _slots[slotIndex] = new FarmOrderEntry
+            {
+                OrderId = $"delivered_cd_{slotIndex}",
+                CustomerName = "Kurye Yolda...",
+                FlavorNote = "Sipariş teslim edildi, yeni köy talebi yolda.",
+                Requirements = Array.Empty<FarmOrderRequirement>(),
+                RewardGold = 0,
+                RewardXP = 0,
+                CooldownRemainingSeconds = CompletedOrderCooldownSeconds
+            };
 
             string bonusTag = goldMult > 1.02f ? " ★Bonus!" : "";
             ToastNotificationUI.Show(
@@ -484,13 +549,38 @@ namespace FarmASU.Economy
         private FarmOrderEntry GenerateOrderForCurrentLevel(int slotHint)
         {
             int level = FarmProgressionManager.Instance != null ? FarmProgressionManager.Instance.Level : 1;
+
+            bool hasCoop = ChickenCoopController.ActiveCoops.Count > 0;
+            bool hasBarn = AnimalBarnController.ActiveBarns.Count > 0;
+            bool hasAnyMachine = FindAnyObjectByType<ProductionMachine>(FindObjectsInactive.Exclude) != null;
+
             List<PoolItem> eligible = new List<PoolItem>();
+            List<PoolItem> aspirational = new List<PoolItem>();
+
             for (int i = 0; i < OrderItemPool.Length; i++)
             {
-                if (OrderItemPool[i].UnlockLevel <= level)
+                PoolItem p = OrderItemPool[i];
+                if (p.UnlockLevel > level) continue;
+
+                bool needsMissingFacility =
+                    (RequiresCoopEggs(p.ItemId) && !hasCoop && GetTotalOwnedCount(p.ItemId) <= 0) ||
+                    (RequiresBarnAnimals(p.ItemId) && !hasBarn && GetTotalOwnedCount(p.ItemId) <= 0) ||
+                    (RequiresProductionMachine(p.ItemId) && !hasAnyMachine && GetTotalOwnedCount(p.ItemId) <= 0);
+
+                if (needsMissingFacility)
                 {
-                    eligible.Add(OrderItemPool[i]);
+                    aspirational.Add(p);
                 }
+                else
+                {
+                    eligible.Add(p);
+                }
+            }
+
+            // Occasionally include 1 aspirational item (22% chance) to motivate building new coops/barns/machines
+            if (aspirational.Count > 0 && UnityEngine.Random.value < 0.22f)
+            {
+                eligible.Add(aspirational[UnityEngine.Random.Range(0, aspirational.Count)]);
             }
 
             if (eligible.Count == 0)
@@ -531,8 +621,56 @@ namespace FarmASU.Economy
                 totalBaseValue += item.BaseValue * qty;
             }
 
-            int rewardGold = Mathf.Max(20, Mathf.RoundToInt(totalBaseValue * 1.35f));
-            int rewardXP = Mathf.Max(8, Mathf.RoundToInt(totalBaseValue * 0.25f) + (reqs.Length * 4));
+            return BuildOrderEntry(reqs, totalBaseValue, NormalOrderGoldMultiplier);
+        }
+
+        private List<PoolItem> GetCurrentlyOwnedPoolItems()
+        {
+            List<PoolItem> owned = new List<PoolItem>();
+            for (int i = 0; i < OrderItemPool.Length; i++)
+            {
+                if (GetTotalOwnedCount(OrderItemPool[i].ItemId) >= 1)
+                {
+                    owned.Add(OrderItemPool[i]);
+                }
+            }
+            return owned;
+        }
+
+        private FarmOrderEntry GenerateOwnedStockOrder(List<PoolItem> ownedPool)
+        {
+            int maxKinds = Mathf.Min(ownedPool.Count, UnityEngine.Random.Range(1, 3));
+            List<PoolItem> bag = new List<PoolItem>(ownedPool);
+            List<PoolItem> picked = new List<PoolItem>(maxKinds);
+
+            for (int i = 0; i < maxKinds && bag.Count > 0; i++)
+            {
+                int idx = UnityEngine.Random.Range(0, bag.Count);
+                picked.Add(bag[idx]);
+                bag.RemoveAt(idx);
+            }
+
+            FarmOrderRequirement[] reqs = new FarmOrderRequirement[picked.Count];
+            int totalBaseValue = 0;
+            for (int i = 0; i < picked.Count; i++)
+            {
+                PoolItem item = picked[i];
+                int have = Mathf.Max(1, GetTotalOwnedCount(item.ItemId));
+                int maxAsk = Mathf.Min(item.MaxQty, have);
+                int minAsk = Mathf.Min(item.MinQty, maxAsk);
+                int qty = UnityEngine.Random.Range(minAsk, maxAsk + 1);
+
+                reqs[i] = new FarmOrderRequirement(item.ItemId, item.DisplayName, qty);
+                totalBaseValue += item.BaseValue * qty;
+            }
+
+            return BuildOrderEntry(reqs, totalBaseValue, StockRescueGoldMultiplier);
+        }
+
+        private FarmOrderEntry BuildOrderEntry(FarmOrderRequirement[] reqs, int totalBaseValue, float goldMultiplier)
+        {
+            int rewardGold = Mathf.Max(15, Mathf.RoundToInt(totalBaseValue * goldMultiplier));
+            int rewardXP = Mathf.Max(8, Mathf.RoundToInt(totalBaseValue * 0.22f) + (reqs.Length * 4));
 
             var cust = VillageCustomers[UnityEngine.Random.Range(0, VillageCustomers.Length)];
             return new FarmOrderEntry
@@ -545,6 +683,23 @@ namespace FarmASU.Economy
                 RewardXP = rewardXP,
                 CooldownRemainingSeconds = 0f
             };
+        }
+
+        private static bool RequiresCoopEggs(string id)
+        {
+            return id == "egg" || id == "cornbread" || id == "apple_pie" || id == "cookie";
+        }
+
+        private static bool RequiresBarnAnimals(string id)
+        {
+            return id == "cow_milk" || id == "cream" || id == "butter" || id == "cheese" || id == "wool";
+        }
+
+        private static bool RequiresProductionMachine(string id)
+        {
+            return id == "bread" || id == "cornbread" || id == "apple_pie" || id == "cookie"
+                || id == "cream" || id == "butter" || id == "cheese"
+                || id == "brown_sugar" || id == "white_sugar" || id == "cherry_jam" || id == "syrup";
         }
     }
 }

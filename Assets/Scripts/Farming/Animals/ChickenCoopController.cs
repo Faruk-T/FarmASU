@@ -37,9 +37,12 @@ namespace FarmASU.Farming.Animals
                 int pct = Mathf.RoundToInt((_kind == CoopSupplyKind.Feed ? _coop.FeedLevel : _coop.WaterLevel) * 100f);
                 if (_kind == CoopSupplyKind.Feed)
                 {
+                    int feedOwned = GetOwnedChickenFeedCount();
                     return pct <= 0
-                        ? "Kümes Yemliği — YEM BİTTİ! Yem Doldur"
-                        : (pct >= 98 ? $"Kümes Yemliği — Dolu (%{pct})" : $"Kümes Yemliği — Yem Doldur (%{pct})");
+                        ? $"Kümes Yemliği — YEM BİTTİ! Doldur (Tavuk Yemi: {feedOwned})"
+                        : (pct >= 98
+                            ? $"Kümes Yemliği — Dolu (%{pct})"
+                            : $"Kümes Yemliği — Yem Doldur (%{pct} • Tavuk Yemi: {feedOwned})");
                 }
 
                 return pct <= 0
@@ -61,6 +64,16 @@ namespace FarmASU.Farming.Animals
             {
                 _coop.TryRefillWater();
             }
+        }
+
+        private static int GetOwnedChickenFeedCount()
+        {
+            int count = 0;
+            InventoryController inv = FindAnyObjectByType<InventoryController>(FindObjectsInactive.Include);
+            if (inv != null) count += inv.CountItem("feed_chicken");
+            FarmStorageManager storage = FarmStorageManager.Instance;
+            if (storage != null) count += storage.GetItemCount(FarmStorageKind.Barn, "feed_chicken");
+            return count;
         }
     }
 
@@ -526,39 +539,29 @@ namespace FarmASU.Farming.Animals
             bool consumed = GameTestMode.UnlimitedResources;
             if (!consumed)
             {
-                InventoryController inv = FindAnyObjectByType<InventoryController>();
+                InventoryController inv = FindAnyObjectByType<InventoryController>(FindObjectsInactive.Include);
                 FarmStorageManager storage = FarmStorageManager.EnsureInstance();
-                string[] acceptedFeedIds = { "feed_chicken", "wheat", "corn", "barley" };
-                for (int i = 0; i < acceptedFeedIds.Length; i++)
+
+                // Strictly require actual Chicken Feed ("feed_chicken") — never silently consume raw Wheat/Corn/Barley!
+                if (inv != null && inv.RemoveItem("feed_chicken", 1))
                 {
-                    string id = acceptedFeedIds[i];
-                    if (inv != null && inv.RemoveItem(id, 1))
-                    {
-                        consumed = true;
-                        break;
-                    }
-                    if (storage != null)
-                    {
-                        // feed_chicken is stored in Barn; raw crops (wheat/corn/barley) are stored in Silo!
-                        if (storage.TryWithdraw(FarmStorageKind.Barn, id, 1) > 0 ||
-                            storage.TryWithdraw(FarmStorageKind.Silo, id, 1) > 0)
-                        {
-                            consumed = true;
-                            break;
-                        }
-                    }
+                    consumed = true;
+                }
+                else if (storage != null && storage.TryWithdraw(FarmStorageKind.Barn, "feed_chicken", 1) > 0)
+                {
+                    consumed = true;
                 }
             }
 
             if (!consumed)
             {
-                ToastNotificationUI.Show("Yem doldurmak için Tavuk Yemi (veya Buğday/Mısır) gerekli!", ToastType.Warning);
+                ToastNotificationUI.Show("Tavukları beslemek için Tavuk Yemi gerekli! Yem Değirmeni'nde üretebilirsin.", ToastType.Warning);
                 return false;
             }
 
             _feedLevel = 1.0f;
             RefreshSupplyAndEggVisuals();
-            ToastNotificationUI.Show("Kümes yemliği dolduruldu (%100)!", ToastType.Success);
+            ToastNotificationUI.Show("Kümes yemliği Tavuk Yemi ile dolduruldu (%100)!", ToastType.Success);
             return true;
         }
 
