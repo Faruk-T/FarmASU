@@ -226,6 +226,7 @@ namespace FarmASU.Editor
             GameObject root = new GameObject("FarmSoilPlot");
 
             BoxCollider col = root.AddComponent<BoxCollider>();
+            col.isTrigger = true;
             col.center = new Vector3(0f, 0.10f, 0f);
             col.size = new Vector3(1.50f, 0.24f, 1.50f);
 
