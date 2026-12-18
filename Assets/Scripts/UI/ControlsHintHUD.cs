@@ -185,7 +185,7 @@ namespace FarmASU.UI
             {
                 ToggleInventoryAction();
             }
-            else if (!buildOpen && (!anyModalOpen || journalOpen) && kb.cKey.wasPressedThisFrame)
+            else if (!buildOpen && (!anyModalOpen || journalOpen) && (kb.cKey.wasPressedThisFrame || kb.jKey.wasPressedThisFrame))
             {
                 ToggleCraftingAction();
             }
@@ -356,6 +356,13 @@ namespace FarmASU.UI
             cb.pressedColor = new Color32(215, 204, 184, 255);
             cb.fadeDuration = 0.08f;
             btn.colors = cb;
+
+            if (btn.GetComponent<Shadow>() == null)
+            {
+                Shadow sh = btn.gameObject.AddComponent<Shadow>();
+                sh.effectColor = new Color32(10, 6, 2, 165);
+                sh.effectDistance = new Vector2(0f, -3f);
+            }
 
             appliedImage = img;
             return true;

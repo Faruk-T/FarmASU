@@ -52,11 +52,24 @@ namespace FarmASU.Inventory
         [Min(0)]
         [SerializeField] private int _sellPrice = 0;
 
+        [System.NonSerialized] private Sprite _runtimeFallbackIcon;
+
         public string Id => _id;
         public string DisplayName => string.IsNullOrEmpty(_displayName) ? _id : _displayName;
         public ItemCategory Category => _category;
         public string Description => _description;
-        public Sprite Icon => _icon;
+        public Sprite Icon
+        {
+            get
+            {
+                if (_icon != null) return _icon;
+                if (_runtimeFallbackIcon == null)
+                {
+                    _runtimeFallbackIcon = ItemIconFallbackRegistry.Resolve(_id, _category);
+                }
+                return _runtimeFallbackIcon;
+            }
+        }
         public GameObject HeldPrefab => _heldPrefab;
         public int MaxStack => Mathf.Max(1, _maxStack);
         public int SellPrice => Mathf.Max(0, _sellPrice);
