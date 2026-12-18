@@ -77,13 +77,26 @@ namespace FarmASU.UI
         private static void ResetStatics()
         {
             Instance = null;
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void AutoBootstrap()
         {
-            Scene active = SceneManager.GetActiveScene();
-            if (active.name.IndexOf("MainMenu", System.StringComparison.OrdinalIgnoreCase) >= 0) return;
+            // Always listen for scene transitions because Play Mode starts in MainMenu before loading MainScene!
+            SceneManager.sceneLoaded -= HandleSceneLoaded;
+            SceneManager.sceneLoaded += HandleSceneLoaded;
+            TryAttachToScene(SceneManager.GetActiveScene());
+        }
+
+        private static void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
+        {
+            TryAttachToScene(scene);
+        }
+
+        private static void TryAttachToScene(Scene scene)
+        {
+            if (scene.name.IndexOf("MainMenu", System.StringComparison.OrdinalIgnoreCase) >= 0) return;
             EnsureInstance();
         }
 
@@ -111,8 +124,9 @@ namespace FarmASU.UI
             }
             Instance = this;
 
-            _unlitTransparentShader = Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Sprites/Default")
+            // Sprites/Default is guaranteed always-included, unlit, and alpha-blended in URP without stripped variants.
+            _unlitTransparentShader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
                 ?? Shader.Find("Unlit/Color");
 
             BuildDirectionalArrow();
@@ -181,6 +195,7 @@ namespace FarmASU.UI
             GameObject meshGo = new GameObject("ChevronMesh");
             meshGo.transform.SetParent(_arrowRoot.transform, false);
             _arrowMeshTransform = meshGo.transform;
+            _arrowMeshTransform.localScale = Vector3.one * 1.35f;
 
             _arrowMesh = CreateChevronArrowMesh();
             MeshFilter mf = meshGo.AddComponent<MeshFilter>();
@@ -191,7 +206,11 @@ namespace FarmASU.UI
             mr.receiveShadows = false;
             mr.lightProbeUsage = LightProbeUsage.Off;
 
-            _arrowMat = CreateTransparentUnlitMaterial(new Color(1.0f, 0.80f, 0.16f, 0.94f));
+            Shader arrowShader = Shader.Find("Universal Render Pipeline/Unlit") ?? _unlitTransparentShader;
+            _arrowMat = new Material(arrowShader);
+            Color gold = new Color(1.0f, 0.84f, 0.14f, 1.0f);
+            if (_arrowMat.HasProperty("_BaseColor")) _arrowMat.SetColor("_BaseColor", gold);
+            if (_arrowMat.HasProperty("_Color")) _arrowMat.SetColor("_Color", gold);
             mr.sharedMaterial = _arrowMat;
 
             _arrowRoot.SetActive(false);
@@ -298,6 +317,8 @@ namespace FarmASU.UI
             _zoneBorder.receiveShadows = false;
             _zoneBorderMat = CreateTransparentUnlitMaterial(new Color(0.20f, 0.92f, 0.42f, 0.88f));
             _zoneBorder.sharedMaterial = _zoneBorderMat;
+            _zoneBorder.startColor = new Color(0.20f, 0.95f, 0.42f, 0.90f);
+            _zoneBorder.endColor = new Color(0.20f, 0.95f, 0.42f, 0.90f);
 
             GameObject fillGo = GameObject.CreatePrimitive(PrimitiveType.Quad);
             fillGo.name = "GreenFillQuad";
@@ -342,6 +363,12 @@ namespace FarmASU.UI
 
             SetMaterialAlpha(_zoneBorderMat, borderAlpha);
             SetMaterialAlpha(_zoneFillMat, fillAlpha);
+            if (_zoneBorder != null)
+            {
+                Color bc = new Color(0.20f, 0.95f, 0.42f, borderAlpha);
+                _zoneBorder.startColor = bc;
+                _zoneBorder.endColor = bc;
+            }
 
             float groundY = SoilPlotPlacer.SampleGroundHeight(_zoneCenter).y;
             float y = groundY + 0.08f;

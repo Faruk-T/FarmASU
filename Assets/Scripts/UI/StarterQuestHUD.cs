@@ -454,10 +454,15 @@ namespace FarmASU.UI
                 : info.Description + countSuffix;
             int rowCount = RebuildInlineDescriptionWithKeycaps(descBody);
 
+            if (_descLinesContainer != null)
+            {
+                _descLinesContainer.sizeDelta = new Vector2(-36f, Mathf.Max(68f, rowCount * 30f));
+            }
+
             if (_rootRect != null)
             {
-                float cardHeight = 248f + Mathf.Max(0, rowCount - 1) * 28f;
-                _rootRect.sizeDelta = new Vector2(444f, cardHeight);
+                float cardHeight = 252f + Mathf.Max(0, rowCount - 1) * 30f;
+                _rootRect.sizeDelta = new Vector2(476f, cardHeight);
             }
 
             if (_rewardGoldText != null)
@@ -495,7 +500,7 @@ namespace FarmASU.UI
 
             if (string.IsNullOrEmpty(rawDescription)) return 1;
 
-            const float maxLineWidth = 372f;
+            const float maxLineWidth = 404f;
             const float fontSize = 16.5f;
             const float keycapSize = 27f;
             const float tokenGap = 4.5f;

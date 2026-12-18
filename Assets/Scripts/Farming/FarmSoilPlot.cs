@@ -180,6 +180,11 @@ namespace FarmASU.Farming
                 else
                 {
                     c.isTrigger = true;
+                    if (c is BoxCollider bc && bc.gameObject == gameObject && bc.size.y < 0.45f)
+                    {
+                        bc.size = new Vector3(bc.size.x, 0.52f, bc.size.z);
+                        bc.center = new Vector3(bc.center.x, 0.24f, bc.center.z);
+                    }
                 }
             }
         }

@@ -222,6 +222,12 @@ namespace FarmASU.Player
             yield return null;
             yield return null;
             AlignVisualFeetNow();
+            // Re-check once after initial idle blend settles
+            yield return new WaitForSeconds(0.65f);
+            if (!_isInVehicle && _characterController != null && _characterController.isGrounded && _currentSpeed < 0.05f)
+            {
+                AlignVisualFeetNow();
+            }
         }
 
         private void AlignVisualFeetNow()
@@ -229,67 +235,79 @@ namespace FarmASU.Player
             if (_characterController == null) return;
 
             Transform visual = _animator != null ? _animator.transform : null;
-            SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>(false);
-            if (skins == null || skins.Length == 0) return;
+            if (visual == null)
+            {
+                SkinnedMeshRenderer firstSkin = GetComponentInChildren<SkinnedMeshRenderer>(false);
+                if (firstSkin != null) visual = firstSkin.transform;
+            }
+            if (visual == null) return;
+
+            while (visual.parent != null && visual.parent != transform)
+            {
+                visual = visual.parent;
+            }
 
             // Compute exact physical bottom of the CharacterController (including skinWidth = 0.08m!)
-            // so the character's boots sit ~1.5cm firmly planted on grass/soil with zero floating gap.
+            // so the character's boots rest firmly on grass/soil with zero floating gap.
             float controllerBottomY = transform.position.y
                 + _characterController.center.y
                 - (_characterController.height * 0.5f)
                 - _characterController.skinWidth;
 
-            // Prefer actual baked vertices of the body mesh (Unity's cached SkinnedMeshRenderer.bounds
-            // can overshoot downward by 0.25-0.45m on Blender/Mixamo rigs and lift the character into mid-air!).
             float minY = float.PositiveInfinity;
-            Mesh baked = new Mesh();
-            for (int i = 0; i < skins.Length; i++)
-            {
-                SkinnedMeshRenderer smr = skins[i];
-                if (smr == null || smr.sharedMesh == null) continue;
-                string n = smr.name;
-                if (n.IndexOf("FP_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    n.IndexOf("Arm", System.StringComparison.OrdinalIgnoreCase) >= 0 && skins.Length > 1 ||
-                    n.IndexOf("Tool", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    continue;
-                }
+            float scaleY = Mathf.Max(0.25f, transform.lossyScale.y);
 
-                smr.BakeMesh(baked, true);
-                Vector3[] verts = baked.vertices;
-                for (int v = 0; v < verts.Length; v++)
+            // 1. Prefer live Humanoid toe/foot bone positions (always works even when FBX isReadable == 0
+            //    and never gets fooled by Blender/Mixamo cached SkinnedMeshRenderer AABB overshoot!).
+            if (_animator != null && _animator.isHuman)
+            {
+                Transform lToe = _animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                Transform rToe = _animator.GetBoneTransform(HumanBodyBones.RightToes);
+                if (lToe != null) minY = Mathf.Min(minY, lToe.position.y - 0.028f * scaleY);
+                if (rToe != null) minY = Mathf.Min(minY, rToe.position.y - 0.028f * scaleY);
+
+                if (float.IsPositiveInfinity(minY))
                 {
-                    // BakeMesh(true) already applies scale into vertices; transform with rotation + position
-                    Vector3 wp = smr.transform.position + (smr.transform.rotation * verts[v]);
-                    if (wp.y < minY) minY = wp.y;
+                    Transform lFoot = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    Transform rFoot = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                    if (lFoot != null) minY = Mathf.Min(minY, lFoot.position.y - 0.095f * scaleY);
+                    if (rFoot != null) minY = Mathf.Min(minY, rFoot.position.y - 0.095f * scaleY);
                 }
             }
-            Destroy(baked);
 
-            // Fallback to Humanoid toe/foot bones if body mesh had no readable vertices
-            if (float.IsPositiveInfinity(minY) && _animator != null && _animator.isHuman)
+            // 2. Fallback to baked vertices only when mesh is readable
+            if (float.IsPositiveInfinity(minY))
             {
-                Transform lToe = _animator.GetBoneTransform(HumanBodyBones.LeftToes) ?? _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
-                Transform rToe = _animator.GetBoneTransform(HumanBodyBones.RightToes) ?? _animator.GetBoneTransform(HumanBodyBones.RightFoot);
-                if (lToe != null) minY = Mathf.Min(minY, lToe.position.y - 0.03f);
-                if (rToe != null) minY = Mathf.Min(minY, rToe.position.y - 0.03f);
+                SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>(false);
+                Mesh baked = null;
+                for (int i = 0; i < skins.Length; i++)
+                {
+                    SkinnedMeshRenderer smr = skins[i];
+                    if (smr == null || smr.sharedMesh == null || !smr.sharedMesh.isReadable) continue;
+                    string n = smr.name;
+                    if (n.IndexOf("FP_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Tool", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+                    if (baked == null) baked = new Mesh();
+                    smr.BakeMesh(baked, true);
+                    Vector3[] verts = baked.vertices;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 wp = smr.transform.position + (smr.transform.rotation * verts[v]);
+                        if (wp.y < minY) minY = wp.y;
+                    }
+                }
+                if (baked != null) Destroy(baked);
             }
 
             if (float.IsPositiveInfinity(minY)) return;
 
-            // Seat boots 1.5cm into soft ground/grass so feet always look firmly planted
-            float desiredBottomY = controllerBottomY - 0.015f;
+            // Seat boots 2cm into soft ground/grass so feet always look firmly planted
+            float desiredBottomY = controllerBottomY - 0.02f * scaleY;
             float gap = Mathf.Clamp(minY - desiredBottomY, -0.35f, 1.10f);
             if (Mathf.Abs(gap) < 0.005f) return;
-
-            if (visual == null)
-            {
-                visual = skins[0].transform;
-            }
-            while (visual.parent != null && visual.parent != transform)
-            {
-                visual = visual.parent;
-            }
 
             visual.position -= new Vector3(0f, gap, 0f);
         }
