@@ -22,7 +22,11 @@ namespace FarmASU.Farming
     /// </summary>
     public class WorldStationInteractable : MonoBehaviour, IInteractable
     {
+        private const float MerchantMaxInteractDistance = 1.65f;
+
         [SerializeField] private WorldStationKind _stationKind = WorldStationKind.MerchantShop;
+        private BoxCollider _solidBoundsCollider;
+        private bool _isLegacySignpost;
 
         public WorldStationKind StationKind => _stationKind;
 
@@ -62,9 +66,34 @@ namespace FarmASU.Farming
             _stationKind = kind;
         }
 
+        private void Awake()
+        {
+            if (_stationKind == WorldStationKind.MerchantShop)
+            {
+                _isLegacySignpost = string.Equals(gameObject.name, "Pointer", System.StringComparison.OrdinalIgnoreCase);
+
+                // Shrink oversized trigger collider so "Tüccar Mağazası" never steals crosshair focus while hoeing nearby soil plots!
+                BoxCollider[] cols = GetComponents<BoxCollider>();
+                for (int i = 0; i < cols.Length; i++)
+                {
+                    if (cols[i] == null) continue;
+                    if (!cols[i].isTrigger)
+                    {
+                        _solidBoundsCollider = cols[i];
+                    }
+                    else if (cols[i].size.x > 3.2f || cols[i].size.z > 3.2f)
+                    {
+                        cols[i].size = new Vector3(2.8f, 2.5f, 2.3f);
+                        cols[i].center = new Vector3(0f, 1.25f, 0.75f);
+                    }
+                }
+            }
+        }
+
         private void Start()
         {
             if (_stationKind == WorldStationKind.MerchantShop &&
+                !_isLegacySignpost &&
                 !gameObject.name.StartsWith("BuildGhost_"))
             {
                 MerchantShopkeeperAnimator.EnsureAttachedToShop(gameObject);
@@ -73,8 +102,40 @@ namespace FarmASU.Farming
 
         public bool CanInteract(GameObject interactor)
         {
-            return _stationKind != WorldStationKind.SleepHouse &&
-                   _stationKind != WorldStationKind.CraftingTable;
+            if (_stationKind == WorldStationKind.SleepHouse ||
+                _stationKind == WorldStationKind.CraftingTable)
+            {
+                return false;
+            }
+
+            if (_stationKind == WorldStationKind.MerchantShop)
+            {
+                if (_isLegacySignpost) return false;
+                if (interactor != null)
+                {
+                    Vector3 p = interactor.transform.position;
+                    Vector3 refPt = _solidBoundsCollider != null
+                        ? _solidBoundsCollider.ClosestPoint(p)
+                        : transform.position;
+                    Vector2 d = new Vector2(p.x - refPt.x, p.z - refPt.z);
+                    if (d.sqrMagnitude > MerchantMaxInteractDistance * MerchantMaxInteractDistance)
+                    {
+                        return false;
+                    }
+
+                    // Also ensure player is roughly facing toward the shop (never trigger when turned toward nearby soil plots!)
+                    Vector3 center = _solidBoundsCollider != null ? _solidBoundsCollider.bounds.center : transform.position;
+                    Vector2 toCenter = new Vector2(center.x - p.x, center.z - p.z);
+                    Vector2 fwd = new Vector2(interactor.transform.forward.x, interactor.transform.forward.z);
+                    if (toCenter.sqrMagnitude > 0.01f && fwd.sqrMagnitude > 0.01f &&
+                        Vector2.Dot(fwd.normalized, toCenter.normalized) < 0.15f)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         public void Interact(GameObject interactor)

@@ -15,12 +15,14 @@ namespace FarmASU.Environment
     public class FestivalMarketStallInteractable : MonoBehaviour, IInteractable
     {
         public string StallTitle { get; private set; } = "Festival Pazarı";
+        public int StallIndex { get; private set; }
 
-        public string InteractionPrompt => $"{StallTitle} — İndirimli Alışveriş Yap";
+        public string InteractionPrompt => $"{StallTitle} — %45'e Varan İndirim!";
 
-        public void Configure(string stallTitle)
+        public void Configure(string stallTitle, int stallIndex = 0)
         {
             StallTitle = string.IsNullOrEmpty(stallTitle) ? "Festival Pazarı" : stallTitle;
+            StallIndex = Mathf.Clamp(stallIndex, 0, 2);
         }
 
         public bool CanInteract(GameObject interactor)
@@ -32,11 +34,13 @@ namespace FarmASU.Environment
         {
             if (!FestivalMarketAreaController.IsMarketOpen) return;
             FestivalMarketShopUI ui = FestivalMarketShopUI.EnsureCreated();
-            if (ui != null && UIManager.Instance != null)
+            if (ui == null) return;
+            ui.SetActiveStall(StallIndex, StallTitle);
+            if (UIManager.Instance != null)
             {
                 UIManager.Instance.OpenModal(ui);
             }
-            else if (ui != null)
+            else
             {
                 ui.Open();
             }
@@ -302,7 +306,7 @@ namespace FarmASU.Environment
                 new Color32(184, 52, 42, 255), new Color32(238, 202, 114, 255));
 
             BuildStall(_bazaarRoot.transform, "Stall_Center", new Vector3(0f, 0f, 4.0f), 0f,
-                "Festival Ana Tezgahı", 1, darkWood, warmWood, crateWood, emeraldFabric, creamFabric, glowWarmGold,
+                "Fırın, Bal & Peynir Tezgahı", 1, darkWood, warmWood, crateWood, emeraldFabric, creamFabric, glowWarmGold,
                 new Color32(38, 128, 86, 255), new Color32(248, 212, 122, 255));
 
             BuildStall(_bazaarRoot.transform, "Stall_Materials", new Vector3(5.2f, 0f, 2.2f), -26f,
@@ -513,7 +517,7 @@ namespace FarmASU.Environment
             trig.size = new Vector3(4.2f, 2.6f, 3.0f);
 
             FestivalMarketStallInteractable interact = triggerGo.AddComponent<FestivalMarketStallInteractable>();
-            interact.Configure(stallLabel);
+            interact.Configure(stallLabel, themeIndex);
         }
 
         private void PopulateStallGoods(Transform stall, int themeIndex, Material crateWood, Material darkWood, Material glowGold)
