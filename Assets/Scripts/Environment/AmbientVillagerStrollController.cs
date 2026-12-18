@@ -314,6 +314,8 @@ namespace FarmASU.Environment
         private string[] _lines;
         private int _cursor;
 
+        public string VillagerName => _villagerName;
+
         public void Configure(string villagerName, string[] lines)
         {
             _villagerName = string.IsNullOrEmpty(villagerName) ? "Köylü" : villagerName;

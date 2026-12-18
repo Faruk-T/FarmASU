@@ -88,32 +88,32 @@ namespace FarmASU.Core
         private static readonly StarterQuestInfo[] Steps =
         {
             // Chapter 1 (Sv.1 — Miras Çiftlik)
-            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        1, "MİRAS ÇİFTLİK",  1, "İlk Ekim",            "Çapa [1] ile çapala, Buğday Tohumu [4] ek",            1,  15,  8),
-            new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         1, "MİRAS ÇİFTLİK",  1, "Can Suyu",            "Sulama Matarası [2] ile buğdayını sula",               1,  15,  8),
-            new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       1, "MİRAS ÇİFTLİK",  1, "İlk Hasat",           "Olgunlaşan buğdayı Orak [3] ile biç",                  1,  30, 12),
-            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] menüsünden 2 Bahçe Çiti veya Kapı koy",            2,  40, 12),
-            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Tüccar Ziyareti",     "Tüccarda [E] tohum/balta al veya mahsul sat",          1,  50, 14),
-            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Sipariş Panosundan [E] 1 sipariş teslim et",           1,  75, 16),
+            new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        1, "MİRAS ÇİFTLİK",  1, "İlk Ekim",            "Toprağa yaklaşıp [1] Çapa ile [E] basılı tut, sonra [4] Buğday Tohumu ek",          1,  15,  8),
+            new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         1, "MİRAS ÇİFTLİK",  1, "Can Suyu",            "[2] Sulama Matarasını seç, ektiğin toprağa [E] basılı tutup sula",                  1,  15,  8),
+            new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       1, "MİRAS ÇİFTLİK",  1, "İlk Hasat",           "Buğday olgunlaşınca [3] Orak seç, [E] basılı tutup biç",                            1,  30, 12),
+            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] → ÇİTLER sekmesinden 2 Bahçe Çiti/Kapı seç, yeşil çizgili alana [Sol Tık] koy", 2,  40, 12),
+            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Tüccar Ziyareti",     "Altın oku takip et, Tüccar tezgahında [E] basıp tohum al veya mahsul sat",          1,  50, 14),
+            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Ok yönündeki Sipariş Panosuna [E] bas ve 1 siparişi teslim et",                     1,  75, 16),
 
             // Chapter 2 (Sv.2 — Köy Fırını & Balta)
-            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] Yapılar'dan Fırın inşa et",                        1, 110, 22),
-            new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırında [E] Ekmek pişir ve hazır olunca topla",        1,  85, 22),
-            new StarterQuestInfo(StarterQuestStep.ExpandOrCompost,        2, "KÖY FIRINI",     2, "Arazi & Doğa",        "Satılık Arazi aç, ağaç kes veya Gübre Varili kur",     1, 110, 26),
+            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] → YAPILAR sekmesinden Fırın seç, yeşil önerilen alana [Sol Tık] inşa et",       1, 110, 22),
+            new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırına yaklaşıp [E] bas, Ekmek pişir ve hazır olunca [E] ile topla",                1,  85, 22),
+            new StarterQuestInfo(StarterQuestStep.ExpandOrCompost,        2, "KÖY FIRINI",     2, "Arazi & Doğa",        "Kırmızı sınırdan [E] arazi aç, ağaç kes veya [B] → TARLA'dan Gübre Varili kur",     1, 110, 26),
 
             // Chapter 3 (Sv.3 — Kümes & Yem Değirmeni)
-            new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni",       "[B] Yapılar'dan Yem Değirmeni inşa et",                1, 130, 28),
-            new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi",        "[B] Hayvanlar'dan Tavuk Kümesi inşa et",               1, 150, 30),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] Hayvanlar'dan 1 Tavuk yerleştir",                  1,  90, 26),
-            new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Kümes yem/suyunu doldur, Folluktan [E] Yumurta al",    1, 120, 34),
+            new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni",       "[B] → YAPILAR sekmesinden Yem Değirmeni seç, yeşil alana inşa et",                  1, 130, 28),
+            new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi",        "[B] → HAYVANLAR sekmesinden Tavuk Kümesi seç, yeşil alana inşa et",                 1, 150, 30),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanındaki yeşil alana koy",        1,  90, 26),
+            new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Kümeste yem/suyu doldur, Folluktan [E] ile Yumurta topla",                          1, 120, 34),
 
             // Chapter 4 (Sv.4 — Büyük Ahır & Süt)
-            new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "[B] Hayvanlar'dan 6 bölmeli Hayvan Ahırı kur",         1, 220, 45),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] Hayvanlar'dan 1 İnek yerleştir. Otlar, sütü dolunca ahıra girer.",1, 160, 45),
-            new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "[B] Tarla'dan Fıskiye kur veya İnek sütü sağ",         1, 180, 50),
+            new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "[B] → HAYVANLAR sekmesinden 6 bölmeli Hayvan Ahırı seç, yeşil alana kur",           1, 220, 45),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] → HAYVANLAR sekmesinden 1 İnek seç, ahırın yanındaki yeşil alana koy",          1, 160, 45),
+            new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "[B] → TARLA'dan Fıskiye kur veya ahırdaki İneğe [E] basıp süt sağ",                 1, 180, 50),
 
             // Chapter 5 (Sv.5 — Mandıra & Şeker Değirmeni)
-            new StarterQuestInfo(StarterQuestStep.BuildDairy,             5, "MANDIRA & ŞEKER",5, "Mandıra İnşa Et",     "[B] Yapılar'dan Mandıra kur (Krema & Tereyağı)",       1, 240, 65),
-            new StarterQuestInfo(StarterQuestStep.BuildSugarMill,         5, "MANDIRA & ŞEKER",5, "Şeker Değirmeni",     "[B] Yapılar'dan Şeker Değirmeni kur (Vadi Ustası!)",   1, 350, 95)
+            new StarterQuestInfo(StarterQuestStep.BuildDairy,             5, "MANDIRA & ŞEKER",5, "Mandıra İnşa Et",     "[B] → YAPILAR sekmesinden Mandıra seç, yeşil alana kur (Krema & Tereyağı)",         1, 240, 65),
+            new StarterQuestInfo(StarterQuestStep.BuildSugarMill,         5, "MANDIRA & ŞEKER",5, "Şeker Değirmeni",     "[B] → YAPILAR sekmesinden Şeker Değirmeni seç, yeşil alana kur (Vadi Ustası!)",     1, 350, 95)
         };
 
         private int _currentStepIndex = 0;
@@ -341,7 +341,7 @@ namespace FarmASU.Core
             if (IsAllCompleted)
             {
                 ToastNotificationUI.Show(
-                    $"Tebrikler! Vadinin Ustası oldun — tüm hikaye görevleri tamamlandı! (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                    $"Tebrikler! Vadinin Ustası oldun — tüm hikaye görevleri tamamlandı! (+{completed.RewardGold}$, +{completed.RewardXP} XP)",
                     ToastType.Success);
             }
             else
@@ -350,13 +350,13 @@ namespace FarmASU.Core
                 if (next.ChapterNumber > prevChapter)
                 {
                     ToastNotificationUI.Show(
-                        $"Bölüm {next.ChapterNumber} Başladı: {next.ChapterTitle}! (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                        $"Bölüm {next.ChapterNumber} Başladı: {next.ChapterTitle}! (+{completed.RewardGold}$, +{completed.RewardXP} XP)",
                         ToastType.Success);
                 }
                 else
                 {
                     ToastNotificationUI.Show(
-                        $"Görev Tamamlandı: {completed.Title} (+{completed.RewardGold}g, +{completed.RewardXP} XP)",
+                        $"Görev Tamamlandı: {completed.Title} (+{completed.RewardGold}$, +{completed.RewardXP} XP)",
                         ToastType.Success);
                 }
             }
