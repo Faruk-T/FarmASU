@@ -82,7 +82,7 @@ namespace FarmASU.Environment
         {
             if (Time.unscaledTime >= _nextScanTime)
             {
-                _nextScanTime = Time.unscaledTime + 1.5f;
+                _nextScanTime = Time.unscaledTime + 5.0f;
                 ScanAndEnhanceBuildings();
             }
 

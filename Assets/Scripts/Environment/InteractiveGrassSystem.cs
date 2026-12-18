@@ -42,20 +42,20 @@ namespace FarmASU.Environment
         private static readonly int ShaderCutoffId = Shader.PropertyToID("_Cutoff");
 
         [Header("Meadow Density & Streaming")]
-        [SerializeField] private float _streamingRadius = 46.0f;
-        [SerializeField] private float _fadeStartRadius = 38.0f;
-        [SerializeField] private float _cellStep = 0.86f;
-        [SerializeField] private float _farStreamingRadius = 118.0f;
-        [SerializeField] private float _farFadeStartRadius = 92.0f;
-        [SerializeField] private float _farCellStep = 2.05f;
-        [SerializeField] private float _farWidthScale = 2.10f;
+        [SerializeField] private float _streamingRadius = 38.0f;
+        [SerializeField] private float _fadeStartRadius = 30.0f;
+        [SerializeField] private float _cellStep = 1.12f;
+        [SerializeField] private float _farStreamingRadius = 78.0f;
+        [SerializeField] private float _farFadeStartRadius = 58.0f;
+        [SerializeField] private float _farCellStep = 3.00f;
+        [SerializeField] private float _farWidthScale = 2.95f;
         [SerializeField] private float _farHeightScale = 1.22f;
-        [SerializeField] private float _rebuildMoveThreshold = 3.6f;
-        [SerializeField] private float _obstacleRefreshInterval = 2.2f;
+        [SerializeField] private float _rebuildMoveThreshold = 11.0f;
+        [SerializeField] private float _obstacleRefreshInterval = 6.0f;
 
         [Header("Cozy Farm Proportions")]
         [SerializeField] private float _targetGrassHeight = 0.54f;
-        [SerializeField] private float _targetPatchWidth = 1.38f;
+        [SerializeField] private float _targetPatchWidth = 1.70f;
         [SerializeField] private float _rootSinkOffset = 0.02f;
         [Range(0.2f, 0.85f)]
         [SerializeField] private float _alphaCutoff = 0.38f;
@@ -145,8 +145,11 @@ namespace FarmASU.Environment
         }
 
         private readonly List<TrackedCreatureInteractor> _trackedCreatures = new List<TrackedCreatureInteractor>(32);
+        private readonly HashSet<Transform> _seenCreatures = new HashSet<Transform>();
+        private readonly Dictionary<Transform, Vector3> _prevSmoothedCreatures = new Dictionary<Transform, Vector3>(32);
         private readonly Vector4[] _interactorShaderBuffer = new Vector4[MaxCreatureInteractors];
         private float _nextCreatureScanTime;
+        private bool _hasBuiltOnce;
 
         private readonly List<ExclusionRect> _exclRects = new List<ExclusionRect>(128);
         private readonly List<ExclusionCircle> _exclCircles = new List<ExclusionCircle>(256);
@@ -245,13 +248,25 @@ namespace FarmASU.Environment
             bool movedFar = (dx * dx + dz * dz) >= (_rebuildMoveThreshold * _rebuildMoveThreshold);
             bool periodicRefresh = Time.unscaledTime >= _nextObstacleRefreshTime;
 
-            if (_obstaclesDirty || movedFar || periodicRefresh)
+            if (!_hasBuiltOnce || _obstaclesDirty || movedFar || periodicRefresh)
             {
-                RebuildExclusionZones(center);
-                RebuildGrassBatches(center);
-                _lastBuildCenter = center;
+                bool needsExclusionRebuild = !_hasBuiltOnce || _obstaclesDirty || periodicRefresh;
+                int prevRectCount = _exclRects.Count;
+                int prevCircleCount = _exclCircles.Count;
+                if (needsExclusionRebuild)
+                {
+                    RebuildExclusionZones(center);
+                    _nextObstacleRefreshTime = Time.unscaledTime + Mathf.Max(2.0f, _obstacleRefreshInterval);
+                }
+
+                bool exclusionsChanged = _exclRects.Count != prevRectCount || _exclCircles.Count != prevCircleCount;
+                if (!_hasBuiltOnce || _obstaclesDirty || movedFar || exclusionsChanged)
+                {
+                    RebuildGrassBatches(center);
+                    _lastBuildCenter = center;
+                    _hasBuiltOnce = true;
+                }
                 _obstaclesDirty = false;
-                _nextObstacleRefreshTime = Time.unscaledTime + Mathf.Max(0.25f, _obstacleRefreshInterval);
             }
 
             RenderAllBatches(center);
@@ -501,7 +516,7 @@ namespace FarmASU.Environment
         {
             if (Time.unscaledTime >= _nextCreatureScanTime)
             {
-                _nextCreatureScanTime = Time.unscaledTime + 0.75f;
+                _nextCreatureScanTime = Time.unscaledTime + 2.5f;
                 RefreshTrackedCreatures();
             }
 
@@ -545,23 +560,23 @@ namespace FarmASU.Environment
 
         private void RefreshTrackedCreatures()
         {
-            HashSet<Transform> seen = new HashSet<Transform>();
+            _seenCreatures.Clear();
+            _prevSmoothedCreatures.Clear();
 
-            // Preserve existing smoothed positions for already-tracked transforms
-            Dictionary<Transform, Vector3> prevSmoothed = new Dictionary<Transform, Vector3>(_trackedCreatures.Count);
+            // Preserve existing smoothed positions for already-tracked transforms (zero GC allocation)
             for (int i = 0; i < _trackedCreatures.Count; i++)
             {
                 if (_trackedCreatures[i].Transform != null)
                 {
-                    prevSmoothed[_trackedCreatures[i].Transform] = _trackedCreatures[i].SmoothedPos;
+                    _prevSmoothedCreatures[_trackedCreatures[i].Transform] = _trackedCreatures[i].SmoothedPos;
                 }
             }
             _trackedCreatures.Clear();
 
             void Register(Transform t, float radius)
             {
-                if (t == null || !t.gameObject.activeInHierarchy || !seen.Add(t)) return;
-                Vector3 smoothed = prevSmoothed.TryGetValue(t, out Vector3 prev) ? prev : t.position;
+                if (t == null || !t.gameObject.activeInHierarchy || !_seenCreatures.Add(t)) return;
+                Vector3 smoothed = _prevSmoothedCreatures.TryGetValue(t, out Vector3 prev) ? prev : t.position;
                 _trackedCreatures.Add(new TrackedCreatureInteractor
                 {
                     Transform = t,
@@ -663,12 +678,11 @@ namespace FarmASU.Environment
             float effectiveMaxR = Mathf.Max(_streamingRadius, _farStreamingRadius);
             float queryDistSq = (effectiveMaxR + 14f) * (effectiveMaxR + 14f);
 
-            // 1. All Soil Plots (keep dirt plots crisp & completely grass-free)
-            FarmSoilPlot[] plots = FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-            for (int i = 0; i < plots.Length; i++)
+            // 1. All Soil Plots (keep dirt plots crisp & completely grass-free using static registry — no FindObjectsByType!)
+            foreach (FarmSoilPlot plot in FarmSoilPlot.AllActivePlots)
             {
-                if (plots[i] == null) continue;
-                Vector3 p = plots[i].transform.position;
+                if (plot == null) continue;
+                Vector3 p = plot.transform.position;
                 if (SqrDistXZ(p, center) > queryDistSq) continue;
                 _exclRects.Add(new ExclusionRect(p.x, p.z, 0.90f, 0.90f));
             }
