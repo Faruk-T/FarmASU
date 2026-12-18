@@ -14,7 +14,7 @@ namespace FarmASU.Editor
     /// and ToolDefinition ScriptableObjects for all 4 custom Blender agricultural tools
     /// (Sickle, Axe, Hoe, Pickaxe) and wires the 5-finger FP_FarmerArms materials.
     /// Runs automatically once on Editor load when assets are missing, or on demand via
-    /// FarmASU > Tools > Setup & Validate Custom 4-Tool System.
+    /// Valley of Legacy > Tools > Setup & Validate Custom 4-Tool System.
     /// </summary>
     [InitializeOnLoad]
     public static class ToolSystemAssetSetup
@@ -59,7 +59,7 @@ namespace FarmASU.Editor
             }
         }
 
-        [MenuItem("FarmASU/Tools/Setup & Validate Custom 4-Tool System")]
+        [MenuItem("Valley of Legacy/Tools/Setup & Validate Custom 4-Tool System")]
         public static void SetupAllTools()
         {
             EnsureFolder(PrefabsRoot);
@@ -130,7 +130,7 @@ namespace FarmASU.Editor
             Debug.Log($"[ToolSystemAssetSetup] Successfully built & validated {builtCount}/4 custom tools (Sickle, Axe, Hoe, Pickaxe) with URP materials, prefabs, and 5-finger HandPoseData.");
         }
 
-        [MenuItem("FarmASU/Tools/Spawn 4-Tool Pickup Test Rack In Scene")]
+        [MenuItem("Valley of Legacy/Tools/Spawn 4-Tool Pickup Test Rack In Scene")]
         public static void SpawnPickupTestRack()
         {
             SetupAllTools();

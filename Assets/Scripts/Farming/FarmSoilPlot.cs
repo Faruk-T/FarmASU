@@ -68,6 +68,7 @@ namespace FarmASU.Farming
         private MaterialPropertyBlock _mpb;
 
         public static int ActivePlotCount => ActivePlots.Count;
+        public static IReadOnlyCollection<FarmSoilPlot> AllActivePlots => ActivePlots;
 
         public SoilPlotState State => _state;
         public bool IsWatered => _state == SoilPlotState.TilledWet;
@@ -159,7 +160,33 @@ namespace FarmASU.Farming
         private void Awake()
         {
             _mpb = new MaterialPropertyBlock();
+            EnsureWalkableTriggerColliders();
             ApplySoilVisualState();
+        }
+
+        private void EnsureWalkableTriggerColliders()
+        {
+            // Keep soil plot colliders as triggers so the player walks smoothly across flat ground
+            // instead of stepping up onto a 24cm solid block, while crosshair/tooltip raycasts still hit them.
+            Collider[] cols = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++)
+            {
+                Collider c = cols[i];
+                if (c == null) continue;
+                if (c is MeshCollider mc && !mc.convex)
+                {
+                    mc.enabled = false;
+                }
+                else
+                {
+                    c.isTrigger = true;
+                    if (c is BoxCollider bc && bc.gameObject == gameObject && bc.size.y < 0.45f)
+                    {
+                        bc.size = new Vector3(bc.size.x, 0.52f, bc.size.z);
+                        bc.center = new Vector3(bc.center.x, 0.24f, bc.center.z);
+                    }
+                }
+            }
         }
 
         private void OnEnable()

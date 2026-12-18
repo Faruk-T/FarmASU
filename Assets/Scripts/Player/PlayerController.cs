@@ -186,6 +186,15 @@ namespace FarmASU.Player
             {
                 _animator = GetComponentInChildren<Animator>();
             }
+            if (_animator != null)
+            {
+                _animator.applyRootMotion = false;
+            }
+
+            if (_groundedStickForce > -5.5f)
+            {
+                _groundedStickForce = -6.0f;
+            }
 
             _inputActions = new FarmASUInputActions();
         }
@@ -208,36 +217,97 @@ namespace FarmASU.Player
 
         private System.Collections.IEnumerator AlignVisualFeetOnce()
         {
+            // Wait a few frames so Animator & Mixamo Humanoid pose finish initial evaluation
             yield return null;
             yield return null;
+            yield return null;
+            AlignVisualFeetNow();
+            // Re-check once after initial idle blend settles
+            yield return new WaitForSeconds(0.65f);
+            if (!_isInVehicle && _characterController != null && _characterController.isGrounded && _currentSpeed < 0.05f)
+            {
+                AlignVisualFeetNow();
+            }
+        }
 
-            SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>();
-            if (skins == null || skins.Length == 0) yield break;
+        private void AlignVisualFeetNow()
+        {
+            if (_characterController == null) return;
+
+            Transform visual = _animator != null ? _animator.transform : null;
+            if (visual == null)
+            {
+                SkinnedMeshRenderer firstSkin = GetComponentInChildren<SkinnedMeshRenderer>(false);
+                if (firstSkin != null) visual = firstSkin.transform;
+            }
+            if (visual == null) return;
+
+            while (visual.parent != null && visual.parent != transform)
+            {
+                visual = visual.parent;
+            }
 
             // Compute exact physical bottom of the CharacterController (including skinWidth = 0.08m!)
-            // so the character's boots rest 0.00m flush on grass, stepping stones, and barn floors.
+            // so the character's boots rest firmly on grass/soil with zero floating gap.
             float controllerBottomY = transform.position.y
                 + _characterController.center.y
                 - (_characterController.height * 0.5f)
                 - _characterController.skinWidth;
 
             float minY = float.PositiveInfinity;
-            for (int i = 0; i < skins.Length; i++)
+            float scaleY = Mathf.Max(0.25f, transform.lossyScale.y);
+
+            // 1. Prefer live Humanoid toe/foot bone positions (always works even when FBX isReadable == 0
+            //    and never gets fooled by Blender/Mixamo cached SkinnedMeshRenderer AABB overshoot!).
+            if (_animator != null && _animator.isHuman)
             {
-                if (skins[i] == null) continue;
-                minY = Mathf.Min(minY, skins[i].bounds.min.y);
+                Transform lToe = _animator.GetBoneTransform(HumanBodyBones.LeftToes);
+                Transform rToe = _animator.GetBoneTransform(HumanBodyBones.RightToes);
+                if (lToe != null) minY = Mathf.Min(minY, lToe.position.y - 0.028f * scaleY);
+                if (rToe != null) minY = Mathf.Min(minY, rToe.position.y - 0.028f * scaleY);
+
+                if (float.IsPositiveInfinity(minY))
+                {
+                    Transform lFoot = _animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+                    Transform rFoot = _animator.GetBoneTransform(HumanBodyBones.RightFoot);
+                    if (lFoot != null) minY = Mathf.Min(minY, lFoot.position.y - 0.095f * scaleY);
+                    if (rFoot != null) minY = Mathf.Min(minY, rFoot.position.y - 0.095f * scaleY);
+                }
             }
 
-            if (float.IsPositiveInfinity(minY)) yield break;
-
-            float gap = minY - controllerBottomY;
-            if (Mathf.Abs(gap) < 0.005f) yield break;
-
-            Transform visual = skins[0].transform;
-            while (visual.parent != null && visual.parent != transform)
+            // 2. Fallback to baked vertices only when mesh is readable
+            if (float.IsPositiveInfinity(minY))
             {
-                visual = visual.parent;
+                SkinnedMeshRenderer[] skins = GetComponentsInChildren<SkinnedMeshRenderer>(false);
+                Mesh baked = null;
+                for (int i = 0; i < skins.Length; i++)
+                {
+                    SkinnedMeshRenderer smr = skins[i];
+                    if (smr == null || smr.sharedMesh == null || !smr.sharedMesh.isReadable) continue;
+                    string n = smr.name;
+                    if (n.IndexOf("FP_", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                        n.IndexOf("Tool", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        continue;
+                    }
+                    if (baked == null) baked = new Mesh();
+                    smr.BakeMesh(baked, true);
+                    Vector3[] verts = baked.vertices;
+                    for (int v = 0; v < verts.Length; v++)
+                    {
+                        Vector3 wp = smr.transform.position + (smr.transform.rotation * verts[v]);
+                        if (wp.y < minY) minY = wp.y;
+                    }
+                }
+                if (baked != null) Destroy(baked);
             }
+
+            if (float.IsPositiveInfinity(minY)) return;
+
+            // Seat boots 2cm into soft ground/grass so feet always look firmly planted
+            float desiredBottomY = controllerBottomY - 0.02f * scaleY;
+            float gap = Mathf.Clamp(minY - desiredBottomY, -0.35f, 1.10f);
+            if (Mathf.Abs(gap) < 0.005f) return;
 
             visual.position -= new Vector3(0f, gap, 0f);
         }

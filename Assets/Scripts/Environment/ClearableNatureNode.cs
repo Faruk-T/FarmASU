@@ -37,8 +37,9 @@ namespace FarmASU.Environment
         public string RequiredToolName => _kind == NatureNodeKind.Tree ? "Balta" : "Kazma";
         public int RequiredToolShopPrice => _kind == NatureNodeKind.Tree ? 60 : 75;
         public string RewardItemId => _kind == NatureNodeKind.Tree ? FarmStorageManager.PlankItemId : FarmStorageManager.BoltItemId;
-        public string RewardDisplayName => _kind == NatureNodeKind.Tree ? "Kalas" : "Civata";
+        public string RewardDisplayName => _kind == NatureNodeKind.Tree ? "Kalas" : "Cıvata";
         public int RewardAmount => Mathf.Clamp(_rewardAmount, 1, 3);
+        public int RewardQuantity => RewardAmount;
         public int RewardXP => _kind == NatureNodeKind.Tree
             ? (RewardAmount == 3 ? 12 : (RewardAmount == 2 ? 8 : 5))
             : (RewardAmount == 3 ? 13 : (RewardAmount == 2 ? 9 : 6));
@@ -62,8 +63,8 @@ namespace FarmASU.Environment
                 }
 
                 return _kind == NatureNodeKind.Tree
-                    ? $"{SizeTierLabel} ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)"
-                    : $"{SizeTierLabel} kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)";
+                    ? $"{SizeTierLabel} ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}$)"
+                    : $"{SizeTierLabel} kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}$)";
             }
         }
 
@@ -207,7 +208,7 @@ namespace FarmASU.Environment
             if (IsInsideLockedExpansion(out LandExpansionZoneDef lockedZone))
             {
                 ToastNotificationUI.Show(
-                    $"Bu {(_kind == NatureNodeKind.Tree ? "ağaç" : "kaya")} kilitli arazide ({lockedZone.DisplayName})! Önce arazi tabelasına [E] ile basıp satın al.",
+                    $"Bu {(_kind == NatureNodeKind.Tree ? "ağaç" : "kaya")} kilitli arazide ({lockedZone.DisplayName})! Önce kırmızı sınır çizgisine yaklaşıp [E] ile araziyi satın al.",
                     ToastType.Warning);
                 return;
             }
@@ -215,7 +216,7 @@ namespace FarmASU.Environment
             if (!IsHoldingRequiredTool(out InventoryController inventory, out int slotIndex))
             {
                 ToastNotificationUI.Show(
-                    $"{(_kind == NatureNodeKind.Tree ? "Ağacı kesmek" : "Kayayı kırmak")} için eline {RequiredToolName} al! (Tüccar'dan {RequiredToolShopPrice}g'ye alabilirsin)",
+                    $"{(_kind == NatureNodeKind.Tree ? "Ağacı kesmek" : "Kayayı kırmak")} için eline {RequiredToolName} al! (Tüccar'dan {RequiredToolShopPrice}$'a alabilirsin)",
                     ToastType.Warning);
                 return;
             }
@@ -241,7 +242,7 @@ namespace FarmASU.Environment
                 }
             }
 
-            // 2. Deposit size-scaled reward (1–3 Kalas / Civata) into Barn, spilling any remainder into Inventory.
+            // 2. Deposit size-scaled reward (1–3 Kalas / Cıvata) into Barn, spilling any remainder into Inventory.
             int desiredCount = RewardAmount;
             int depositedBarn = 0;
             int addedInventory = 0;

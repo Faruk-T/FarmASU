@@ -8,7 +8,7 @@ namespace FarmASU.Editor
     /// <summary>
     /// Interactive Unity Editor Workflow for live five-finger gripping, thumb opposition,
     /// wrist alignment, and FP/TP attachment calibration without editing C# source code.
-    /// Open via: FarmASU > Tools > 5-Finger Grip & Pose Tuner
+    /// Open via: Valley of Legacy > Tools > 5-Finger Grip & Pose Tuner
     /// </summary>
     public class ToolGripTuningWindow : EditorWindow
     {
@@ -16,7 +16,7 @@ namespace FarmASU.Editor
         private Vector2 _scroll;
         private bool _editOffhandPose;
 
-        [MenuItem("FarmASU/Tools/5-Finger Grip & Pose Tuner")]
+        [MenuItem("Valley of Legacy/Tools/5-Finger Grip & Pose Tuner")]
         public static void OpenWindow()
         {
             ToolGripTuningWindow win = GetWindow<ToolGripTuningWindow>("5-Finger Grip Tuner");

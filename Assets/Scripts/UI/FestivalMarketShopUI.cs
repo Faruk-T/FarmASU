@@ -32,6 +32,7 @@ namespace FarmASU.UI
 
         private class FestivalDeal
         {
+            public int StallIndex;
             public string Title;
             public string Subtitle;
             public string BadgeText;
@@ -74,6 +75,17 @@ namespace FarmASU.UI
 
         private readonly List<FestivalDeal> _activeDeals = new List<FestivalDeal>();
         private readonly List<GameObject> _dealCards = new List<GameObject>();
+        private int _activeStallIndex;
+        private string _activeStallTitle = "Tohum & Meyve Tezgahı";
+
+        public void SetActiveStall(int stallIndex, string stallTitle)
+        {
+            _activeStallIndex = Mathf.Clamp(stallIndex, 0, 2);
+            if (!string.IsNullOrEmpty(stallTitle))
+            {
+                _activeStallTitle = stallTitle;
+            }
+        }
 
         public static FestivalMarketShopUI EnsureCreated()
         {
@@ -112,12 +124,15 @@ namespace FarmASU.UI
         {
             _activeDeals.Clear();
 
-            // 4 Core Discounted Village Bazaar Deals (available at every festival)
+            // =========================================================================
+            // TEZGAH 0 — TOHUM & MEYVE TEZGAHI (4 benzersiz tohum/meyve fırsatı)
+            // =========================================================================
             _activeDeals.Add(new FestivalDeal
             {
-                Title = "İndirimli Buğday & Arpa Paketi",
+                StallIndex = 0,
+                Title = "Buğday & Arpa Tohum Paketi",
                 Subtitle = "5× Buğday Tohumu (Çantaya eklenir)",
-                BadgeText = "-%40 İNDİRİM",
+                BadgeText = "-%44 İNDİRİM",
                 BadgeColor = new Color32(46, 134, 62, 255),
                 ItemId = "wheat_seed_bag",
                 Quantity = 5,
@@ -127,179 +142,269 @@ namespace FarmASU.UI
                 MaxStock = 4,
                 Delivery = DealDeliveryKind.InventorySeed
             });
-
             _activeDeals.Add(new FestivalDeal
             {
+                StallIndex = 0,
                 Title = "Bereketli Mısır Tohumu Paketi",
                 Subtitle = "5× Mısır Tohumu (Çantaya eklenir)",
-                BadgeText = "-%40 İNDİRİM",
+                BadgeText = "-%44 İNDİRİM",
                 BadgeColor = new Color32(46, 134, 62, 255),
                 ItemId = "corn_seed",
                 Quantity = 5,
                 NormalPrice = 75,
-                DiscountPrice = 44,
+                DiscountPrice = 42,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.InventorySeed
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 0,
+                Title = "Domates Tohumu Kesesi",
+                Subtitle = "5× Domates Tohumu (Çantaya eklenir)",
+                BadgeText = "-%47 İNDİRİM",
+                BadgeColor = new Color32(204, 72, 42, 255),
+                ItemId = "tomato_seed",
+                Quantity = 5,
+                NormalPrice = 90,
+                DiscountPrice = 48,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.InventorySeed
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 0,
+                Title = kind == VillageFestivalKind.HasatPanayiri ? "Panayır Özel: Taze Kiraz Kasası" : "Taze Vadi Elması Kasası",
+                Subtitle = kind == VillageFestivalKind.HasatPanayiri ? "4× Kiraz (Doğrudan Siloya gider)" : "4× Elma (Doğrudan Siloya gider)",
+                BadgeText = "BAHÇE ÖZEL",
+                BadgeColor = new Color32(188, 54, 46, 255),
+                ItemId = kind == VillageFestivalKind.HasatPanayiri ? "cherry" : "apple",
+                Quantity = 4,
+                NormalPrice = 112,
+                DiscountPrice = 62,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.SiloStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 0,
+                Title = "Şeker Kamışı Fidesi",
+                Subtitle = "5× Şeker Kamışı Tohumu (Çantaya eklenir)",
+                BadgeText = "-%46 İNDİRİM",
+                BadgeColor = new Color32(46, 134, 62, 255),
+                ItemId = "sugarcane_seed",
+                Quantity = 5,
+                NormalPrice = 85,
+                DiscountPrice = 46,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.InventorySeed
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 0,
+                Title = "Altın Arpa Tohumu Paketi",
+                Subtitle = "5× Arpa Tohumu (Çantaya eklenir)",
+                BadgeText = "-%43 İNDİRİM",
+                BadgeColor = new Color32(46, 134, 62, 255),
+                ItemId = "barley_seed",
+                Quantity = 5,
+                NormalPrice = 60,
+                DiscountPrice = 34,
                 RemainingStock = 3,
                 MaxStock = 3,
                 Delivery = DealDeliveryKind.InventorySeed
             });
 
+            // =========================================================================
+            // TEZGAH 1 — FIRIN, BAL & PEYNİR TEZGAHI (6 benzersiz köy lezzeti)
+            // =========================================================================
             _activeDeals.Add(new FestivalDeal
             {
-                Title = "Marangoz Kalas Paketi",
-                Subtitle = "2× Kalas (Doğrudan Ambara gider)",
-                BadgeText = "NADİR MALZEME",
+                StallIndex = 1,
+                Title = "Sıcak Köy Ekmeği Sepeti",
+                Subtitle = "3× Taze Ekmek (Doğrudan Ambara gider)",
+                BadgeText = "-%45 İNDİRİM",
+                BadgeColor = new Color32(198, 108, 38, 255),
+                ItemId = "bread",
+                Quantity = 3,
+                NormalPrice = 84,
+                DiscountPrice = 46,
+                RemainingStock = 4,
+                MaxStock = 4,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 1,
+                Title = "Köy Yumurtası Paketi",
+                Subtitle = "4× Taze Yumurta (Doğrudan Ambara gider)",
+                BadgeText = "-%45 İNDİRİM",
+                BadgeColor = new Color32(198, 108, 38, 255),
+                ItemId = "egg",
+                Quantity = 4,
+                NormalPrice = 80,
+                DiscountPrice = 44,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 1,
+                Title = "Günlük Taze İnek Sütü",
+                Subtitle = "3× İnek Sütü (Doğrudan Ambara gider)",
+                BadgeText = "MANDIRA ÖZEL",
+                BadgeColor = new Color32(58, 136, 174, 255),
+                ItemId = "cow_milk",
+                Quantity = 3,
+                NormalPrice = 105,
+                DiscountPrice = 58,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 1,
+                Title = "Yayla Tereyağı Kalıbı",
+                Subtitle = "2× Tereyağı (Doğrudan Ambara gider)",
+                BadgeText = "-%44 İNDİRİM",
+                BadgeColor = new Color32(58, 136, 174, 255),
+                ItemId = "butter",
+                Quantity = 2,
+                NormalPrice = 190,
+                DiscountPrice = 106,
+                RemainingStock = 2,
+                MaxStock = 2,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 1,
+                Title = "Olgun Köy Peyniri Tekeri",
+                Subtitle = "2× Peynir (Doğrudan Ambara gider)",
+                BadgeText = "USTA ÜRÜNÜ",
                 BadgeColor = new Color32(168, 96, 36, 255),
+                ItemId = "cheese",
+                Quantity = 2,
+                NormalPrice = 280,
+                DiscountPrice = 154,
+                RemainingStock = 2,
+                MaxStock = 2,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 1,
+                Title = "Esmer Köy Şekeri & Kurabiye",
+                Subtitle = "3× Esmer Şeker (Doğrudan Ambara gider)",
+                BadgeText = "-%44 İNDİRİM",
+                BadgeColor = new Color32(168, 96, 36, 255),
+                ItemId = "brown_sugar",
+                Quantity = 3,
+                NormalPrice = 114,
+                DiscountPrice = 64,
+                RemainingStock = 3,
+                MaxStock = 3,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+
+            // =========================================================================
+            // TEZGAH 2 — MARANGOZ, HIRDAVAT & YEM TEZGAHI (6 benzersiz inşaat/yem paketi)
+            // =========================================================================
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 2,
+                Title = "Marangoz Kalas Paketi",
+                Subtitle = "3× Kalas — Yapı & Tamir (Doğrudan Ambara)",
+                BadgeText = "-%44 İNDİRİM",
+                BadgeColor = new Color32(154, 106, 62, 255),
+                ItemId = FarmStorageManager.PlankItemId,
+                Quantity = 3,
+                NormalPrice = 135,
+                DiscountPrice = 75,
+                RemainingStock = 4,
+                MaxStock = 4,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 2,
+                Title = "Demirci Cıvata Paketi",
+                Subtitle = "3× Cıvata — Makine & Yapı (Doğrudan Ambara)",
+                BadgeText = "-%45 İNDİRİM",
+                BadgeColor = new Color32(154, 106, 62, 255),
+                ItemId = FarmStorageManager.BoltItemId,
+                Quantity = 3,
+                NormalPrice = 195,
+                DiscountPrice = 108,
+                RemainingStock = 4,
+                MaxStock = 4,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 2,
+                Title = "Usta Tamir & İnşaat Seti",
+                Subtitle = "2× Kalas + 2× Cıvata (Doğrudan Ambara)",
+                BadgeText = "SÜPER PAKET",
+                BadgeColor = new Color32(179, 61, 53, 255),
                 ItemId = FarmStorageManager.PlankItemId,
                 Quantity = 2,
-                NormalPrice = 85,
-                DiscountPrice = 48,
+                NormalPrice = 220,
+                DiscountPrice = 118,
                 RemainingStock = 3,
                 MaxStock = 3,
-                Delivery = DealDeliveryKind.BarnStorage
+                Delivery = DealDeliveryKind.BarnPlankAndBoltPack
             });
-
             _activeDeals.Add(new FestivalDeal
             {
-                Title = "Demirci Civata Paketi",
-                Subtitle = "2× Civata (Doğrudan Ambara gider)",
+                StallIndex = 2,
+                Title = "Depo Genişletme: Çivi & Vida",
+                Subtitle = "2× Çivi + 2× Vida (Doğrudan Ambara)",
                 BadgeText = "NADİR MALZEME",
-                BadgeColor = new Color32(168, 96, 36, 255),
-                ItemId = FarmStorageManager.BoltItemId,
+                BadgeColor = new Color32(154, 106, 62, 255),
+                ItemId = FarmStorageManager.NailItemId,
                 Quantity = 2,
-                NormalPrice = 95,
-                DiscountPrice = 54,
+                NormalPrice = 140,
+                DiscountPrice = 76,
                 RemainingStock = 3,
                 MaxStock = 3,
+                Delivery = DealDeliveryKind.BarnNailAndScrewPack
+            });
+            _activeDeals.Add(new FestivalDeal
+            {
+                StallIndex = 2,
+                Title = "Tavuk Yemi Çuvalı",
+                Subtitle = "4× Tavuk Yemi (Doğrudan Ambara gider)",
+                BadgeText = "-%47 İNDİRİM",
+                BadgeColor = new Color32(46, 134, 62, 255),
+                ItemId = "feed_chicken",
+                Quantity = 4,
+                NormalPrice = 72,
+                DiscountPrice = 38,
+                RemainingStock = 4,
+                MaxStock = 4,
                 Delivery = DealDeliveryKind.BarnStorage
             });
-
-            // 2 Festival-Exclusive Special Deals!
-            switch (kind)
+            _activeDeals.Add(new FestivalDeal
             {
-                case VillageFestivalKind.KoyPazari:
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Pazar Özel: Domates Tohumu",
-                        Subtitle = "5× Domates Tohumu (Çantaya eklenir)",
-                        BadgeText = "PAZAR ÖZEL",
-                        BadgeColor = new Color32(204, 72, 42, 255),
-                        ItemId = "tomato_seed",
-                        Quantity = 5,
-                        NormalPrice = 90,
-                        DiscountPrice = 48,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.InventorySeed
-                    });
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Pazar Özel: Şeker Kamışı",
-                        Subtitle = "5× Şeker Kamışı Tohumu (Çantaya eklenir)",
-                        BadgeText = "PAZAR ÖZEL",
-                        BadgeColor = new Color32(204, 72, 42, 255),
-                        ItemId = "sugarcane_seed",
-                        Quantity = 5,
-                        NormalPrice = 85,
-                        DiscountPrice = 44,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.InventorySeed
-                    });
-                    break;
-
-                case VillageFestivalKind.FirinSenligi:
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Şenlik Özel: Taze Elma Kasası",
-                        Subtitle = "4× Elma — Elmalı Turta için (Siloya gider)",
-                        BadgeText = "FIRIN ŞENLİĞİ",
-                        BadgeColor = new Color32(198, 86, 38, 255),
-                        ItemId = "apple",
-                        Quantity = 4,
-                        NormalPrice = 88,
-                        DiscountPrice = 46,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.SiloStorage
-                    });
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Şenlik Özel: Tavuk Yemi Çuvalı",
-                        Subtitle = "4× Tavuk Yemi (Doğrudan Ambara gider)",
-                        BadgeText = "FIRIN ŞENLİĞİ",
-                        BadgeColor = new Color32(198, 86, 38, 255),
-                        ItemId = "feed_chicken",
-                        Quantity = 4,
-                        NormalPrice = 64,
-                        DiscountPrice = 34,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.BarnStorage
-                    });
-                    break;
-
-                case VillageFestivalKind.MandiraBayrami:
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Bayram Özel: İnek Yemi Çuvalı",
-                        Subtitle = "4× İnek Yemi (Doğrudan Ambara gider)",
-                        BadgeText = "MANDIRA ÖZEL",
-                        BadgeColor = new Color32(58, 136, 174, 255),
-                        ItemId = "feed_cow",
-                        Quantity = 4,
-                        NormalPrice = 84,
-                        DiscountPrice = 44,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.BarnStorage
-                    });
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Depo Büyütme: Çivi & Vida",
-                        Subtitle = "2× Çivi + 2× Vida (Doğrudan Ambara gider)",
-                        BadgeText = "MANDIRA ÖZEL",
-                        BadgeColor = new Color32(58, 136, 174, 255),
-                        ItemId = FarmStorageManager.NailItemId,
-                        Quantity = 2,
-                        NormalPrice = 110,
-                        DiscountPrice = 58,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.BarnNailAndScrewPack
-                    });
-                    break;
-
-                default: // Büyük Hasat Panayırı
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Panayır Özel: Taze Kiraz Kasası",
-                        Subtitle = "4× Kiraz — Kiraz Reçeli için (Siloya gider)",
-                        BadgeText = "PANAYIR ÖZEL",
-                        BadgeColor = new Color32(168, 46, 62, 255),
-                        ItemId = "cherry",
-                        Quantity = 4,
-                        NormalPrice = 120,
-                        DiscountPrice = 64,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.SiloStorage
-                    });
-                    _activeDeals.Add(new FestivalDeal
-                    {
-                        Title = "Panayır Özel: Usta Tamir Seti",
-                        Subtitle = "2× Kalas + 2× Civata (Doğrudan Ambara)",
-                        BadgeText = "PANAYIR ÖZEL",
-                        BadgeColor = new Color32(168, 46, 62, 255),
-                        ItemId = FarmStorageManager.PlankItemId,
-                        Quantity = 2,
-                        NormalPrice = 150,
-                        DiscountPrice = 78,
-                        RemainingStock = 3,
-                        MaxStock = 3,
-                        Delivery = DealDeliveryKind.BarnPlankAndBoltPack
-                    });
-                    break;
-            }
+                StallIndex = 2,
+                Title = "İnek Yemi Çuvalı",
+                Subtitle = "4× İnek Yemi (Doğrudan Ambara gider)",
+                BadgeText = "-%46 İNDİRİM",
+                BadgeColor = new Color32(46, 134, 62, 255),
+                ItemId = "feed_cow",
+                Quantity = 4,
+                NormalPrice = 96,
+                DiscountPrice = 52,
+                RemainingStock = 4,
+                MaxStock = 4,
+                Delivery = DealDeliveryKind.BarnStorage
+            });
 
             if (IsOpen) RefreshDealsUI();
         }
@@ -333,7 +438,7 @@ namespace FarmASU.UI
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
             if (!GameTestMode.UnlimitedResources && gold < deal.DiscountPrice)
             {
-                ToastNotificationUI.Show($"Yetersiz altın! {deal.DiscountPrice}g gerekli.", ToastType.Warning);
+                ToastNotificationUI.Show($"Yetersiz altın! {deal.DiscountPrice}$ gerekli.", ToastType.Warning);
                 return;
             }
 
@@ -350,7 +455,7 @@ namespace FarmASU.UI
 
             deal.RemainingStock--;
             FarmAudioAndVfxFeedback.PlayCoinReward();
-            ToastNotificationUI.Show($"{deal.Title} satın alındı! (-{deal.DiscountPrice}g)", ToastType.Success);
+            ToastNotificationUI.Show($"{deal.Title} satın alındı! (-{deal.DiscountPrice}$)", ToastType.Success);
             RefreshDealsUI();
         }
 
@@ -485,7 +590,7 @@ namespace FarmASU.UI
                 cIcon.GetComponent<RectTransform>().sizeDelta = new Vector2(24f, 24f);
             }
 
-            _goldDisplayText = CreateTMP("GoldText", goldPill.transform, "Altın: 150g", 19f, FontStyles.Bold, new Color32(252, 232, 178, 255), TextAlignmentOptions.MidlineLeft);
+            _goldDisplayText = CreateTMP("GoldText", goldPill.transform, "Kasa: 150$", 19f, FontStyles.Bold, new Color32(252, 232, 178, 255), TextAlignmentOptions.MidlineLeft);
             _goldDisplayText.textWrappingMode = TextWrappingModes.NoWrap;
             ContentSizeFitter gCsf = _goldDisplayText.gameObject.AddComponent<ContentSizeFitter>();
             gCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -538,14 +643,19 @@ namespace FarmASU.UI
 
         private void RefreshDealsUI()
         {
+            string stallUpper = string.IsNullOrEmpty(_activeStallTitle) ? "FESTİVAL PAZARI" : _activeStallTitle.ToUpperInvariant();
             if (VillageEventManager.Instance != null &&
                 VillageEventManager.TryGetFestivalDef(VillageEventManager.Instance.ActiveFestival, out VillageFestivalDef fDef))
             {
-                _headerTitleText.text = $"{fDef.Title.ToUpperInvariant()} • İNDİRİMLİ PAZAR";
+                _headerTitleText.text = $"{fDef.Title.ToUpperInvariant()} • {stallUpper}";
+            }
+            else if (_headerTitleText != null)
+            {
+                _headerTitleText.text = $"{stallUpper} • İNDİRİMLİ PAZAR";
             }
 
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
-            if (_goldDisplayText != null) _goldDisplayText.text = $"Altın: {gold:N0}g";
+            if (_goldDisplayText != null) _goldDisplayText.text = $"Kasa: {gold:N0}$";
 
             for (int i = 0; i < _dealCards.Count; i++)
             {
@@ -553,11 +663,10 @@ namespace FarmASU.UI
             }
             _dealCards.Clear();
 
-            Sprite coinSpr = LoadResourceSprite("Icon_GoldCoin");
-
             for (int i = 0; i < _activeDeals.Count; i++)
             {
                 FestivalDeal deal = _activeDeals[i];
+                if (deal.StallIndex != _activeStallIndex) continue;
                 GameObject card = CreateAntiqueDealCard($"Deal_{i}", _dealsGridRoot);
 
                 // Top-left: 1:1 Illustrated Wood-Framed Deal Icon (84x84)
@@ -597,61 +706,37 @@ namespace FarmASU.UI
                 TextMeshProUGUI sub = CreateTMP("Sub", card.transform, deal.Subtitle, 13.5f, FontStyles.Italic, InkWarm, TextAlignmentOptions.TopLeft);
                 SetTopLeft(sub.rectTransform, 110f, -64f, 378f, 34f);
 
-                // Bottom-left: Strikethrough Normal Price + Gold Coin + Bold Sale Price
-                GameObject priceRow = CreateUI("PriceRow", card.transform);
-                RectTransform prRt = priceRow.GetComponent<RectTransform>();
+                // Bottom-left: Crystal-clear single rich-text discount line (never overlaps!)
+                int savedGold = Mathf.Max(0, deal.NormalPrice - deal.DiscountPrice);
+                string priceHtml = $"<color=#7D6B57><s>{deal.NormalPrice}$</s></color>  →  <b><size=22><color=#1E7A34>{deal.DiscountPrice}$</color></size></b>  <size=13><color=#B33D35>(-{savedGold}$)</color></size>";
+                TextMeshProUGUI priceTxt = CreateTMP("PriceBanner", card.transform, priceHtml, 17f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.MidlineLeft);
+                priceTxt.richText = true;
+                priceTxt.textWrappingMode = TextWrappingModes.NoWrap;
+                RectTransform prRt = priceTxt.rectTransform;
                 prRt.anchorMin = new Vector2(0f, 0f);
                 prRt.anchorMax = new Vector2(0f, 0f);
                 prRt.pivot = new Vector2(0f, 0f);
-                prRt.anchoredPosition = new Vector2(18f, 42f);
-                prRt.sizeDelta = new Vector2(220f, 32f);
-
-                HorizontalLayoutGroup prHlg = priceRow.AddComponent<HorizontalLayoutGroup>();
-                prHlg.childAlignment = TextAnchor.MiddleLeft;
-                prHlg.spacing = 6f;
-                prHlg.childControlWidth = false;
-                prHlg.childControlHeight = false;
-
-                TextMeshProUGUI oldPrice = CreateTMP("OldPrice", priceRow.transform, $"<s>{deal.NormalPrice}g</s>", 17.5f, FontStyles.Normal, new Color32(138, 124, 106, 255), TextAlignmentOptions.MidlineLeft);
-                oldPrice.textWrappingMode = TextWrappingModes.NoWrap;
-                ContentSizeFitter opCsf = oldPrice.gameObject.AddComponent<ContentSizeFitter>();
-                opCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-                opCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-
-                if (coinSpr != null)
-                {
-                    GameObject pcGo = CreateUI("PriceCoin", priceRow.transform);
-                    Image pcImg = pcGo.AddComponent<Image>();
-                    pcImg.sprite = coinSpr;
-                    pcImg.preserveAspect = true;
-                    pcImg.raycastTarget = false;
-                    pcGo.GetComponent<RectTransform>().sizeDelta = new Vector2(21f, 21f);
-                }
-
-                TextMeshProUGUI newPrice = CreateTMP("NewPrice", priceRow.transform, $"{deal.DiscountPrice}g", 21.5f, FontStyles.Bold, new Color32(46, 106, 52, 255), TextAlignmentOptions.MidlineLeft);
-                newPrice.textWrappingMode = TextWrappingModes.NoWrap;
-                ContentSizeFitter npCsf = newPrice.gameObject.AddComponent<ContentSizeFitter>();
-                npCsf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-                npCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                prRt.anchoredPosition = new Vector2(16f, 40f);
+                prRt.sizeDelta = new Vector2(280f, 32f);
 
                 // Stock line below price
-                TextMeshProUGUI stockTxt = CreateTMP("Stock", card.transform, $"Stok: {deal.RemainingStock}/{deal.MaxStock}", 14.5f, FontStyles.Bold, InkWarm, TextAlignmentOptions.BottomLeft);
+                TextMeshProUGUI stockTxt = CreateTMP("Stock", card.transform, $"Kalan Stok: {deal.RemainingStock}/{deal.MaxStock}", 14f, FontStyles.Bold, InkWarm, TextAlignmentOptions.BottomLeft);
                 RectTransform stRt = stockTxt.rectTransform;
                 stRt.anchorMin = new Vector2(0f, 0f);
                 stRt.anchorMax = new Vector2(0f, 0f);
                 stRt.pivot = new Vector2(0f, 0f);
-                stRt.anchoredPosition = new Vector2(18f, 16f);
+                stRt.anchoredPosition = new Vector2(16f, 15f);
                 stRt.sizeDelta = new Vector2(180f, 24f);
 
-                // Bottom-right: Beveled Forest-Green "SATIN AL" Button with Gold Border
+                // Bottom-right: Beveled Forest-Green "SATIN AL — XX$" Button with Gold Border
                 bool canBuy = deal.RemainingStock > 0 && (GameTestMode.UnlimitedResources || gold >= deal.DiscountPrice);
                 GameObject buyGo = CreateUI("BuyBtn", card.transform);
                 RectTransform bRt = buyGo.GetComponent<RectTransform>();
                 bRt.anchorMin = new Vector2(1f, 0f);
                 bRt.anchorMax = new Vector2(1f, 0f);
                 bRt.pivot = new Vector2(1f, 0f);
-                bRt.anchoredPosition = new Vector2(-16f, 18f);
-                bRt.sizeDelta = new Vector2(198f, 48f);
+                bRt.anchoredPosition = new Vector2(-14f, 16f);
+                bRt.sizeDelta = new Vector2(204f, 48f);
 
                 Image buyImg = buyGo.AddComponent<Image>();
                 buyImg.color = deal.RemainingStock <= 0
@@ -672,7 +757,8 @@ namespace FarmASU.UI
                 FestivalDeal captured = deal;
                 buyBtn.onClick.AddListener(() => TryBuyDeal(captured));
 
-                TextMeshProUGUI buyLbl = CreateTMP("BuyLbl", buyGo.transform, deal.RemainingStock > 0 ? "SATIN AL" : "TÜKENDİ", 18f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
+                string buyText = deal.RemainingStock > 0 ? $"SATIN AL • {deal.DiscountPrice}$" : "TÜKENDİ";
+                TextMeshProUGUI buyLbl = CreateTMP("BuyLbl", buyGo.transform, buyText, 16.5f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
                 StretchFull(buyLbl.rectTransform);
 
                 _dealCards.Add(card);
@@ -745,14 +831,18 @@ namespace FarmASU.UI
         private static Sprite ResolveDealIconSprite(FestivalDeal deal)
         {
             if (deal == null || string.IsNullOrEmpty(deal.ItemId)) return null;
+            ItemDatabase db = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase();
+            ItemDefinition def = db != null ? db.GetItem(deal.ItemId) : null;
+            if (def != null && def.Icon != null) return def.Icon;
+
             string id = deal.ItemId.ToLowerInvariant();
-            if (id.Contains("wheat") || id.Contains("feed_chicken")) return LoadResourceSprite("Icon_Deal_Wheat");
+            if (id.Contains("wheat") || id.Contains("barley") || id.Contains("feed_chicken")) return LoadResourceSprite("Icon_Deal_Wheat");
             if (id.Contains("corn") || id.Contains("feed_cow")) return LoadResourceSprite("Icon_Deal_Corn");
             if (id.Contains("plank")) return LoadResourceSprite("Icon_Deal_Plank");
             if (id.Contains("bolt") || id.Contains("nail") || id.Contains("screw")) return LoadResourceSprite("Icon_Deal_Bolt");
             if (id.Contains("tomato") || id.Contains("apple") || id.Contains("cherry")) return LoadResourceSprite("Icon_Deal_Tomato");
             if (id.Contains("sugar")) return LoadResourceSprite("Icon_Deal_Sugarcane");
-            return LoadResourceSprite("Icon_Deal_Wheat");
+            return ItemIconFallbackRegistry.Resolve(id, ItemCategory.ProcessedGood);
         }
 
         private static Sprite LoadResourceSprite(string fileNameWithoutExt)

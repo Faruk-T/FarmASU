@@ -336,7 +336,7 @@ namespace FarmASU.Farming.Animals
             {
                 if (ClockAndGoldHUD.Instance.CurrentGold < spec.BuyGoldCost)
                 {
-                    ToastNotificationUI.Show($"{spec.DisplayName} için {spec.BuyGoldCost}g Altın gerekli!", ToastType.Warning);
+                    ToastNotificationUI.Show($"{spec.DisplayName} için {spec.BuyGoldCost}$ Altın gerekli!", ToastType.Warning);
                     return false;
                 }
                 ClockAndGoldHUD.Instance.AddGold(-spec.BuyGoldCost);
@@ -830,7 +830,7 @@ namespace FarmASU.Farming.Animals
             hlg.childForceExpandHeight = true;
 
             Button buyBtn = MakeBtn(btnRow.transform, "BuyBtn",
-                count >= spec.MaxCount ? "DOLU" : $"+ {spec.DisplayName.ToUpper()} AL ({spec.BuyGoldCost}g)",
+                count >= spec.MaxCount ? "DOLU" : $"+ {spec.DisplayName.ToUpper()} AL ({spec.BuyGoldCost}$)",
                 count >= spec.MaxCount ? new Color32(132, 120, 104, 230) : new Color32(194, 134, 38, 255));
             buyBtn.interactable = count < spec.MaxCount;
             buyBtn.onClick.AddListener(() => { _activeShelter?.TryBuyAnimal(species); RebuildRows(); });

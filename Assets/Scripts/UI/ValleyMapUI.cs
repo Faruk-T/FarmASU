@@ -493,7 +493,7 @@ namespace FarmASU.UI
                 _selectedInfoBody.text =
                     $"<color=#A85418><b>SATIN ALINABİLİR SINIR PARSELİ</b></color>\n\n" +
                     $"• Gerekli Seviye: <b>Sv.{def.RequiredLevel}</b>\n" +
-                    $"• Fiyat: <b>{def.GoldCost}g</b>\n" +
+                    $"• Fiyat: <b>{def.GoldCost}$</b>\n" +
                     $"• Bonus: <b>+{def.BonusSoilPlots} Tarla Parseli</b>\n\n" +
                     $"<i>Kırmızı sınır çizgisine yaklaşıp [E] ile açabilirsin.</i>";
             }
@@ -502,7 +502,7 @@ namespace FarmASU.UI
                 _selectedInfoBody.text =
                     $"<color=#6A5A4A><b>KİLİTLİ DIŞ PARSEL (Halka {def.Ring})</b></color>\n\n" +
                     $"• Gerekli Seviye: <b>Sv.{def.RequiredLevel}</b>\n" +
-                    $"• Fiyat: <b>{def.GoldCost}g</b>\n\n" +
+                    $"• Fiyat: <b>{def.GoldCost}$</b>\n\n" +
                     $"<i>Bu alana ulaşmak için önce bitişiğindeki parseli açmalısın.</i>";
             }
         }

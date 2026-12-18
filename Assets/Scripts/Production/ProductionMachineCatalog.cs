@@ -175,15 +175,15 @@ namespace FarmASU.Production
             {
                 list.Add(MakeRuntimeRecipe("bakery_bread", "Ekmek",
                     new[] { new RecipeIngredient("wheat", "Buğday", 3) },
-                    GetOrFallbackItem(db, "bread", "Ekmek", 28), 1, 180f, 2, 5));
+                    GetOrFallbackItem(db, "bread", "Ekmek", 28), 1, 18f, 2, 5));
 
                 list.Add(MakeRuntimeRecipe("bakery_cornbread", "Mısır Ekmeği",
                     new[] { new RecipeIngredient("corn", "Mısır", 2), new RecipeIngredient("egg", "Yumurta", 2) },
-                    GetOrFallbackItem(db, "cornbread", "Mısır Ekmeği", 65), 1, 300f, 3, 8));
+                    GetOrFallbackItem(db, "cornbread", "Mısır Ekmeği", 65), 1, 40f, 3, 8));
 
                 list.Add(MakeRuntimeRecipe("bakery_cookie", "Kurabiye",
                     new[] { new RecipeIngredient("wheat", "Buğday", 2), new RecipeIngredient("egg", "Yumurta", 2), new RecipeIngredient("brown_sugar", "Esmer Şeker", 1) },
-                    GetOrFallbackItem(db, "cookie", "Kurabiye", 95), 1, 420f, 5, 12));
+                    GetOrFallbackItem(db, "cookie", "Kurabiye", 95), 1, 55f, 5, 12));
 
                 AppendPhase8FruitRecipesIfMissing(list, BakeryId, db);
             }
@@ -191,29 +191,29 @@ namespace FarmASU.Production
             {
                 list.Add(MakeRuntimeRecipe("dairy_cream", "Krema",
                     new[] { new RecipeIngredient("cow_milk", "İnek Sütü", 1) },
-                    GetOrFallbackItem(db, "cream", "Krema", 55), 1, 240f, 5, 6));
+                    GetOrFallbackItem(db, "cream", "Krema", 55), 1, 35f, 5, 6));
 
                 list.Add(MakeRuntimeRecipe("dairy_butter", "Tereyağı",
                     new[] { new RecipeIngredient("cow_milk", "İnek Sütü", 2) },
-                    GetOrFallbackItem(db, "butter", "Tereyağı", 95), 1, 360f, 5, 10));
+                    GetOrFallbackItem(db, "butter", "Tereyağı", 95), 1, 50f, 5, 10));
 
                 list.Add(MakeRuntimeRecipe("dairy_cheese", "Peynir",
                     new[] { new RecipeIngredient("cow_milk", "İnek Sütü", 3) },
-                    GetOrFallbackItem(db, "cheese", "Peynir", 140), 1, 540f, 6, 15));
+                    GetOrFallbackItem(db, "cheese", "Peynir", 140), 1, 75f, 6, 15));
             }
             else if (machineId == SugarMillId)
             {
                 list.Add(MakeRuntimeRecipe("sugar_brown", "Esmer Şeker",
                     new[] { new RecipeIngredient("sugarcane", "Şeker Kamışı", 1) },
-                    GetOrFallbackItem(db, "brown_sugar", "Esmer Şeker", 38), 1, 240f, 5, 6));
+                    GetOrFallbackItem(db, "brown_sugar", "Esmer Şeker", 38), 1, 28f, 5, 6));
 
                 list.Add(MakeRuntimeRecipe("sugar_white", "Beyaz Şeker",
                     new[] { new RecipeIngredient("sugarcane", "Şeker Kamışı", 2) },
-                    GetOrFallbackItem(db, "white_sugar", "Beyaz Şeker", 68), 1, 360f, 5, 9));
+                    GetOrFallbackItem(db, "white_sugar", "Beyaz Şeker", 68), 1, 45f, 5, 9));
 
                 list.Add(MakeRuntimeRecipe("sugar_syrup", "Şurup",
                     new[] { new RecipeIngredient("sugarcane", "Şeker Kamışı", 4) },
-                    GetOrFallbackItem(db, "syrup", "Şurup", 115), 1, 480f, 6, 14));
+                    GetOrFallbackItem(db, "syrup", "Şurup", 115), 1, 65f, 6, 14));
 
                 AppendPhase8FruitRecipesIfMissing(list, SugarMillId, db);
             }

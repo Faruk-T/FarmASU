@@ -31,6 +31,8 @@ namespace FarmASU.Player
 
         private readonly Collider[] _overlapResults = new Collider[64];
         private readonly Collider[] _insideTriggerResults = new Collider[32];
+        private readonly RaycastHit[] _crosshairHits = new RaycastHit[32];
+        private Camera _cachedMainCamera;
         private IInteractable _currentTarget;
         private FarmASUInputActions _inputActions;
         private bool _pointerInteractHeld;
@@ -159,27 +161,39 @@ namespace FarmASU.Player
         private IInteractable TryFindCrosshairTarget()
         {
             if (!Application.isPlaying) return null;
-            Camera cam = Camera.main;
+            if (_cachedMainCamera == null) _cachedMainCamera = Camera.main;
+            Camera cam = _cachedMainCamera;
             if (cam == null) return null;
 
             Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
             float camToPlayer = Vector3.Distance(cam.transform.position, transform.position);
             float maxRayDist = camToPlayer + _crosshairMaxReach + 2.5f;
 
-            RaycastHit[] hits = Physics.RaycastAll(ray, maxRayDist, _interactableLayer, QueryTriggerInteraction.Collide);
-            if (hits == null || hits.Length == 0) return null;
+            int hitCount = Physics.RaycastNonAlloc(ray, _crosshairHits, maxRayDist, _interactableLayer, QueryTriggerInteraction.Collide);
+            if (hitCount <= 0) return null;
 
-            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            // Zero-GC insertion sort by distance
+            for (int i = 1; i < hitCount; i++)
+            {
+                RaycastHit key = _crosshairHits[i];
+                int j = i - 1;
+                while (j >= 0 && _crosshairHits[j].distance > key.distance)
+                {
+                    _crosshairHits[j + 1] = _crosshairHits[j];
+                    j--;
+                }
+                _crosshairHits[j + 1] = key;
+            }
 
             Vector3 playerPos = transform.position + Vector3.up * _heightOffset;
-            for (int i = 0; i < hits.Length; i++)
+            for (int i = 0; i < hitCount; i++)
             {
-                Collider col = hits[i].collider;
+                Collider col = _crosshairHits[i].collider;
                 if (col == null || col.gameObject == gameObject) continue;
                 if (col is TerrainCollider) continue;
                 if (col.GetComponentInParent<PlayerController>() != null) continue;
                 // Ignore obstacles/interactables sitting behind the player (between 3rd-person camera and player)
-                if (Vector3.Dot(hits[i].point - playerPos, ray.direction) < -0.35f) continue;
+                if (Vector3.Dot(_crosshairHits[i].point - playerPos, ray.direction) < -0.35f) continue;
 
                 // Prioritize an interactable directly on the hit collider (e.g. DoorInteractTrigger / StallGateInteract / Barn trigger)
                 IInteractable directInteractable = col.GetComponent<IInteractable>();
@@ -187,7 +201,7 @@ namespace FarmASU.Player
 
                 // If the ray hit a solid wall/floor/prop of a building while the player is standing INSIDE
                 // a dedicated station trigger zone (Ambar/Değirmen/Mandıra), resolve that station cleanly
-                // (Physics.RaycastAll skips trigger colliders that contain the camera origin!).
+                // (Physics.RaycastNonAlloc skips trigger colliders that contain the camera origin!).
                 if (!col.isTrigger && (interactable == null || interactable is HingedDoorInteractable))
                 {
                     IInteractable containingStation = TryFindContainingStationTrigger(playerPos, col.transform);
@@ -209,7 +223,7 @@ namespace FarmASU.Player
                     ? col.ClosestPoint(playerPos)
                     : col.bounds.ClosestPoint(playerPos);
 
-                float distToHit = Vector3.Distance(playerPos, hits[i].point);
+                float distToHit = Vector3.Distance(playerPos, _crosshairHits[i].point);
                 float distToClosest = Vector3.Distance(playerPos, closestPt);
                 if (Mathf.Min(distToHit, distToClosest) <= _crosshairMaxReach)
                 {

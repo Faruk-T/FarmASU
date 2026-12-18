@@ -211,7 +211,7 @@ namespace FarmASU.UI
 
                     if (card.SlotInfoText != null)
                     {
-                        card.SlotInfoText.text = $"{timeStr}  •  {gold}g\n{dateStr}";
+                        card.SlotInfoText.text = $"{timeStr}  •  {gold}$\n{dateStr}";
                     }
                     if (card.LoadButton != null) card.LoadButton.interactable = true;
                     if (card.DeleteButton != null) card.DeleteButton.interactable = true;

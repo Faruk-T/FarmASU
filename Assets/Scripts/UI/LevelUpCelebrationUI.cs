@@ -221,7 +221,7 @@ namespace FarmASU.UI
 
             if (_goldAmountText != null)
             {
-                _goldAmountText.text = $"+{info.GoldBonus}g";
+                _goldAmountText.text = $"+{info.GoldBonus}$";
             }
 
             if (_soilAmountText != null)

@@ -106,7 +106,7 @@ namespace FarmASU.Core
                     unlocks = new[]
                     {
                         "Bölüm 2 — Köy Fırını: Fırın (Ekmek) inşa et ve ilk ekmeğini pişir",
-                        "Tüccar & Aletler: Arpa, Mısır tohumu ve Balta (ağaç kes → Kalas)",
+                        "Tüccar & Aletler: Arpa, Mısır tohumu ve Kazma (kaya kır → Cıvata)",
                         "Tarla & Dekor: Gübre Varili (fazla mahsul → +%50 büyüme), Fener Direği",
                         "Arazi & Sipariş: 1. Halka parseller ve Arpa/Mısır/Ekmek siparişleri"
                     };
@@ -116,7 +116,7 @@ namespace FarmASU.Core
                     {
                         "Bölüm 3 — Kümes & Bahçe: Tavuk Kümesi ve gezen 3D Tavuklar açıldı",
                         "Yeni Üretim: Yem Değirmeni (Tavuk Yemi), Mısır Ekmeği & Elmalı Turta",
-                        "Bahçe & Aletler: Elma Ağacı fidanı, Sulama Yalağı ve Kazma (Civata)",
+                        "Bahçe & Bakım: Elma Ağacı fidanı, Sulama Yalağı ve Folluk",
                         "Arazi & Sipariş: Köşe parseller ve Yumurta/Elma/Turta siparişleri"
                     };
                     break;
@@ -151,7 +151,7 @@ namespace FarmASU.Core
                     unlocks = new[]
                     {
                         $"Çiftlik Kapasitesi Arttı: Toplam {newPlots} tarla parseli",
-                        $"Vadinin Ustası Ödülü: +{goldBonus}g Altın kasana eklendi",
+                        $"Vadinin Ustası Ödülü: +{goldBonus}$ Altın kasana eklendi",
                         "Tüm üretim binaları, hayvanlar ve gurme köy siparişleri aktif"
                     };
                     break;
@@ -224,7 +224,7 @@ namespace FarmASU.Core
                     else
                     {
                         ToastNotificationUI.Show(
-                            $"Seviye {_level} Oldun! +{goldBonus}g • Yeni Toprak Limiti: {MaxSoilPlots} parsel",
+                            $"Seviye {_level} Oldun! +{goldBonus}$ • Yeni Toprak Limiti: {MaxSoilPlots} parsel",
                             ToastType.Success);
                     }
                 }

@@ -125,7 +125,7 @@ namespace FarmASU.Farming.Animals
             {
                 if (ClockAndGoldHUD.Instance.CurrentGold < FeedGoldCost)
                 {
-                    ToastNotificationUI.Show($"Köpek maması için {FeedGoldCost}g Altın gerekli!", ToastType.Warning);
+                    ToastNotificationUI.Show($"Köpek maması için {FeedGoldCost}$ Altın gerekli!", ToastType.Warning);
                     return false;
                 }
                 ClockAndGoldHUD.Instance.AddGold(-FeedGoldCost);
@@ -138,7 +138,7 @@ namespace FarmASU.Farming.Animals
             RefreshWorldVisuals();
             _pairedDog?.CommandRunToBowlAndEat();
             FarmAudioAndVfxFeedback.PlayCoinReward();
-            ToastNotificationUI.Show($"{DogName} mamasını yemek için kulübeye koşuyor! (-{FeedGoldCost}g)", ToastType.Success);
+            ToastNotificationUI.Show($"{DogName} mamasını yemek için kulübeye koşuyor! (-{FeedGoldCost}$)", ToastType.Success);
             OnDogStateChanged?.Invoke();
             return true;
         }

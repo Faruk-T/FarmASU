@@ -142,7 +142,7 @@ namespace FarmASU.Editor
             SetRect(goldPill.GetComponent<RectTransform>(), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-24f, -14f), new Vector2(186f, 40f));
             GameObject coinObj = CreateSimpleImage("CoinIcon", goldPill.transform, art.GoldCoinIcon, Color.white);
             SetRect(coinObj.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(12f, 0f), new Vector2(26f, 26f));
-            TextMeshProUGUI goldTxt = CreateTMP("GoldText", goldPill.transform, "500g", 21f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Right);
+            TextMeshProUGUI goldTxt = CreateTMP("GoldText", goldPill.transform, "500$", 21f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Right);
             SetRect(goldTxt.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-14f, 0f), new Vector2(-54f, 0f));
             AddDarkShadow(goldTxt.gameObject);
 
@@ -308,11 +308,11 @@ namespace FarmASU.Editor
             SetRect(nameTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(92f, -10f), new Vector2(210f, 26f));
             AddDarkShadow(nameTxt.gameObject);
 
-            TextMeshProUGUI unitTxt = CreateTMP("UnitPrice", rowGo.transform, "20g", 19f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Center);
+            TextMeshProUGUI unitTxt = CreateTMP("UnitPrice", rowGo.transform, "20$", 19f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Center);
             SetRect(unitTxt.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0.5f, 1f), new Vector2(328f, -10f), new Vector2(68f, 26f));
             AddDarkShadow(unitTxt.gameObject);
 
-            TextMeshProUGUI totalTxt = CreateTMP("TotalPrice", rowGo.transform, "20g", 20f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Right);
+            TextMeshProUGUI totalTxt = CreateTMP("TotalPrice", rowGo.transform, "20$", 20f, FontStyles.Bold, UITheme.TextOnDark, TextAlignmentOptions.Right);
             SetRect(totalTxt.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-16f, -10f), new Vector2(104f, 26f));
             AddDarkShadow(totalTxt.gameObject);
 

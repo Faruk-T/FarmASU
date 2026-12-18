@@ -611,14 +611,14 @@ namespace FarmASU.UI
                         SetCostBadge(card.WoodCostGroup, card.WoodCostText, invCost, "x{0}", HasInventoryItem(def.InventoryItemId, invCost));
                         SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
                         SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}$", HasGold(def.GoldCost));
                     }
                     else
                     {
                         SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
                         SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
                         SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}$", HasGold(def.GoldCost));
                     }
                 }
             }
@@ -2670,7 +2670,7 @@ namespace FarmASU.UI
         private static string BuildCompactCostLabel(BuildItemDef def)
         {
             List<string> parts = new List<string>(4);
-            if (def.GoldCost > 0) parts.Add($"{def.GoldCost}g");
+            if (def.GoldCost > 0) parts.Add($"{def.GoldCost}$");
             if (def.WoodCost > 0) parts.Add($"{def.WoodCost} Kalas");
             if (def.StoneCost > 0) parts.Add($"{def.StoneCost} Cıvata");
             if (def.WheatCost > 0) parts.Add($"{def.WheatCost} Buğday");
@@ -3019,22 +3019,22 @@ namespace FarmASU.UI
                     case "lantern_post": def.GoldCost = 45; break;
                     case ProductionMachineCatalog.BakeryId:
                         def.GoldCost = 320;
-                        def.WoodCost = 4; // 4 Kalas (Sv.2 Balta)
+                        def.WoodCost = 3; // 3 Kalas (1 ağaç kesimi!)
                         break;
                     case ProductionMachineCatalog.FeedMillId:
                         def.GoldCost = 420;
-                        def.WoodCost = 6;  // 6 Kalas
-                        def.StoneCost = 2; // 2 Cıvata (Sv.3 Kazma)
+                        def.WoodCost = 3; // 3 Kalas (1 ağaç)
+                        def.StoneCost = 2; // 2 Cıvata (1 kaya!)
                         break;
                     case ProductionMachineCatalog.DairyId:
                         def.GoldCost = 1350;
-                        def.WoodCost = 10;
-                        def.StoneCost = 8;
+                        def.WoodCost = 6;
+                        def.StoneCost = 4;
                         break;
                     case ProductionMachineCatalog.SugarMillId:
                         def.GoldCost = 1500;
-                        def.WoodCost = 12;
-                        def.StoneCost = 8;
+                        def.WoodCost = 6;
+                        def.StoneCost = 4;
                         break;
                     case "compost_barrel":
                         def.GoldCost = 220;
@@ -3042,18 +3042,18 @@ namespace FarmASU.UI
                         break;
                     case "sprinkler_basic":
                         def.GoldCost = 380;
-                        def.StoneCost = 4;
+                        def.StoneCost = 2;
                         break;
                     case "chicken_coop_custom":
                         def.GoldCost = 480;
-                        def.WoodCost = 6;
+                        def.WoodCost = 3;
                         def.StoneCost = 2;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "animal_barn_custom":
                         def.GoldCost = 950;
-                        def.WoodCost = 10;
-                        def.StoneCost = 6;
+                        def.WoodCost = 6;
+                        def.StoneCost = 4;
                         def.Category = BuildCategory.Animals;
                         break;
                     case "farm_cow":

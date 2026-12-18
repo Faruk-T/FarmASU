@@ -23,18 +23,19 @@ namespace FarmASU.UI
 
         [Header("Billboard & Detection")]
         [SerializeField] private Vector3 _worldOffset = new Vector3(0f, 1.35f, 0f);
-        [SerializeField] private float _fadeSpeed = 12f;
-        [SerializeField] private float _visibleHoldDuration = 0.50f;
-        [SerializeField] private float _slowFadeOutSpeed = 0.85f;
-        [SerializeField] private float _maxDetectDistance = 12.0f;
+        [SerializeField] private float _fadeSpeed = 14f;
+        [SerializeField] private float _leaveGraceDuration = 0.18f;
+        [SerializeField] private float _slowFadeOutSpeed = 6.5f;
+        [SerializeField] private float _maxDetectDistance = 14.0f;
         [SerializeField] private LayerMask _detectionMask = ~0;
         [SerializeField] private bool _autoDetect = true;
 
+        private readonly RaycastHit[] _rayHits = new RaycastHit[16];
         private Camera _mainCamera;
         private bool _isVisible;
         private bool _manualPinActive;
         private Component _lastLookedPlot;
-        private float _lookElapsedSeconds;
+        private float _lastHitUnscaledTime = -10f;
 
         private void Awake()
         {
@@ -89,7 +90,9 @@ namespace FarmASU.UI
 
             if (_canvasGroup != null)
             {
-                bool shouldStayOpaque = !modalOpen && (_manualPinActive || (_isVisible && _lookElapsedSeconds < _visibleHoldDuration));
+                // Stay fully visible for the entire time the cursor/crosshair hovers over the crop!
+                bool withinGrace = _lastLookedPlot != null && (Time.unscaledTime - _lastHitUnscaledTime) <= _leaveGraceDuration;
+                bool shouldStayOpaque = !modalOpen && (_manualPinActive || _isVisible || withinGrace);
                 float targetAlpha = shouldStayOpaque ? 1f : 0f;
                 float speed = targetAlpha > _canvasGroup.alpha ? _fadeSpeed : _slowFadeOutSpeed;
                 _canvasGroup.alpha = Mathf.MoveTowards(_canvasGroup.alpha, targetAlpha, Time.unscaledDeltaTime * speed);
@@ -185,7 +188,7 @@ namespace FarmASU.UI
                 else
                 {
                     int pct = Mathf.RoundToInt(Mathf.Clamp01(progress01) * 100f);
-                    _growthText.text = $"{formattedRemainingTime} ({pct}%)";
+                    _growthText.text = $"{formattedRemainingTime} kaldı ({pct}%)";
                     _growthText.color = UITheme.TextOnParchment;
                 }
             }
@@ -209,72 +212,104 @@ namespace FarmASU.UI
                 ray = new Ray(_mainCamera.transform.position, _mainCamera.transform.forward);
             }
 
-            if (Physics.Raycast(ray, out RaycastHit hit, _maxDetectDistance, _detectionMask, QueryTriggerInteraction.Collide))
+            int hitCount = Physics.RaycastNonAlloc(ray, _rayHits, _maxDetectDistance, _detectionMask, QueryTriggerInteraction.Collide);
+            if (hitCount > 0)
             {
-                FarmSoilPlot farmPlot = hit.collider.GetComponentInParent<FarmSoilPlot>();
-                if (farmPlot != null && farmPlot.HasPlantedCrop)
+                // Simple insertion sort by distance (zero GC allocation)
+                for (int i = 1; i < hitCount; i++)
                 {
-                    TrackLookedPlot(farmPlot);
-                    ShowRealTimeCropInfo(
-                        farmPlot.transform.position,
-                        farmPlot.CropDisplayName,
-                        farmPlot.IsSpeedBoosted,
-                        farmPlot.IsMature,
-                        farmPlot.FormattedRemainingTime,
-                        farmPlot.GrowthProgress01);
-                    return;
+                    RaycastHit key = _rayHits[i];
+                    int j = i - 1;
+                    while (j >= 0 && _rayHits[j].distance > key.distance)
+                    {
+                        _rayHits[j + 1] = _rayHits[j];
+                        j--;
+                    }
+                    _rayHits[j + 1] = key;
                 }
 
-                DemoInteractablePlot demoPlot = hit.collider.GetComponentInParent<DemoInteractablePlot>();
-                if (demoPlot != null && demoPlot.HasPlantedCrop)
+                for (int i = 0; i < hitCount; i++)
                 {
-                    TrackLookedPlot(demoPlot);
-                    ShowCropInfo(
-                        demoPlot.transform.position,
-                        demoPlot.CropDisplayName,
-                        demoPlot.IsWatered,
-                        demoPlot.GrowthDay,
-                        demoPlot.MaxGrowthDays);
-                    return;
-                }
+                    Collider col = _rayHits[i].collider;
+                    if (col == null) continue;
+                    // Skip the player's own capsule so 3rd-person camera aiming never hides the crop tooltip
+                    if (col.GetComponentInParent<FarmASU.Player.PlayerController>() != null) continue;
 
-                SoilPlotVisual plot = hit.collider.GetComponentInParent<SoilPlotVisual>();
-                CropVisualizer crop = hit.collider.GetComponentInParent<CropVisualizer>();
-                if (crop == null && plot != null)
-                {
-                    crop = plot.GetComponentInChildren<CropVisualizer>();
-                }
+                    FarmSoilPlot farmPlot = col.GetComponentInParent<FarmSoilPlot>();
+                    if (farmPlot != null && farmPlot.HasPlantedCrop)
+                    {
+                        TrackLookedPlot(farmPlot);
+                        ShowRealTimeCropInfo(
+                            farmPlot.transform.position,
+                            farmPlot.CropDisplayName,
+                            farmPlot.IsSpeedBoosted,
+                            farmPlot.IsMature,
+                            FormatReadableRemaining(farmPlot.EffectiveRemainingSeconds),
+                            farmPlot.GrowthProgress01);
+                        return;
+                    }
 
-                if (plot != null || crop != null)
-                {
-                    TrackLookedPlot(plot != null ? (Component)plot : crop);
-                    Vector3 anchorPos = plot != null ? plot.transform.position : crop.transform.position;
-                    string cropName = crop != null ? CleanCropName(crop.gameObject.name) : "Sürülmüş Toprak";
-                    bool watered = plot != null && plot.IsWatered;
-                    int stage = crop != null ? crop.CurrentStage : 0;
-                    int maxStage = crop != null ? Mathf.Max(1, crop.MaxStage) : 3;
+                    DemoInteractablePlot demoPlot = col.GetComponentInParent<DemoInteractablePlot>();
+                    if (demoPlot != null && demoPlot.HasPlantedCrop)
+                    {
+                        TrackLookedPlot(demoPlot);
+                        ShowCropInfo(
+                            demoPlot.transform.position,
+                            demoPlot.CropDisplayName,
+                            demoPlot.IsWatered,
+                            demoPlot.GrowthDay,
+                            demoPlot.MaxGrowthDays);
+                        return;
+                    }
 
-                    ShowCropInfo(anchorPos, cropName, watered, stage, maxStage);
-                    return;
+                    SoilPlotVisual plot = col.GetComponentInParent<SoilPlotVisual>();
+                    CropVisualizer crop = col.GetComponentInParent<CropVisualizer>();
+                    if (crop == null && plot != null)
+                    {
+                        crop = plot.GetComponentInChildren<CropVisualizer>();
+                    }
+
+                    if (plot != null || crop != null)
+                    {
+                        TrackLookedPlot(plot != null ? (Component)plot : crop);
+                        Vector3 anchorPos = plot != null ? plot.transform.position : crop.transform.position;
+                        string cropName = crop != null ? CleanCropName(crop.gameObject.name) : "Sürülmüş Toprak";
+                        bool watered = plot != null && plot.IsWatered;
+                        int stage = crop != null ? crop.CurrentStage : 0;
+                        int maxStage = crop != null ? Mathf.Max(1, crop.MaxStage) : 3;
+
+                        ShowCropInfo(anchorPos, cropName, watered, stage, maxStage);
+                        return;
+                    }
+
+                    // Stop ray at solid non-plot obstacles (walls, terrain)
+                    if (!col.isTrigger) break;
                 }
             }
 
-            _lastLookedPlot = null;
-            _lookElapsedSeconds = 0f;
             _isVisible = false;
+            if ((Time.unscaledTime - _lastHitUnscaledTime) > _leaveGraceDuration)
+            {
+                _lastLookedPlot = null;
+            }
         }
 
         private void TrackLookedPlot(Component plotTarget)
         {
-            if (_lastLookedPlot != plotTarget)
+            _lastLookedPlot = plotTarget;
+            _lastHitUnscaledTime = Time.unscaledTime;
+        }
+
+        private static string FormatReadableRemaining(float seconds)
+        {
+            int totalSec = Mathf.CeilToInt(Mathf.Max(0f, seconds));
+            int mins = totalSec / 60;
+            int secs = totalSec % 60;
+            if (mins > 0)
             {
-                _lastLookedPlot = plotTarget;
-                _lookElapsedSeconds = 0f;
+                return secs > 0 ? $"{mins} dk {secs} sn" : $"{mins} dk";
             }
-            else
-            {
-                _lookElapsedSeconds += Time.unscaledDeltaTime;
-            }
+            return $"{secs} sn";
         }
 
         private static string CleanCropName(string rawName)

@@ -569,7 +569,7 @@ namespace FarmASU.UI
                 _unlockSlotButton.gameObject.SetActive(canExpand);
                 if (canExpand)
                 {
-                    _unlockSlotText.text = $"+1 Slot Aç ({_activeMachine.NextSlotGoldCost}g)";
+                    _unlockSlotText.text = $"+1 Slot Aç ({_activeMachine.NextSlotGoldCost}$)";
                 }
             }
         }
@@ -947,7 +947,7 @@ namespace FarmASU.UI
 
             // Footer Button 2: [Coin] +1 Slot Aç (Xg)
             _unlockSlotButton = CreateFooterButton(rightPanel.transform, "UnlockSlotBtn",
-                s_btnAmberSprite, s_goldCoinIcon, "+1 Slot Aç (300g)", 12f, 50f,
+                s_btnAmberSprite, s_goldCoinIcon, "+1 Slot Aç (300$)", 12f, 50f,
                 out _, out _unlockSlotText, () =>
                 {
                     if (_activeMachine == null) return;

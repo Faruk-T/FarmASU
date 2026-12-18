@@ -140,7 +140,7 @@ namespace FarmASU.Tools
     /// Each finger (Thumb, Index, Middle, Ring, Little) has independent joint angles, curl, spread,
     /// and handle-diameter contact calibration so fingertips rest cleanly on the tool handle.
     /// </summary>
-    [CreateAssetMenu(fileName = "HandPose_New", menuName = "FarmASU/Tools/Hand Pose Data")]
+    [CreateAssetMenu(fileName = "HandPose_New", menuName = "Valley of Legacy/Tools/Hand Pose Data")]
     public class HandPoseData : ScriptableObject
     {
         [Header("Pose Identity & Geometry Validation")]

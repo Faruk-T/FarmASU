@@ -89,7 +89,7 @@ namespace FarmASU.Environment
                     {
                         return $"{def.DisplayName} — Önce Bitişik Parseli Aç";
                     }
-                    return $"Satılık Arazi: {def.DisplayName} ({def.GoldCost}g · +{def.BonusSoilPlots} Parsel)";
+                    return $"Satılık Arazi: {def.DisplayName} ({def.GoldCost}$ · +{def.BonusSoilPlots} Parsel)";
                 }
                 return "Satılık Arazi İncele";
             }
@@ -517,7 +517,7 @@ namespace FarmASU.Environment
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
             if (!GameTestMode.UnlimitedResources && ClockAndGoldHUD.Instance != null && gold < def.GoldCost)
             {
-                blockReason = $"{def.GoldCost}g Altın gerekli (Mevcut: {gold}g).";
+                blockReason = $"{def.GoldCost}$ Altın gerekli (Mevcut: {gold}$).";
                 return false;
             }
 

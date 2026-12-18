@@ -59,7 +59,7 @@ namespace FarmASU.Farming
                     case FruitTreeStage.FruitReady:
                         return $"{spec.DisplayName} — {spec.HarvestYield}× {spec.FruitDisplayName} Topla";
                     case FruitTreeStage.Withered:
-                        return $"{spec.DisplayName} — Budayıp Canlandır ({spec.PruneGoldCost}g)";
+                        return $"{spec.DisplayName} — Budayıp Canlandır ({spec.PruneGoldCost}$)";
                     default:
                         string rem = FarmSoilPlot.FormatRemainingTime(RemainingGrowthSeconds);
                         int pct = Mathf.RoundToInt(GrowthProgress01 * 100f);
@@ -276,7 +276,7 @@ namespace FarmASU.Farming
                 if (ClockAndGoldHUD.Instance.CurrentGold < spec.PruneGoldCost)
                 {
                     ToastNotificationUI.Show(
-                        $"Ağacı budamak için {spec.PruneGoldCost}g Altın gerekli!",
+                        $"Ağacı budamak için {spec.PruneGoldCost}$ Altın gerekli!",
                         ToastType.Warning);
                     return false;
                 }

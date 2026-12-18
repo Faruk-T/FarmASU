@@ -101,8 +101,8 @@ namespace FarmASU.Production
                 if (_isBroken)
                 {
                     return RepairBoltCost > 0
-                        ? $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairBoltCost} Cıvata · {RepairPlankCost} Kalas)"
-                        : $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}g · {RepairPlankCost} Kalas)";
+                        ? $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}$ · {RepairBoltCost} Cıvata · {RepairPlankCost} Kalas)"
+                        : $"{DisplayName} ARIZALI — Tamir Et ({RepairGoldCost}$ · {RepairPlankCost} Kalas)";
                 }
 
                 if (_readyOutputs.Count > 0)
@@ -283,8 +283,8 @@ namespace FarmASU.Production
                 if (gold < RepairGoldCost || bolts < RepairBoltCost || planks < RepairPlankCost)
                 {
                     string reqMsg = RepairBoltCost > 0
-                        ? $"{RepairGoldCost}g, {RepairBoltCost} Cıvata (var: {bolts}), {RepairPlankCost} Kalas (var: {planks})"
-                        : $"{RepairGoldCost}g, {RepairPlankCost} Kalas (var: {planks})";
+                        ? $"{RepairGoldCost}$, {RepairBoltCost} Cıvata (var: {bolts}), {RepairPlankCost} Kalas (var: {planks})"
+                        : $"{RepairGoldCost}$, {RepairPlankCost} Kalas (var: {planks})";
                     ToastNotificationUI.Show($"Tamir için eksik malzeme! Gerekli: {reqMsg}.", ToastType.Warning);
                     return false;
                 }
@@ -483,7 +483,7 @@ namespace FarmASU.Production
                 int gold = goldHud != null ? goldHud.CurrentGold : 0;
                 if (gold < cost)
                 {
-                    failureReason = $"Yetersiz altın! ({cost}g gerekli)";
+                    failureReason = $"Yetersiz altın! ({cost}$ gerekli)";
                     return false;
                 }
                 if (goldHud != null) goldHud.AddGold(-cost);

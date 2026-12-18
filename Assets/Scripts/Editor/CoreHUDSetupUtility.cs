@@ -269,7 +269,7 @@ namespace FarmASU.Editor
             GameObject coinIconObj = CreateSimpleImage("GoldCoinIcon", lowerCard.transform, art.GoldCoinIcon, Color.white);
             SetRect(coinIconObj.GetComponent<RectTransform>(), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(14f, 0f), new Vector2(36f, 36f));
 
-            TextMeshProUGUI goldText = CreateTMP("GoldText", lowerCard.transform, "500g", 30f, FontStyles.Bold, UITheme.TextOnParchment, TextAlignmentOptions.Right);
+            TextMeshProUGUI goldText = CreateTMP("GoldText", lowerCard.transform, "500$", 30f, FontStyles.Bold, UITheme.TextOnParchment, TextAlignmentOptions.Right);
             SetRect(goldText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(-16f, 0f), new Vector2(-64f, 0f));
 
             AddFourCornerBrackets(root.transform, art.CornerBracketTL, 36f, 3f);
@@ -734,7 +734,7 @@ namespace FarmASU.Editor
             SetRect(sellCoin.GetComponent<RectTransform>(), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(-84f, 0f), new Vector2(24f, 24f));
             sellCoin.GetComponent<Image>().raycastTarget = false;
 
-            TextMeshProUGUI sellValTxt = CreateTMP("SellPriceText", sellBox.transform, "15g", 20f, FontStyles.Bold, UITheme.TextOnParchment, TextAlignmentOptions.Left);
+            TextMeshProUGUI sellValTxt = CreateTMP("SellPriceText", sellBox.transform, "15$", 20f, FontStyles.Bold, UITheme.TextOnParchment, TextAlignmentOptions.Left);
             SetRect(sellValTxt.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0.5f), new Vector2(-12f, 0f), new Vector2(66f, 0f));
             sellValTxt.raycastTarget = false;
 

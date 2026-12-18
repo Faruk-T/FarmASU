@@ -124,7 +124,7 @@ namespace FarmASU.Farming.Animals
                 if (gold < cost.Gold || planks < cost.Planks || bolts < cost.Bolts)
                 {
                     ToastNotificationUI.Show(
-                        $"Yükseltme için eksik kaynak! Gerekli: {cost.Gold}g, {cost.Planks} Kalas (var: {planks}), {cost.Bolts} Cıvata (var: {bolts}).",
+                        $"Yükseltme için eksik kaynak! Gerekli: {cost.Gold}$, {cost.Planks} Kalas (var: {planks}), {cost.Bolts} Cıvata (var: {bolts}).",
                         ToastType.Warning);
                     return false;
                 }
@@ -400,7 +400,7 @@ namespace FarmASU.Farming.Animals
                 }
 
                 ShelterUpgradeCost cost = AnimalShelterCapacity.GetNextUpgradeCost(_shelter.Kind, _shelter.Tier);
-                return $"{_shelter.ShelterDisplayName} [Sv.{_shelter.Tier} · {used}/{totalCap}] — Sv.{_shelter.Tier + 1} Yükselt ({cost.Gold}g · {cost.Planks} Kalas · {cost.Bolts} Cıvata)";
+                return $"{_shelter.ShelterDisplayName} [Sv.{_shelter.Tier} · {used}/{totalCap}] — Sv.{_shelter.Tier + 1} Yükselt ({cost.Gold}$ · {cost.Planks} Kalas · {cost.Bolts} Cıvata)";
             }
         }
 

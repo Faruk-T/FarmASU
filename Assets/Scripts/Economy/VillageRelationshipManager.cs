@@ -84,7 +84,7 @@ namespace FarmASU.Economy
                 "\"Resmi mühürlü konuşurum yeğenim, işini düzgün yapanı baş tacı ederiz!\"",
                 "Muhtarlık Teşviği",
                 "Tüm Sipariş Panosu teslimatlarında ekstra Altın bonusu (+%5 / seviye).",
-                "Seviye Hediyesi: +60g → +240g Muhtarlık Ödülü",
+                "Seviye Hediyesi: +60$ → +240$ Muhtarlık Ödülü",
                 new Color32(142, 74, 42, 255),
                 new Color32(246, 206, 98, 255),
                 "MK",
@@ -103,7 +103,7 @@ namespace FarmASU.Economy
                 "\"Sabah ezanıyla fırını yakarım, taze buğdayı kokusundan tanırım!\"",
                 "Fırıncı Bereketi",
                 "Ekmek, Mısır Ekmeği ve Elmalı Turta satışlarında ekstra Altın (+%7 / seviye).",
-                "Seviye Hediyesi: +50g → +200g Fırın Payı",
+                "Seviye Hediyesi: +50$ → +200$ Fırın Payı",
                 new Color32(176, 108, 48, 255),
                 new Color32(252, 224, 152, 255),
                 "HU",
@@ -179,7 +179,7 @@ namespace FarmASU.Economy
                 "\"Taze krema, tereyağı ve kiraz reçeli olmadan o pasta asla kabarmaz!\"",
                 "Gurme Ustalığı",
                 "Krema, Tereyağı, Şeker, Kurabiye, Şurup ve Kiraz Reçeli satışlarında ekstra Altın (+%8 / seviye).",
-                "Seviye Hediyesi: +75g → +280g Gurme Ödülü",
+                "Seviye Hediyesi: +75$ → +280$ Gurme Ödülü",
                 new Color32(174, 68, 92, 255),
                 new Color32(252, 212, 222, 255),
                 "PZ",
@@ -407,7 +407,7 @@ namespace FarmASU.Economy
 
             string rankName = RankTitles[Mathf.Clamp(newRank - 1, 0, RankTitles.Length - 1)];
             ToastNotificationUI.Show(
-                $"♥ {profile.DisplayName} ile Güven Seviye {newRank} ({rankName})! Hediye: +{goldGift}g{extraNote}",
+                $"♥ {profile.DisplayName} ile Güven Seviye {newRank} ({rankName})! Hediye: +{goldGift}${extraNote}",
                 ToastType.Success,
                 duration: 5.0f);
 

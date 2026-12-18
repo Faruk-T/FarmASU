@@ -145,7 +145,7 @@ namespace FarmASU.UI
             _rootRect.anchorMax = new Vector2(1f, 1f);
             _rootRect.pivot = new Vector2(1f, 1f);
             _rootRect.anchoredPosition = new Vector2(-20f, -20f);
-            _rootRect.sizeDelta = new Vector2(444f, 248f);
+            _rootRect.sizeDelta = new Vector2(476f, 272f);
 
             // Root container
             _cardRoot = new GameObject("QuestCardPanel", typeof(RectTransform));
@@ -279,7 +279,7 @@ namespace FarmASU.UI
             _descLinesContainer.anchorMax = new Vector2(1f, 1f);
             _descLinesContainer.pivot = new Vector2(0.5f, 1f);
             _descLinesContainer.anchoredPosition = new Vector2(0f, -45f);
-            _descLinesContainer.sizeDelta = new Vector2(-36f, 64f);
+            _descLinesContainer.sizeDelta = new Vector2(-36f, 88f);
             VerticalLayoutGroup descVlg = descContainerGo.GetComponent<VerticalLayoutGroup>();
             descVlg.spacing = 4f;
             descVlg.childAlignment = TextAnchor.UpperLeft;
@@ -454,15 +454,20 @@ namespace FarmASU.UI
                 : info.Description + countSuffix;
             int rowCount = RebuildInlineDescriptionWithKeycaps(descBody);
 
+            if (_descLinesContainer != null)
+            {
+                _descLinesContainer.sizeDelta = new Vector2(-36f, Mathf.Max(68f, rowCount * 30f));
+            }
+
             if (_rootRect != null)
             {
-                float cardHeight = 248f + Mathf.Max(0, rowCount - 1) * 28f;
-                _rootRect.sizeDelta = new Vector2(444f, cardHeight);
+                float cardHeight = 252f + Mathf.Max(0, rowCount - 1) * 30f;
+                _rootRect.sizeDelta = new Vector2(476f, cardHeight);
             }
 
             if (_rewardGoldText != null)
             {
-                _rewardGoldText.text = $"Ödül: +{info.RewardGold}g";
+                _rewardGoldText.text = $"Ödül: +{info.RewardGold}$";
             }
 
             if (_rewardXpText != null)
@@ -495,7 +500,7 @@ namespace FarmASU.UI
 
             if (string.IsNullOrEmpty(rawDescription)) return 1;
 
-            const float maxLineWidth = 372f;
+            const float maxLineWidth = 404f;
             const float fontSize = 16.5f;
             const float keycapSize = 27f;
             const float tokenGap = 4.5f;

@@ -23,7 +23,7 @@ namespace FarmASU.Editor
 
         private static readonly (string StateName, string FileName, float Speed, bool Loop)[] ClipMappings =
         {
-            ("Action_HoeTill",       "Ch49_nonPBR@Digging.fbx",                        1.55f, false),
+            ("Action_HoeTill",       "Ch49_nonPBR@Digging.fbx",                        1.30f, true),
             ("Action_ChopOrMine",    "Ch49_nonPBR@Standing Melee Attack Downward.fbx", 1.65f, false),
             ("Action_WaterPour",     "watering.fbx",                                   1.35f, false),
             ("Action_SickleHarvest", "pull plant.fbx",                                 1.50f, false),
@@ -78,7 +78,15 @@ namespace FarmASU.Editor
             if (clips == null || clips.Length == 0) return;
 
             string fileName = Path.GetFileName(norm);
-            bool shouldLoop = string.Equals(fileName, "kneeling idle.fbx", StringComparison.OrdinalIgnoreCase);
+            bool shouldLoop = false;
+            for (int m = 0; m < ClipMappings.Length; m++)
+            {
+                if (string.Equals(fileName, ClipMappings[m].FileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    shouldLoop = ClipMappings[m].Loop;
+                    break;
+                }
+            }
 
             for (int i = 0; i < clips.Length; i++)
             {
@@ -89,6 +97,7 @@ namespace FarmASU.Editor
                 clips[i].keepOriginalPositionY = true;
                 clips[i].keepOriginalOrientation = true;
                 clips[i].loopTime = shouldLoop;
+                clips[i].loopPose = shouldLoop;
             }
             importer.clipAnimations = clips;
         }

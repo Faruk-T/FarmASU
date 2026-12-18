@@ -58,6 +58,13 @@ namespace FarmASU.Player
         private float _currentLayerWeight;
         private CharacterController _charController;
 
+        // Continuous chaining state for repetitive actions (e.g. HoeTill across adjacent plots)
+        private float _chainGraceUntil;
+        private float _sustainedMoveTime;
+        private PlayerActionKind _lastChainAction = PlayerActionKind.None;
+        private float _lastChainEndTime = -10f;
+        private bool _lastChainWasMixamo;
+
         // Bench sitting state
         private bool _isSeatedOnBench;
         private Transform _activeBench;
@@ -123,24 +130,53 @@ namespace FarmASU.Player
             if (kind == PlayerActionKind.None) return;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck) return;
 
-            // Never interrupt or restart a currently playing action animation from frame 0!
-            if (_activeAction != PlayerActionKind.None || _isSeatedOnBench) return;
+            if (_isSeatedOnBench) return;
 
             ResolveBones();
+
+            // Continuous chaining (e.g. tilling 1st -> 2nd -> 3rd plot back-to-back):
+            // Never reset from frame 0; smoothly extend the active animation so it loops seamlessly!
+            if (_activeAction == kind && IsChainableAction(kind))
+            {
+                float extension = GetChainExtensionFor(kind);
+                _actionDuration = Mathf.Max(_actionDuration, _actionElapsed + extension);
+                _chainGraceUntil = Time.time + 0.55f;
+                _sustainedMoveTime = 0f;
+                return;
+            }
+
+            // Never interrupt or restart a different currently playing action animation from frame 0!
+            if (_activeAction != PlayerActionKind.None) return;
+
+            // If the previous chainable action JUST ended and is still blending out, resume seamlessly
+            // from its current Animator phase instead of snapping back to frame 0.
+            bool resumeSeamlessly = IsChainableAction(kind)
+                && _lastChainAction == kind
+                && _lastChainWasMixamo
+                && (Time.time - _lastChainEndTime) <= 0.45f
+                && _currentLayerWeight > 0.12f
+                && _animator != null
+                && _actionLayerIndex >= 0;
+
             _activeAction = kind;
             _actionElapsed = 0f;
             _actionDuration = GetDurationFor(kind);
-            _playingMixamoClip = false;
+            _playingMixamoClip = resumeSeamlessly;
+            _chainGraceUntil = IsChainableAction(kind) ? Time.time + 0.55f : 0f;
+            _sustainedMoveTime = 0f;
 
             // Prefer REAL Mixamo Humanoid clip on the "FarmActions" Animator layer when available!
-            string mixamoState = GetMixamoStateName(kind);
-            if (!string.IsNullOrEmpty(mixamoState) && _animator != null && _actionLayerIndex >= 0)
+            if (!resumeSeamlessly)
             {
-                int hash = Animator.StringToHash(mixamoState);
-                if (_animator.HasState(_actionLayerIndex, hash))
+                string mixamoState = GetMixamoStateName(kind);
+                if (!string.IsNullOrEmpty(mixamoState) && _animator != null && _actionLayerIndex >= 0)
                 {
-                    _playingMixamoClip = true;
-                    _animator.CrossFadeInFixedTime(hash, 0.10f, _actionLayerIndex, 0f);
+                    int hash = Animator.StringToHash(mixamoState);
+                    if (_animator.HasState(_actionLayerIndex, hash))
+                    {
+                        _playingMixamoClip = true;
+                        _animator.CrossFadeInFixedTime(hash, 0.10f, _actionLayerIndex, 0f);
+                    }
                 }
             }
 
@@ -225,11 +261,25 @@ namespace FarmASU.Player
             }
         }
 
+        private static bool IsChainableAction(PlayerActionKind kind)
+        {
+            return kind == PlayerActionKind.HoeTill;
+        }
+
+        private static float GetChainExtensionFor(PlayerActionKind kind)
+        {
+            switch (kind)
+            {
+                case PlayerActionKind.HoeTill: return 1.55f;
+                default: return GetDurationFor(kind);
+            }
+        }
+
         private static float GetDurationFor(PlayerActionKind kind)
         {
             switch (kind)
             {
-                case PlayerActionKind.HoeTill: return 1.10f;
+                case PlayerActionKind.HoeTill: return 1.85f;
                 case PlayerActionKind.ChopOrMine: return 0.65f;
                 case PlayerActionKind.WaterPour: return 1.25f;
                 case PlayerActionKind.SickleHarvest: return 0.95f;
@@ -291,15 +341,30 @@ namespace FarmASU.Player
             bool shouldBlendIn = _activeAction != PlayerActionKind.None && _playingMixamoClip && !FarmTruckVehicleController.IsPlayerDrivingAnyTruck;
 
             // Cancel smoothly if player starts walking/running mid-animation so controls always feel responsive!
-            if (shouldBlendIn && _actionElapsed > 0.22f && _charController != null)
+            // For chainable actions (HoeTill), tolerate brief side-steps onto the next soil plot before fading out.
+            if (shouldBlendIn && _charController != null)
             {
                 Vector3 horizVel = _charController.velocity;
                 horizVel.y = 0f;
-                if (horizVel.sqrMagnitude > 0.35f)
+                if (IsChainableAction(_activeAction))
                 {
-                    _activeAction = PlayerActionKind.None;
-                    _playingMixamoClip = false;
-                    StopWaterPourStream();
+                    if (Time.time >= _chainGraceUntil && horizVel.sqrMagnitude > 1.0f)
+                    {
+                        _sustainedMoveTime += Time.deltaTime;
+                        if (_sustainedMoveTime >= 0.45f)
+                        {
+                            EndActiveAction(recordChain: true);
+                            shouldBlendIn = false;
+                        }
+                    }
+                    else
+                    {
+                        _sustainedMoveTime = Mathf.Max(0f, _sustainedMoveTime - Time.deltaTime * 2f);
+                    }
+                }
+                else if (_actionElapsed > 0.22f && horizVel.sqrMagnitude > 0.35f)
+                {
+                    EndActiveAction(recordChain: false);
                     shouldBlendIn = false;
                 }
             }
@@ -310,33 +375,53 @@ namespace FarmASU.Player
             _animator.SetLayerWeight(_actionLayerIndex, _currentLayerWeight);
         }
 
+        private void EndActiveAction(bool recordChain)
+        {
+            if (recordChain && IsChainableAction(_activeAction))
+            {
+                _lastChainAction = _activeAction;
+                _lastChainEndTime = Time.time;
+                _lastChainWasMixamo = _playingMixamoClip;
+            }
+            _activeAction = PlayerActionKind.None;
+            _playingMixamoClip = false;
+            _sustainedMoveTime = 0f;
+            StopWaterPourStream();
+        }
+
         private void LateUpdate()
         {
             if (_activeAction == PlayerActionKind.None) return;
             if (FarmTruckVehicleController.IsPlayerDrivingAnyTruck)
             {
                 EndBenchSit();
-                _activeAction = PlayerActionKind.None;
-                _playingMixamoClip = false;
-                StopWaterPourStream();
+                EndActiveAction(recordChain: false);
                 return;
             }
 
             _actionElapsed += Time.deltaTime;
             if (!_isSeatedOnBench && _actionElapsed >= _actionDuration)
             {
-                _activeAction = PlayerActionKind.None;
-                _playingMixamoClip = false;
-                StopWaterPourStream();
+                EndActiveAction(recordChain: true);
                 return;
             }
 
             if (_animator == null || !_animator.isHuman) ResolveBones();
             if (_animator == null || !_animator.isHuman) return;
 
-            // When playing a REAL Mixamo Humanoid clip on the FarmActions layer, only update the water pour stream
+            // When playing a REAL Mixamo Humanoid clip on the FarmActions layer, update water pour & loop guard
             if (_playingMixamoClip)
             {
+                // Safeguard: keep chained actions smoothly looping even if the imported clip has loopTime disabled
+                if (IsChainableAction(_activeAction) && _actionLayerIndex >= 0 && !_animator.IsInTransition(_actionLayerIndex))
+                {
+                    AnimatorStateInfo st = _animator.GetCurrentAnimatorStateInfo(_actionLayerIndex);
+                    if (!st.loop && st.normalizedTime >= 0.94f)
+                    {
+                        _animator.CrossFadeInFixedTime(st.shortNameHash, 0.18f, _actionLayerIndex, 0f);
+                    }
+                }
+
                 if (_activeAction == PlayerActionKind.WaterPour && _waterPourParticles != null && _rightHand != null)
                 {
                     Vector3 pUp = transform.up;
@@ -347,12 +432,20 @@ namespace FarmASU.Player
                 return;
             }
 
-            float u = _isSeatedOnBench ? _actionElapsed : Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration));
+            bool isChained = IsChainableAction(_activeAction);
+            float u = _isSeatedOnBench
+                ? _actionElapsed
+                : (isChained
+                    ? Mathf.Repeat(_actionElapsed / Mathf.Max(0.01f, GetDurationFor(_activeAction)), 1f)
+                    : Mathf.Clamp01(_actionElapsed / Mathf.Max(0.01f, _actionDuration)));
             // Smooth entry & exit envelope so bone transitions never snap (bench stays at full 1.0 until player stands)
             float env = _isSeatedOnBench
                 ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_actionElapsed / 0.28f))
-                : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.16f))
-                  * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f));
+                : (isChained
+                    ? Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(_actionElapsed / 0.18f))
+                      * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((_actionDuration - _actionElapsed) / 0.25f))
+                    : Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(u / 0.16f))
+                      * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((1f - u) / 0.22f)));
 
             Vector3 right = transform.right;
             Vector3 up = transform.up;
