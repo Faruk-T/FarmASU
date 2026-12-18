@@ -125,26 +125,23 @@ namespace FarmASU.Core
 
             switch (itemId.ToLowerInvariant())
             {
-                // Chapter 1 (Sv.1)
+                // Chapter 1 (Sv.1) — Starter tools, Axe (for early tree quest), wheat & apple
                 case "soil_untilled":
                 case "hoe":
                 case "watering_can":
                 case "scythe":
+                case "axe":
                 case "wheat_seed_bag":
                 case "apple":
                     return 1;
 
-                // Chapter 2 (Sv.2) — New grains, Axe, and emergency Kalas/Civata construction materials
+                // Chapter 2 (Sv.2) — New grains, Pickaxe (so player is never level-blocked before Feed Mill), and Kalas/Civata
                 case "barley_seed":
                 case "corn_seed":
-                case "axe":
+                case "pickaxe":
                 case "upgrade_plank":
                 case "upgrade_bolt":
                     return 2;
-
-                // Chapter 3 (Sv.3) — Pickaxe for clearing rocks & gathering bolts
-                case "pickaxe":
-                    return 3;
 
                 // Chapter 4 (Sv.4) — Tomato & Sugarcane
                 case "tomato_seed":

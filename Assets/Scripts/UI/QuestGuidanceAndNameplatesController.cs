@@ -445,6 +445,7 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.VisitMerchant:
+                case StarterQuestStep.BuyFirstPickaxe:
                     _hasObjective = TryFindStation(WorldStationKind.MerchantShop, out _objectivePos);
                     break;
 
@@ -452,11 +453,22 @@ namespace FarmASU.UI
                     _hasObjective = TryFindStation(WorldStationKind.OrderBoard, out _objectivePos);
                     break;
 
+                case StarterQuestStep.UnlockFirstLand:
+                    _hasObjective = TryFindNearestLockedLandBorder(out _objectivePos);
+                    break;
+
+                case StarterQuestStep.ChopTreesForBakery:
+                    _hasObjective = TryFindNearestClearableNature(NatureNodeKind.Tree, out _objectivePos);
+                    break;
+
+                case StarterQuestStep.MineRocksForMill:
+                    _hasObjective = TryFindNearestClearableNature(NatureNodeKind.Boulder, out _objectivePos);
+                    break;
+
                 case StarterQuestStep.BuildProductionMachine:
                 case StarterQuestStep.BuildFeedMill:
                 case StarterQuestStep.BuildDairy:
                 case StarterQuestStep.BuildSugarMill:
-                case StarterQuestStep.ExpandOrCompost:
                     SetupYardZone(offsetX: 8.5f, offsetZ: 2.0f, halfSize: 3.4f, label: "ÖNERİLEN KURULUM ALANI");
                     break;
 
@@ -602,6 +614,60 @@ namespace FarmASU.UI
             return false;
         }
 
+        private bool TryFindNearestLockedLandBorder(out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            if (_player == null) return false;
+            Vector3 pPos = _player.transform.position;
+            float bestSq = float.MaxValue;
+            bool found = false;
+
+            LandExpansionSignInteractable[] signs = FindObjectsByType<LandExpansionSignInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < signs.Length; i++)
+            {
+                if (signs[i] == null || !signs[i].CanInteract(_player.gameObject)) continue;
+                Collider col = signs[i].GetComponent<Collider>();
+                Vector3 pt = col != null ? col.ClosestPoint(pPos) : signs[i].transform.position;
+                Vector3 d = pt - pPos;
+                d.y = 0f;
+                float sq = d.sqrMagnitude;
+                if (sq < bestSq)
+                {
+                    bestSq = sq;
+                    pos = pt;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
+        private bool TryFindNearestClearableNature(NatureNodeKind kind, out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            if (_player == null) return false;
+            Vector3 pPos = _player.transform.position;
+            float bestSq = float.MaxValue;
+            bool found = false;
+
+            ClearableNatureNode[] nodes = FindObjectsByType<ClearableNatureNode>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < nodes.Length; i++)
+            {
+                ClearableNatureNode n = nodes[i];
+                if (n == null || n.Kind != kind) continue;
+                if (n.IsInsideLockedExpansion(out _)) continue;
+                Vector3 d = n.transform.position - pPos;
+                d.y = 0f;
+                float sq = d.sqrMagnitude;
+                if (sq < bestSq)
+                {
+                    bestSq = sq;
+                    pos = n.transform.position;
+                    found = true;
+                }
+            }
+            return found;
+        }
+
         private static bool TryFindMachine(string machineId, out Vector3 pos)
         {
             pos = Vector3.zero;
@@ -671,6 +737,13 @@ namespace FarmASU.UI
             {
                 if (strollers[i] == null) continue;
                 RegisterNameplate(strollers[i].transform, strollers[i].VillagerName, new Color(0.92f, 0.97f, 0.90f, 1f), 0.36f);
+            }
+
+            FestivalMarketStallInteractable[] stalls = FindObjectsByType<FestivalMarketStallInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stalls.Length; i++)
+            {
+                if (stalls[i] == null) continue;
+                RegisterNameplate(stalls[i].transform, stalls[i].StallTitle, new Color(1.0f, 0.88f, 0.44f, 1f), 1.55f);
             }
         }
 

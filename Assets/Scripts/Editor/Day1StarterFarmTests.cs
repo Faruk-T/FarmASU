@@ -95,41 +95,45 @@ namespace FarmASU.Editor
                 qm.NotifyStructureBuilt("fence_gate_wood");
                 AssertTrue(qm.CurrentStep == StarterQuestStep.VisitMerchant, "Second fence/gate must advance to VisitMerchant.");
 
-                // Step 5: Trade at Merchant
-                qm.NotifyMerchantTrade();
-                AssertTrue(qm.CurrentStep == StarterQuestStep.CompleteFirstOrder, "Trading at Merchant must advance to CompleteFirstOrder.");
+                // Step 5: Buy Axe at Merchant
+                qm.NotifyItemPurchased("axe");
+                AssertTrue(qm.CurrentStep == StarterQuestStep.CompleteFirstOrder, "Buying Axe must advance to CompleteFirstOrder.");
 
-                // Step 6: Complete 1 Order on Order Board
+                // Step 6: Complete 1 Order on Order Board -> enters Chapter 2 (UnlockFirstLand)
                 qm.NotifyOrderCompleted();
-                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildProductionMachine, "Completing 1st order must advance to BuildProductionMachine.");
+                AssertTrue(qm.CurrentStep == StarterQuestStep.UnlockFirstLand, "Completing 1st order must advance to UnlockFirstLand.");
 
-                // Step 7: Build Bakery (Chapter 2)
+                // Steps 7-10: Unlock Land -> Chop Tree -> Build Bakery -> Bake Bread (Chapter 2)
+                qm.NotifyLandExpanded();
+                AssertTrue(qm.CurrentStep == StarterQuestStep.ChopTreesForBakery, "Expanding land must advance to ChopTreesForBakery.");
+                qm.NotifyNatureCleared(isTree: true);
+                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildProductionMachine, "Chopping tree must advance to BuildProductionMachine.");
                 qm.NotifyStructureBuilt("bakery");
                 AssertTrue(qm.CurrentStep == StarterQuestStep.BakeFirstBread, "Building bakery must advance to BakeFirstBread.");
-
-                // Steps 8-9: Bake bread & expand/chop/compost
                 qm.NotifyProductionCollected("bakery", "bread");
-                AssertTrue(qm.CurrentStep == StarterQuestStep.ExpandOrCompost, "Baking bread must advance to ExpandOrCompost.");
-                qm.NotifyLandExpanded();
-                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildFeedMill, "Expanding land must advance to Chapter 3 BuildFeedMill.");
+                AssertTrue(qm.CurrentStep == StarterQuestStep.BuyFirstPickaxe, "Baking bread must advance to Chapter 3 BuyFirstPickaxe.");
 
-                // Steps 10-13: Feed Mill -> Chicken Coop -> Chicken -> Egg (Chapter 3)
+                // Steps 11-16: Pickaxe -> Mine Rock -> Feed Mill -> Chicken Coop -> Chicken -> Egg (Chapter 3)
+                qm.NotifyItemPurchased("pickaxe");
+                AssertTrue(qm.CurrentStep == StarterQuestStep.MineRocksForMill, "Buying pickaxe must advance to MineRocksForMill.");
+                qm.NotifyNatureCleared(isTree: false);
+                AssertTrue(qm.CurrentStep == StarterQuestStep.BuildFeedMill, "Mining rock must advance to BuildFeedMill.");
                 qm.NotifyStructureBuilt("feed_mill");
                 qm.NotifyStructureBuilt("chicken_coop_custom");
                 qm.NotifyStructureBuilt("farm_chicken");
                 qm.NotifyAnimalProductCollected("egg");
                 AssertTrue(qm.CurrentStep == StarterQuestStep.BuildAnimalBarn, "Collecting egg must advance to Chapter 4 BuildAnimalBarn.");
 
-                // Steps 14-16: Animal Barn -> Cow -> Sprinkler/Milk (Chapter 4)
+                // Steps 17-19: Animal Barn -> Cow -> Sprinkler/Milk (Chapter 4)
                 qm.NotifyStructureBuilt("animal_barn_custom");
                 qm.NotifyStructureBuilt("farm_cow");
                 qm.NotifyStructureBuilt("sprinkler_basic");
                 AssertTrue(qm.CurrentStep == StarterQuestStep.BuildDairy, "Placing sprinkler must advance to Chapter 5 BuildDairy.");
 
-                // Steps 17-18: Dairy -> Sugar Mill (Chapter 5 Finale)
+                // Steps 20-21: Dairy -> Sugar Mill (Chapter 5 Finale)
                 qm.NotifyStructureBuilt("dairy");
                 qm.NotifyStructureBuilt("sugar_mill");
-                AssertTrue(qm.IsAllCompleted, "Building Sugar Mill must complete all 18 story quests.");
+                AssertTrue(qm.IsAllCompleted, "Building Sugar Mill must complete all 21 story quests.");
             }
             finally
             {

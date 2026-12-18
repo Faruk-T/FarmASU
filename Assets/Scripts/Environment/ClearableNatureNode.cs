@@ -36,8 +36,9 @@ namespace FarmASU.Environment
         public string RequiredToolName => _kind == NatureNodeKind.Tree ? "Balta" : "Kazma";
         public int RequiredToolShopPrice => _kind == NatureNodeKind.Tree ? 60 : 75;
         public string RewardItemId => _kind == NatureNodeKind.Tree ? FarmStorageManager.PlankItemId : FarmStorageManager.BoltItemId;
-        public string RewardDisplayName => _kind == NatureNodeKind.Tree ? "Kalas" : "Civata";
-        public int RewardXP => _kind == NatureNodeKind.Tree ? 5 : 6;
+        public string RewardDisplayName => _kind == NatureNodeKind.Tree ? "Kalas" : "Cıvata";
+        public int RewardQuantity => _kind == NatureNodeKind.Tree ? 3 : 2;
+        public int RewardXP => _kind == NatureNodeKind.Tree ? 6 : 7;
 
         public string InteractionPrompt
         {
@@ -52,8 +53,8 @@ namespace FarmASU.Environment
                 if (IsHoldingRequiredTool(out _, out _))
                 {
                     return _kind == NatureNodeKind.Tree
-                        ? $"[Basılı Tut] Ağacı Kes (+1 {RewardDisplayName} · +{RewardXP} XP)"
-                        : $"[Basılı Tut] Kayayı Kır (+1 {RewardDisplayName} · +{RewardXP} XP)";
+                        ? $"[Basılı Tut] Ağacı Kes (+{RewardQuantity} {RewardDisplayName} · +{RewardXP} XP)"
+                        : $"[Basılı Tut] Kayayı Kır (+{RewardQuantity} {RewardDisplayName} · +{RewardXP} XP)";
                 }
 
                 return _kind == NatureNodeKind.Tree
@@ -160,7 +161,7 @@ namespace FarmASU.Environment
             if (IsInsideLockedExpansion(out LandExpansionZoneDef lockedZone))
             {
                 ToastNotificationUI.Show(
-                    $"Bu {(_kind == NatureNodeKind.Tree ? "ağaç" : "kaya")} kilitli arazide ({lockedZone.DisplayName})! Önce arazi tabelasına [E] ile basıp satın al.",
+                    $"Bu {(_kind == NatureNodeKind.Tree ? "ağaç" : "kaya")} kilitli arazide ({lockedZone.DisplayName})! Önce kırmızı sınır çizgisine yaklaşıp [E] ile araziyi satın al.",
                     ToastType.Warning);
                 return;
             }
@@ -195,26 +196,26 @@ namespace FarmASU.Environment
             }
 
             // 2. Deposit reward (Kalas / Civata) into Barn (or Inventory fallback). TryDeposit returns unfitted remainder.
-            bool stored = false;
+            int totalQty = RewardQuantity;
+            int rem = totalQty;
             bool storedInBarn = false;
             FarmStorageManager storage = FarmStorageManager.Instance;
             if (storage != null)
             {
-                int rem = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, 1);
-                stored = rem == 0;
-                storedInBarn = stored;
+                rem = storage.TryDeposit(FarmStorageKind.Barn, RewardItemId, totalQty);
+                if (rem < totalQty) storedInBarn = true;
             }
 
-            if (!stored && inventory != null)
+            if (rem > 0 && inventory != null)
             {
                 ItemDatabase db = FarmASU.Farming.FruitTreeCatalog.ResolveItemDatabase();
                 ItemDefinition rewardDef = db != null ? db.GetItem(RewardItemId) : null;
                 if (rewardDef != null)
                 {
-                    int unadded = inventory.TryAddItem(rewardDef, 1);
-                    stored = unadded == 0;
+                    rem = inventory.TryAddItem(rewardDef, rem);
                 }
             }
+            int storedCount = totalQty - rem;
 
             // 3. XP, VFX/SFX, persistence & destroy
             FarmProgressionManager.Instance?.AddXP(RewardXP);
@@ -223,7 +224,7 @@ namespace FarmASU.Environment
 
             string verb = _kind == NatureNodeKind.Tree ? "Ağaç kesildi" : "Kaya kırıldı";
             string destLabel = storedInBarn ? "Ambar'a eklendi" : "Çanta'ya eklendi";
-            string rewardMsg = stored ? $" (+1 {RewardDisplayName} {destLabel} · +{RewardXP} XP)" : $" (+{RewardXP} XP)";
+            string rewardMsg = storedCount > 0 ? $" (+{storedCount} {RewardDisplayName} {destLabel} · +{RewardXP} XP)" : $" (+{RewardXP} XP)";
             ToastNotificationUI.Show($"{verb}!{rewardMsg}", ToastType.Success);
 
             LivingWorldNatureSpawner.Instance?.MarkNodeCleared(_nodeId);

@@ -647,6 +647,7 @@ namespace FarmASU.UI
                     {
                         ClockAndGoldHUD.Instance.AddGold(-paid);
                     }
+                    StarterQuestManager.Instance?.NotifyItemPurchased(row.BoundItem.Id);
                 }
             }
             else

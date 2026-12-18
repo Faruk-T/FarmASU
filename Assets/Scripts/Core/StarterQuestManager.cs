@@ -11,30 +11,36 @@ namespace FarmASU.Core
         WaterFirstCrop = 1,
         HarvestFirstCrop = 2,
         PlaceFencesOrGate = 3,
-        VisitMerchant = 4,
+        VisitMerchant = 4,          // Buy Axe ("Balta Satın Al")
         CompleteFirstOrder = 5,
 
-        // Chapter 2 (Sv.2): Köy Fırını & Balta
-        BuildProductionMachine = 6,
-        BakeFirstBread = 7,
-        ExpandOrCompost = 8,
+        // Chapter 2 (Sv.2): Arazi Aç -> Ağaç Kes -> Köy Fırını -> Ekmek
+        UnlockFirstLand = 6,
+        ChopTreesForBakery = 7,
+        BuildProductionMachine = 8,
+        BakeFirstBread = 9,
 
-        // Chapter 3 (Sv.3): Kümes & Yem Değirmeni
-        BuildFeedMill = 9,
-        BuildChickenCoop = 10,
-        PlaceFirstChicken = 11,
-        CollectFirstEgg = 12,
+        // Chapter 3 (Sv.3): Kazma Al -> Kaya Kır -> Yem Değirmeni -> Kümes & Yumurta
+        BuyFirstPickaxe = 10,
+        MineRocksForMill = 11,
+        BuildFeedMill = 12,
+        BuildChickenCoop = 13,
+        PlaceFirstChicken = 14,
+        CollectFirstEgg = 15,
 
         // Chapter 4 (Sv.4): Büyük Ahır & Süt
-        BuildAnimalBarn = 13,
-        PlaceFirstCow = 14,
-        SprinklerOrMilk = 15,
+        BuildAnimalBarn = 16,
+        PlaceFirstCow = 17,
+        SprinklerOrMilk = 18,
 
         // Chapter 5 (Sv.5): Mandıra & Şeker Değirmeni
-        BuildDairy = 16,
-        BuildSugarMill = 17,
+        BuildDairy = 19,
+        BuildSugarMill = 20,
 
-        AllCompleted = 18
+        AllCompleted = 21,
+
+        // Backwards-compat alias
+        ExpandOrCompost = UnlockFirstLand
     }
 
     public readonly struct StarterQuestInfo
@@ -92,28 +98,31 @@ namespace FarmASU.Core
             new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         1, "MİRAS ÇİFTLİK",  1, "Can Suyu",            "[2] Sulama Matarasını seç, ektiğin toprağa [E] basılı tutup sula",                  1,  15,  8),
             new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       1, "MİRAS ÇİFTLİK",  1, "İlk Hasat",           "Buğday olgunlaşınca [3] Orak seç, [E] basılı tutup biç",                            1,  30, 12),
             new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] → ÇİTLER sekmesinden 2 Bahçe Çiti/Kapı seç, yeşil çizgili alana [Sol Tık] koy", 2,  40, 12),
-            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Tüccar Ziyareti",     "Altın oku takip et, Tüccar tezgahında [E] basıp tohum al veya mahsul sat",          1,  50, 14),
-            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Ok yönündeki Sipariş Panosuna [E] bas ve 1 siparişi teslim et",                     1,  75, 16),
+            new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Balta Satın Al",      "Altın oku takip et, Tüccar tezgahında [E] basıp 1 Balta satın al",                  1,  65, 14),
+            new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Ok yönündeki Sipariş Panosuna [E] bas ve 1 siparişi teslim et",                     1,  85, 16),
 
-            // Chapter 2 (Sv.2 — Köy Fırını & Balta)
-            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] → YAPILAR sekmesinden Fırın seç, yeşil önerilen alana [Sol Tık] inşa et",       1, 110, 22),
-            new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırına yaklaşıp [E] bas, Ekmek pişir ve hazır olunca [E] ile topla",                1,  85, 22),
-            new StarterQuestInfo(StarterQuestStep.ExpandOrCompost,        2, "KÖY FIRINI",     2, "Arazi & Doğa",        "Kırmızı sınırdan [E] arazi aç, ağaç kes veya [B] → TARLA'dan Gübre Varili kur",     1, 110, 26),
+            // Chapter 2 (Sv.2 — Arazi Aç -> Ağaç Kes -> Köy Fırını -> Ekmek)
+            new StarterQuestInfo(StarterQuestStep.UnlockFirstLand,        2, "KÖY FIRINI",     2, "İlk Arazini Aç",      "Altın oku takip et, kırmızı sınır çizgisine gidip [E] bas ve yeni arazi aç",        1, 100, 24),
+            new StarterQuestInfo(StarterQuestStep.ChopTreesForBakery,     2, "KÖY FIRINI",     2, "Ağaç Kes & Kalas Al", "Balta ile yeni açtığın arazideki 1 ağaca yaklaşıp [E] basılı tutarak kes",          1,  80, 26),
+            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] → YAPILAR sekmesinden Fırın seç (3 Kalas), yeşil önerilen alana [Sol Tık] kur", 1, 120, 30),
+            new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırına yaklaşıp [E] bas, Ekmek pişir (18 sn) ve hazır olunca [E] ile topla",        1,  95, 32),
 
-            // Chapter 3 (Sv.3 — Kümes & Yem Değirmeni)
-            new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni",       "[B] → YAPILAR sekmesinden Yem Değirmeni seç, yeşil alana inşa et",                  1, 130, 28),
-            new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi",        "[B] → HAYVANLAR sekmesinden Tavuk Kümesi seç, yeşil alana inşa et",                 1, 150, 30),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanındaki yeşil alana koy",        1,  90, 26),
-            new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Kümeste yem/suyu doldur, Folluktan [E] ile Yumurta topla",                          1, 120, 34),
+            // Chapter 3 (Sv.3 — Kazma Al -> Kaya Kır -> Yem Değirmeni -> Kümes & Yumurta)
+            new StarterQuestInfo(StarterQuestStep.BuyFirstPickaxe,        3, "KÜMES & BAHÇE",  2, "Kazma Satın Al",      "Yem Değirmeni için taş/cıvata lazım! Tüccar tezgahından [E] Kazma satın al",        1,  90, 24),
+            new StarterQuestInfo(StarterQuestStep.MineRocksForMill,       3, "KÜMES & BAHÇE",  2, "Kaya Kır & Malzeme",  "Kazma ile arazindeki 1 kayayı [E] basılı tutup kır (+2 Cıvata verir)",              1,  95, 26),
+            new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni Kur",   "(1 ağaç daha kesip 3 Kalas tamamla) [B] → YAPILAR'dan Yem Değirmeni kur",           1, 140, 30),
+            new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi Kur",    "(1 ağaç + 1 kaya ile malzeme topla) [B] → HAYVANLAR'dan Tavuk Kümesi inşa et",      1, 160, 32),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanındaki yeşil alana koy",        1,  95, 28),
+            new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Yem Değirmeninde yem üret, kümeste yem/suyu doldur ve Folluktan [E] Yumurta al",    1, 130, 36),
 
             // Chapter 4 (Sv.4 — Büyük Ahır & Süt)
-            new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "[B] → HAYVANLAR sekmesinden 6 bölmeli Hayvan Ahırı seç, yeşil alana kur",           1, 220, 45),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] → HAYVANLAR sekmesinden 1 İnek seç, ahırın yanındaki yeşil alana koy",          1, 160, 45),
-            new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "[B] → TARLA'dan Fıskiye kur veya ahırdaki İneğe [E] basıp süt sağ",                 1, 180, 50),
+            new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "(2 ağaç + 2 kaya ile 6 Kalas, 4 Cıvata topla) [B] → HAYVANLAR'dan Hayvan Ahırı kur",1, 240, 48),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] → HAYVANLAR sekmesinden 1 İnek seç, ahırın yanındaki yeşil alana koy",          1, 165, 45),
+            new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "(1 kaya kırıp) [B] → TARLA'dan Fıskiye kur veya ahırdaki İneğe [E] basıp süt sağ",  1, 185, 50),
 
             // Chapter 5 (Sv.5 — Mandıra & Şeker Değirmeni)
-            new StarterQuestInfo(StarterQuestStep.BuildDairy,             5, "MANDIRA & ŞEKER",5, "Mandıra İnşa Et",     "[B] → YAPILAR sekmesinden Mandıra seç, yeşil alana kur (Krema & Tereyağı)",         1, 240, 65),
-            new StarterQuestInfo(StarterQuestStep.BuildSugarMill,         5, "MANDIRA & ŞEKER",5, "Şeker Değirmeni",     "[B] → YAPILAR sekmesinden Şeker Değirmeni seç, yeşil alana kur (Vadi Ustası!)",     1, 350, 95)
+            new StarterQuestInfo(StarterQuestStep.BuildDairy,             5, "MANDIRA & ŞEKER",5, "Mandıra İnşa Et",     "(6 Kalas + 4 Cıvata topla) [B] → YAPILAR'dan Mandıra kur (Krema & Tereyağı)",       1, 250, 65),
+            new StarterQuestInfo(StarterQuestStep.BuildSugarMill,         5, "MANDIRA & ŞEKER",5, "Şeker Değirmeni",     "(6 Kalas + 4 Cıvata topla) [B] → YAPILAR'dan Şeker Değirmeni kur (Vadi Ustası!)",   1, 360, 95)
         };
 
         private int _currentStepIndex = 0;
@@ -178,6 +187,7 @@ namespace FarmASU.Core
             _currentStepIndex = 0;
             _currentProgress = 0;
             OnQuestStateChanged?.Invoke();
+            CheckAutoSatisfiedPrerequisiteStep();
         }
 
         public void LoadState(int stepIndex, int progress)
@@ -192,6 +202,7 @@ namespace FarmASU.Core
                 _currentProgress = Mathf.Clamp(progress, 0, Steps[_currentStepIndex].TargetCount - 1);
             }
             OnQuestStateChanged?.Invoke();
+            CheckAutoSatisfiedPrerequisiteStep();
         }
 
         public void NotifyCropPlanted(string cropId)
@@ -225,7 +236,7 @@ namespace FarmASU.Core
             }
             else if (structureId == "compost_barrel")
             {
-                AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+                // Optional bonus decor/farming structure
             }
             else if (structureId == "feed_mill")
             {
@@ -262,9 +273,31 @@ namespace FarmASU.Core
             }
         }
 
+        public void NotifyItemPurchased(string itemId)
+        {
+            if (string.IsNullOrEmpty(itemId)) return;
+            if (string.Equals(itemId, "axe", StringComparison.OrdinalIgnoreCase))
+            {
+                AdvanceIfActive(StarterQuestStep.VisitMerchant, 1);
+            }
+            else if (string.Equals(itemId, "pickaxe", StringComparison.OrdinalIgnoreCase))
+            {
+                AdvanceIfActive(StarterQuestStep.BuyFirstPickaxe, 1);
+            }
+        }
+
         public void NotifyMerchantTrade()
         {
-            AdvanceIfActive(StarterQuestStep.VisitMerchant, 1);
+            // Only advance VisitMerchant ("Balta Satın Al") if player now holds an Axe (or in headless unit tests with no inventory).
+            FarmASU.Inventory.InventoryController inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
+            if (inv == null || inv.CountItem("axe") > 0)
+            {
+                AdvanceIfActive(StarterQuestStep.VisitMerchant, 1);
+            }
+            if (inv != null && inv.CountItem("pickaxe") > 0)
+            {
+                AdvanceIfActive(StarterQuestStep.BuyFirstPickaxe, 1);
+            }
         }
 
         public void NotifyOrderCompleted()
@@ -282,12 +315,19 @@ namespace FarmASU.Core
 
         public void NotifyLandExpanded()
         {
-            AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+            AdvanceIfActive(StarterQuestStep.UnlockFirstLand, 1);
         }
 
         public void NotifyNatureCleared(bool isTree)
         {
-            AdvanceIfActive(StarterQuestStep.ExpandOrCompost, 1);
+            if (isTree)
+            {
+                AdvanceIfActive(StarterQuestStep.ChopTreesForBakery, 1);
+            }
+            else
+            {
+                AdvanceIfActive(StarterQuestStep.MineRocksForMill, 1);
+            }
         }
 
         public void NotifyAnimalProductCollected(string productItemId)
@@ -362,6 +402,56 @@ namespace FarmASU.Core
             }
 
             OnQuestStateChanged?.Invoke();
+            CheckAutoSatisfiedPrerequisiteStep();
+        }
+
+        private bool _isCheckingAutoStep;
+
+        private void CheckAutoSatisfiedPrerequisiteStep()
+        {
+            // Prevent soft-locks if player already bought Axe / Pickaxe or unlocked a Land Parcel earlier!
+            if (_isCheckingAutoStep || IsAllCompleted) return;
+            _isCheckingAutoStep = true;
+            try
+            {
+                int guard = 0;
+                while (!IsAllCompleted && guard++ < 5)
+                {
+                    StarterQuestStep cur = Steps[_currentStepIndex].Step;
+                    if (cur == StarterQuestStep.VisitMerchant)
+                    {
+                        FarmASU.Inventory.InventoryController inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
+                        if (inv != null && inv.CountItem("axe") > 0)
+                        {
+                            AdvanceIfActive(StarterQuestStep.VisitMerchant, 1);
+                            continue;
+                        }
+                    }
+                    else if (cur == StarterQuestStep.UnlockFirstLand)
+                    {
+                        FarmASU.Environment.LandExpansionManager lem = FarmASU.Environment.LandExpansionManager.Instance;
+                        if (lem != null && lem.UnlockedZoneCount > 0)
+                        {
+                            AdvanceIfActive(StarterQuestStep.UnlockFirstLand, 1);
+                            continue;
+                        }
+                    }
+                    else if (cur == StarterQuestStep.BuyFirstPickaxe)
+                    {
+                        FarmASU.Inventory.InventoryController inv = FindAnyObjectByType<FarmASU.Inventory.InventoryController>();
+                        if (inv != null && inv.CountItem("pickaxe") > 0)
+                        {
+                            AdvanceIfActive(StarterQuestStep.BuyFirstPickaxe, 1);
+                            continue;
+                        }
+                    }
+                    break;
+                }
+            }
+            finally
+            {
+                _isCheckingAutoStep = false;
+            }
         }
     }
 }

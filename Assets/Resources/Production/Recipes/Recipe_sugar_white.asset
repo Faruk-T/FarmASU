@@ -21,5 +21,5 @@ MonoBehaviour:
     Quantity: 2
   _outputItem: {fileID: 11400000, guid: 3dbfca670d8d2e04c9331cf8eae9d626, type: 2}
   _outputQuantity: 1
-  _durationSeconds: 360
+  _durationSeconds: 45
   _completionXP: 9
