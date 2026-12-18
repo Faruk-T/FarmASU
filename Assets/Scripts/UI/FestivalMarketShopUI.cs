@@ -333,7 +333,7 @@ namespace FarmASU.UI
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
             if (!GameTestMode.UnlimitedResources && gold < deal.DiscountPrice)
             {
-                ToastNotificationUI.Show($"Yetersiz altın! {deal.DiscountPrice}g gerekli.", ToastType.Warning);
+                ToastNotificationUI.Show($"Yetersiz altın! {deal.DiscountPrice}$ gerekli.", ToastType.Warning);
                 return;
             }
 
@@ -350,7 +350,7 @@ namespace FarmASU.UI
 
             deal.RemainingStock--;
             FarmAudioAndVfxFeedback.PlayCoinReward();
-            ToastNotificationUI.Show($"{deal.Title} satın alındı! (-{deal.DiscountPrice}g)", ToastType.Success);
+            ToastNotificationUI.Show($"{deal.Title} satın alındı! (-{deal.DiscountPrice}$)", ToastType.Success);
             RefreshDealsUI();
         }
 
@@ -545,7 +545,7 @@ namespace FarmASU.UI
             }
 
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
-            if (_goldDisplayText != null) _goldDisplayText.text = $"Altın: {gold:N0}g";
+            if (_goldDisplayText != null) _goldDisplayText.text = $"Altın: {gold:N0}$";
 
             for (int i = 0; i < _dealCards.Count; i++)
             {

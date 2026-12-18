@@ -477,7 +477,7 @@ namespace FarmASU.Economy
 
             string bonusTag = goldMult > 1.02f ? " ★Bonus!" : "";
             ToastNotificationUI.Show(
-                $"{customer} siparişi teslim edildi! (+{gold}g, +{xp} XP, +18 Güven{bonusTag})",
+                $"{customer} siparişi teslim edildi! (+{gold}$, +{xp} XP, +18 Güven{bonusTag})",
                 ToastType.Success);
 
             rel?.AddTrustByName(customer, 18);

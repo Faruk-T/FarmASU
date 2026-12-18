@@ -186,7 +186,7 @@ namespace FarmASU.UI
                 {
                     _feedButtonLabel.text = isFull
                         ? "KARNI TOK ✓"
-                        : $"KÖPEĞİ BESLE ({DoghouseController.FeedGoldCost}g)";
+                        : $"KÖPEĞİ BESLE ({DoghouseController.FeedGoldCost}$)";
                 }
             }
         }

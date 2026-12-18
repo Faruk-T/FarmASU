@@ -131,13 +131,13 @@ namespace FarmASU.Editor
 
             // 4 Summary Rows matching mockup
             BuildSummaryRow(parchment.transform, "Row_Crops", art.CropGrowthIcon, "Büyüyen Ekinler", "+8", UITheme.TextOnParchment, -130f, out TextMeshProUGUI cropsValTxt);
-            BuildSummaryRow(parchment.transform, "Row_Earned", art.GoldCoinIcon, "Kazanılan Altın", "+350g", UITheme.LeafGreen, -196f, out TextMeshProUGUI earnedValTxt);
-            BuildSummaryRow(parchment.transform, "Row_Spent", art.ShoppingBagIcon, "Harcanan Altın", "-120g", UITheme.WarningRed, -262f, out TextMeshProUGUI spentValTxt);
+            BuildSummaryRow(parchment.transform, "Row_Earned", art.GoldCoinIcon, "Kazanılan Altın", "+350$", UITheme.LeafGreen, -196f, out TextMeshProUGUI earnedValTxt);
+            BuildSummaryRow(parchment.transform, "Row_Spent", art.ShoppingBagIcon, "Harcanan Altın", "-120$", UITheme.WarningRed, -262f, out TextMeshProUGUI spentValTxt);
 
             GameObject midDiv = CreateSimpleImage("MidDivider", parchment.transform, null, UITheme.ParchmentDivider);
             SetRect(midDiv.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -304f), new Vector2(-72f, 2f));
 
-            BuildSummaryRow(parchment.transform, "Row_Net", art.GoldCoinIcon, "Toplam Net Gelir", "+230g", UITheme.TextOnParchment, -342f, out TextMeshProUGUI netValTxt);
+            BuildSummaryRow(parchment.transform, "Row_Net", art.GoldCoinIcon, "Toplam Net Gelir", "+230$", UITheme.TextOnParchment, -342f, out TextMeshProUGUI netValTxt);
 
             GameObject botDiv = CreateSimpleImage("BottomDivider", parchment.transform, null, UITheme.ParchmentDivider);
             SetRect(botDiv.GetComponent<RectTransform>(), new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f), new Vector2(0f, -396f), new Vector2(-120f, 2f));

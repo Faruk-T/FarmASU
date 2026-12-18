@@ -611,14 +611,14 @@ namespace FarmASU.UI
                         SetCostBadge(card.WoodCostGroup, card.WoodCostText, invCost, "x{0}", HasInventoryItem(def.InventoryItemId, invCost));
                         SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
                         SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}$", HasGold(def.GoldCost));
                     }
                     else
                     {
                         SetCostBadge(card.WoodCostGroup, card.WoodCostText, def.WoodCost, "x{0}", HasResource("wood", def.WoodCost));
                         SetCostBadge(card.StoneCostGroup, card.StoneCostText, def.StoneCost, "x{0}", HasResource("stone", def.StoneCost));
                         SetCostBadge(card.WheatCostGroup, card.WheatCostText, def.WheatCost, "x{0}", HasResource("wheat", def.WheatCost));
-                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}g", HasGold(def.GoldCost));
+                        SetCostBadge(card.GoldCostGroup, card.GoldCostText, def.GoldCost, "{0}$", HasGold(def.GoldCost));
                     }
                 }
             }
@@ -2670,7 +2670,7 @@ namespace FarmASU.UI
         private static string BuildCompactCostLabel(BuildItemDef def)
         {
             List<string> parts = new List<string>(4);
-            if (def.GoldCost > 0) parts.Add($"{def.GoldCost}g");
+            if (def.GoldCost > 0) parts.Add($"{def.GoldCost}$");
             if (def.WoodCost > 0) parts.Add($"{def.WoodCost} Kalas");
             if (def.StoneCost > 0) parts.Add($"{def.StoneCost} Cıvata");
             if (def.WheatCost > 0) parts.Add($"{def.WheatCost} Buğday");

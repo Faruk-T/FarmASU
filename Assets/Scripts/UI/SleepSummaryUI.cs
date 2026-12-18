@@ -301,20 +301,20 @@ namespace FarmASU.UI
 
             if (_earnedGoldValueText != null)
             {
-                _earnedGoldValueText.text = $"+{Mathf.Max(0, earned)}g";
+                _earnedGoldValueText.text = $"+{Mathf.Max(0, earned)}$";
                 _earnedGoldValueText.color = UITheme.LeafGreen;
             }
 
             if (_spentGoldValueText != null)
             {
-                _spentGoldValueText.text = $"-{Mathf.Max(0, spent)}g";
+                _spentGoldValueText.text = $"-{Mathf.Max(0, spent)}$";
                 _spentGoldValueText.color = UITheme.WarningRed;
             }
 
             if (_netGoldValueText != null)
             {
                 int net = earned - spent;
-                _netGoldValueText.text = net >= 0 ? $"+{net}g" : $"-{Mathf.Abs(net)}g";
+                _netGoldValueText.text = net >= 0 ? $"+{net}$" : $"-{Mathf.Abs(net)}$";
                 _netGoldValueText.color = UITheme.TextOnParchment;
             }
         }

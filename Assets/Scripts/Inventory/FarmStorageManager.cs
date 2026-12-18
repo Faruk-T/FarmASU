@@ -334,7 +334,7 @@ namespace FarmASU.Inventory
             {
                 if (currentGold < goldCost)
                 {
-                    failureReason = $"Yetersiz altın! ({goldCost}g gerekli)";
+                    failureReason = $"Yetersiz altın! ({goldCost}$ gerekli)";
                     return false;
                 }
 

@@ -58,7 +58,7 @@ namespace FarmASU.Environment
 
                 if (!IsRepaired)
                 {
-                    return $"Harabe Kamyonet — Tamir Et ({RepairGoldCost:N0}g)";
+                    return $"Harabe Kamyonet — Tamir Et ({RepairGoldCost:N0}$)";
                 }
 
                 return "Tamir Edilmiş Kamyonet (Sürüş Yakında)";
@@ -114,7 +114,7 @@ namespace FarmASU.Environment
                 int gold = ClockAndGoldHUD.Instance.CurrentGold;
                 if (gold < RepairGoldCost)
                 {
-                    blockReason = $"Yetersiz altın! {RepairGoldCost:N0}g gerekli (Mevcut: {gold:N0}g).";
+                    blockReason = $"Yetersiz altın! {RepairGoldCost:N0}$ gerekli (Mevcut: {gold:N0}$).";
                     return false;
                 }
             }

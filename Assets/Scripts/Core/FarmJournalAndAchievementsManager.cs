@@ -56,7 +56,7 @@ namespace FarmASU.Core
             new FarmAchievementDef("first_order",      "Köyün Tedarikçisi",  "Sipariş Panosundan 1 sipariş teslim et",      1,   50, 20),
             new FarmAchievementDef("order_champion",   "Sipariş Şampiyonu",  "Sipariş Panosundan 5 sipariş tamamla",        5,  200, 60),
             new FarmAchievementDef("villager_friend",  "Köylülerin Gözdesi", "Ziyaretçi köylülere 3 doğrudan satış yap",    3,  120, 35),
-            new FarmAchievementDef("gold_collector",   "Altın Kese",         "Toplam 500g altın kazan",                   500,  100, 30),
+            new FarmAchievementDef("gold_collector",   "Altın Kese",         "Toplam 500$ altın kazan",                   500,  100, 30),
             new FarmAchievementDef("rising_farmer",    "Yükselen Çiftçi",    "Çiftlik Seviyesi 3'e ulaş",                   3,  150, 40)
         };
 
@@ -248,7 +248,7 @@ namespace FarmASU.Core
                     {
                         FarmAudioAndVfxFeedback.PlayCoinReward();
                         ToastNotificationUI.Show(
-                            $"+ Başarım Açıldı: {def.Title}! (+{def.RewardGold}g, +{def.RewardXP} XP)",
+                            $"+ Başarım Açıldı: {def.Title}! (+{def.RewardGold}$, +{def.RewardXP} XP)",
                             ToastType.Success);
                     }
 

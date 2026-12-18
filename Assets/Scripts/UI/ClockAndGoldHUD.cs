@@ -346,7 +346,7 @@ namespace FarmASU.UI
         {
             if (_goldText != null)
             {
-                _goldText.text = $"{_currentGold}g";
+                _goldText.text = $"{_currentGold}$";
             }
 
             if (_goldIcon != null)

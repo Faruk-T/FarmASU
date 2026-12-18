@@ -57,8 +57,8 @@ namespace FarmASU.Environment
                 }
 
                 return _kind == NatureNodeKind.Tree
-                    ? $"Ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)"
-                    : $"Kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}g)";
+                    ? $"Ağacı kesmek için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}$)"
+                    : $"Kayayı kırmak için {RequiredToolName} tut (Tüccar {RequiredToolShopPrice}$)";
             }
         }
 
@@ -168,7 +168,7 @@ namespace FarmASU.Environment
             if (!IsHoldingRequiredTool(out InventoryController inventory, out int slotIndex))
             {
                 ToastNotificationUI.Show(
-                    $"{(_kind == NatureNodeKind.Tree ? "Ağacı kesmek" : "Kayayı kırmak")} için eline {RequiredToolName} al! (Tüccar'dan {RequiredToolShopPrice}g'ye alabilirsin)",
+                    $"{(_kind == NatureNodeKind.Tree ? "Ağacı kesmek" : "Kayayı kırmak")} için eline {RequiredToolName} al! (Tüccar'dan {RequiredToolShopPrice}$'a alabilirsin)",
                     ToastType.Warning);
                 return;
             }

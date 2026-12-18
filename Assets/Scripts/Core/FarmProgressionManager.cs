@@ -151,7 +151,7 @@ namespace FarmASU.Core
                     unlocks = new[]
                     {
                         $"Çiftlik Kapasitesi Arttı: Toplam {newPlots} tarla parseli",
-                        $"Vadinin Ustası Ödülü: +{goldBonus}g Altın kasana eklendi",
+                        $"Vadinin Ustası Ödülü: +{goldBonus}$ Altın kasana eklendi",
                         "Tüm üretim binaları, hayvanlar ve gurme köy siparişleri aktif"
                     };
                     break;
@@ -224,7 +224,7 @@ namespace FarmASU.Core
                     else
                     {
                         ToastNotificationUI.Show(
-                            $"Seviye {_level} Oldun! +{goldBonus}g • Yeni Toprak Limiti: {MaxSoilPlots} parsel",
+                            $"Seviye {_level} Oldun! +{goldBonus}$ • Yeni Toprak Limiti: {MaxSoilPlots} parsel",
                             ToastType.Success);
                     }
                 }

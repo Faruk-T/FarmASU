@@ -507,7 +507,7 @@ namespace FarmASU.UI
                 if (inspectedDef != null && inspectedDef.SellPrice > 0)
                 {
                     _sellValueBox.SetActive(true);
-                    _sellValueText.text = $"{inspectedDef.SellPrice}g";
+                    _sellValueText.text = $"{inspectedDef.SellPrice}$";
                 }
                 else if (inspectedDef != null)
                 {
@@ -837,7 +837,7 @@ namespace FarmASU.UI
                 ClockAndGoldHUD.Instance.AddGold(def.SellPrice);
             }
 
-            ToastNotificationUI.Show($"+{def.SellPrice}g ({def.DisplayName} Satıldı)", ToastType.Gold);
+            ToastNotificationUI.Show($"+{def.SellPrice}$ ({def.DisplayName} Satıldı)", ToastType.Gold);
         }
 
         private void HandleHotbarSelectionChanged(int slotIndex, InventorySlot slot, ItemDefinition itemDef)

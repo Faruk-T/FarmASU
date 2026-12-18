@@ -307,8 +307,8 @@ namespace FarmASU.Environment
             if (_priceText != null)
             {
                 _priceText.text = goldOk
-                    ? $"Fiyat: {def.GoldCost}g (Kasa: {curGold}g)"
-                    : $"Fiyat: {def.GoldCost}g (<color={UnmetHex}><b>Kasa: {curGold}g</b></color>)";
+                    ? $"Fiyat: {def.GoldCost}$ (Kasa: {curGold}$)"
+                    : $"Fiyat: {def.GoldCost}$ (<color={UnmetHex}><b>Kasa: {curGold}$</b></color>)";
             }
 
             if (_soilText != null)
@@ -353,7 +353,7 @@ namespace FarmASU.Environment
             {
                 if (canBuy)
                 {
-                    _buyButtonLabel.text = $"ARAZİYİ SATIN AL ({def.GoldCost}g)";
+                    _buyButtonLabel.text = $"ARAZİYİ SATIN AL ({def.GoldCost}$)";
                 }
                 else if (!adjacentOk)
                 {
@@ -361,11 +361,11 @@ namespace FarmASU.Environment
                 }
                 else if (!levelOk)
                 {
-                    _buyButtonLabel.text = $"SEVİYE {def.RequiredLevel} GEREKLİ ({def.GoldCost}g)";
+                    _buyButtonLabel.text = $"SEVİYE {def.RequiredLevel} GEREKLİ ({def.GoldCost}$)";
                 }
                 else if (!goldOk)
                 {
-                    _buyButtonLabel.text = $"YETERSİZ ALTIN ({def.GoldCost}g)";
+                    _buyButtonLabel.text = $"YETERSİZ ALTIN ({def.GoldCost}$)";
                 }
                 else
                 {

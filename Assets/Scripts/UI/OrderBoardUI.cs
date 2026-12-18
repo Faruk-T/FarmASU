@@ -211,7 +211,7 @@ namespace FarmASU.UI
 
                 if (card.RewardGoldText != null)
                 {
-                    card.RewardGoldText.text = $"Ödül: +{order.RewardGold}g";
+                    card.RewardGoldText.text = $"Ödül: +{order.RewardGold}$";
                 }
                 if (card.RewardXpText != null)
                 {

@@ -201,7 +201,7 @@ namespace FarmASU.UI
 
                 if (row.RewardText != null)
                 {
-                    row.RewardText.text = $"+{def.RewardGold}g • +{def.RewardXP} XP";
+                    row.RewardText.text = $"+{def.RewardGold}$ • +{def.RewardXP} XP";
                 }
 
                 if (row.ProgressFill != null)
@@ -223,8 +223,8 @@ namespace FarmASU.UI
                 _statsBodyText.text =
                     $"<b>Çiftlik Seviyesi:</b>  Seviye {level}  (Maks. {maxPlots} tarla parseli)\n" +
                     $"<b>Aktif Gün & Hava:</b>  {day}. Gün  •  {weather}\n" +
-                    $"<b>Mevcut Altın:</b>  {currentGold}g\n\n" +
-                    $"<b>Toplam Kazanılan Altın:</b>  {st.TotalGoldEarned}g\n" +
+                    $"<b>Mevcut Altın:</b>  {currentGold}$\n\n" +
+                    $"<b>Toplam Kazanılan Altın:</b>  {st.TotalGoldEarned}$\n" +
                     $"<b>Toplam Ekilen Tohum:</b>  {st.TotalCropsPlanted}\n" +
                     $"<b>Toplam Hasat Edilen Ekin:</b>  {st.TotalCropsHarvested}\n" +
                     $"<b>İnşa Edilen Yapı & Çit:</b>  {st.TotalStructuresBuilt}\n" +

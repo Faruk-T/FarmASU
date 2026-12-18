@@ -267,7 +267,7 @@ namespace FarmASU.UI
             int gold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
             if (_playerGoldText != null)
             {
-                _playerGoldText.text = $"{gold}g";
+                _playerGoldText.text = $"{gold}$";
             }
         }
 
@@ -519,7 +519,7 @@ namespace FarmASU.UI
             {
                 row.ItemNameText.text = isLocked ? $"{item.DisplayName} (Sv.{requiredLevel})" : item.DisplayName;
             }
-            if (row.UnitPriceText != null) row.UnitPriceText.text = $"{unitPrice}g";
+            if (row.UnitPriceText != null) row.UnitPriceText.text = $"{unitPrice}$";
             if (row.MaxQtyText != null) row.MaxQtyText.text = row.MaxQty.ToString();
             if (row.ActionButtonText != null) row.ActionButtonText.text = actionLabel;
 
@@ -571,7 +571,7 @@ namespace FarmASU.UI
             if (row.TotalPriceText != null)
             {
                 int total = row.UnitPrice * row.SelectedQty;
-                row.TotalPriceText.text = $"{total}g";
+                row.TotalPriceText.text = $"{total}$";
             }
         }
 
@@ -663,7 +663,7 @@ namespace FarmASU.UI
                 }
                 FarmJournalAndAchievementsManager.Instance?.RecordGoldEarned(total);
 
-                ToastNotificationUI.Show($"+{total}g ({row.BoundItem.DisplayName} x{qty})", ToastType.Gold);
+                ToastNotificationUI.Show($"+{total}$ ({row.BoundItem.DisplayName} x{qty})", ToastType.Gold);
             }
 
             StarterQuestManager.Instance?.NotifyMerchantTrade();

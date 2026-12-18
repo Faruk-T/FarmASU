@@ -49,7 +49,7 @@ namespace FarmASU.Environment
             {
                 if (State == VisitorState.WaitingWithOffer)
                 {
-                    return $"{VillagerName} ({WantedQuantity}× {WantedDisplayName} → +{OfferGold}g)";
+                    return $"{VillagerName} ({WantedQuantity}× {WantedDisplayName} → +{OfferGold}$)";
                 }
                 return $"{VillagerName} ile Konuş";
             }
@@ -218,7 +218,7 @@ namespace FarmASU.Environment
 
             string bonusTag = goldMult > 1.02f ? " ★Bonus!" : "";
             ToastNotificationUI.Show(
-                $"{VillagerName}: \"{AcceptLine}\" (+{finalGold}g, +{finalXp} XP, +25 Güven{bonusTag})",
+                $"{VillagerName}: \"{AcceptLine}\" (+{finalGold}$, +{finalXp} XP, +25 Güven{bonusTag})",
                 ToastType.Success,
                 duration: 4.2f);
 
@@ -417,7 +417,7 @@ namespace FarmASU.Environment
                 {
                     "Gene geç kalkmışsın bakıyorum! Tezgah boş kaldı; ver şu {qty} {item} da millet aç kalmasın!",
                     "Çiftçi diye dikilmişsin tarlanın ortasına, elin çabuk olsun biraz! {qty} {item} lazım, bahane kabul etmem.",
-                    "Gözünün çapağını sil de bak: {qty} {item} veriyorsun, {gold}g altını cebe atıyorsun. Daha ne istiyon?"
+                    "Gözünün çapağını sil de bak: {qty} {item} veriyorsun, {gold}$ altını cebe atıyorsun. Daha ne istiyon?"
                 },
                 accepts: new[]
                 {
@@ -477,7 +477,7 @@ namespace FarmASU.Environment
                 {
                     "Uyy uşağum naber daa! Bana acil {qty} tane {item} lazumdur, ver oni da gideyum ha!",
                     "Haçan bu çiftlik pek güzel olmuş ama biraz yavaş çalışeysun sanki! Çıkar bakalım {qty} {item}!",
-                    "Bak uşağum, {gold}g altın vereyrum, bu fiyata başka yerde selam bile vermezler ha!"
+                    "Bak uşağum, {gold}$ altın vereyrum, bu fiyata başka yerde selam bile vermezler ha!"
                 },
                 accepts: new[]
                 {
@@ -567,7 +567,7 @@ namespace FarmASU.Environment
                 {
                     "İmdat! Pastam yarım kaldı, şef krizine girmek üzereyim! Bana HEMEN {qty} {item} lazım!",
                     "Bu kadar güzel çimlerin arasında keyif yapacağına biraz {item} yetiştirseydin ya! {qty} tane lütfen, acil!",
-                    "Müşteriler kapıda bekliyor, sen hâlâ etrafa mı bakınıyorsun? {qty} {item} ver, {gold}g senin olsun!"
+                    "Müşteriler kapıda bekliyor, sen hâlâ etrafa mı bakınıyorsun? {qty} {item} ver, {gold}$ senin olsun!"
                 },
                 accepts: new[]
                 {
@@ -597,7 +597,7 @@ namespace FarmASU.Environment
                 {
                     "Ağa mısın paşa mısın yeğenim, bi selam ver bari! Ver şurdan {qty} {item} da görek becerini!",
                     "Bu topraklar senin yaşındayken elimde şahlanırdı be! Hadi bakalım, {qty} {item} çıkarabiliyon mu?",
-                    "Emmin gelmiş kapına, elini çabuk tut! {qty} {item}’ye {gold}g sayıyom, şehirde bu fiyatı rüyanda görürsün!"
+                    "Emmin gelmiş kapına, elini çabuk tut! {qty} {item}’ye {gold}$ sayıyom, şehirde bu fiyatı rüyanda görürsün!"
                 },
                 accepts: new[]
                 {
@@ -626,7 +626,7 @@ namespace FarmASU.Environment
                 greetings: new[]
                 {
                     "Öhö öhö! Muhtarlık denetimi! Acil {qty} {item} teslim etmezsen... şaka şaka, parasını verip alacam!",
-                    "Komşu, köy bütçesinden sana kıyak geçtim: {qty} {item} karşılığı tam {gold}g! Mühürlü fiyat!",
+                    "Komşu, köy bütçesinden sana kıyak geçtim: {qty} {item} karşılığı tam {gold}$! Mühürlü fiyat!",
                     "Bütün köy 'arazileri hep satın alıyormuş' diye seni konuşuyo! Zenginsen çıkar bakalım {qty} {item}!"
                 },
                 accepts: new[]
@@ -977,7 +977,7 @@ namespace FarmASU.Environment
 
             if (_offerGoldText != null)
             {
-                _offerGoldText.text = $"+{_activeVisitor.OfferGold}g";
+                _offerGoldText.text = $"+{_activeVisitor.OfferGold}$";
             }
 
             if (_offerXpText != null)
@@ -993,7 +993,7 @@ namespace FarmASU.Environment
             }
             if (_sellLabel != null)
             {
-                _sellLabel.text = canSell ? $"VER GİTSİN (+{_activeVisitor.OfferGold}g)" : "ELDE YOK Kİ";
+                _sellLabel.text = canSell ? $"VER GİTSİN (+{_activeVisitor.OfferGold}$)" : "ELDE YOK Kİ";
                 _sellLabel.color = canSell
                     ? new Color32(252, 242, 212, 255)
                     : new Color32(248, 240, 224, 245);

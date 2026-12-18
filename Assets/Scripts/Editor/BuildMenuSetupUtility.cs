@@ -320,7 +320,7 @@ namespace FarmASU.Editor
             CreateMiniCost(costsRow.transform, "WoodCost", art.WoodLogIcon, "x50", out GameObject woodGrp, out TextMeshProUGUI woodTxt);
             CreateMiniCost(costsRow.transform, "StoneCost", art.StoneRockIcon, "x20", out GameObject stoneGrp, out TextMeshProUGUI stoneTxt);
             CreateMiniCost(costsRow.transform, "WheatCost", art.WheatIcon, "x10", out GameObject wheatGrp, out TextMeshProUGUI wheatTxt);
-            CreateMiniCost(costsRow.transform, "GoldCost", art.GoldCoinIcon, "250g", out GameObject goldGrp, out TextMeshProUGUI goldTxt);
+            CreateMiniCost(costsRow.transform, "GoldCost", art.GoldCoinIcon, "250$", out GameObject goldGrp, out TextMeshProUGUI goldTxt);
 
             return new BuildMenuUI.BuildCardRefs
             {

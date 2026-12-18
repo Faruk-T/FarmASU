@@ -257,7 +257,7 @@ namespace FarmASU.Environment
         }
 
         public string InteractionPrompt => _isBroken
-            ? $"Kırık Çit — Tamir Et ({StormFenceDamageController.FenceRepairGoldCost}g · {StormFenceDamageController.FenceRepairPlankCost} Kalas)"
+            ? $"Kırık Çit — Tamir Et ({StormFenceDamageController.FenceRepairGoldCost}$ · {StormFenceDamageController.FenceRepairPlankCost} Kalas)"
             : string.Empty;
 
         public bool CanInteract(GameObject interactor) => _isBroken;
@@ -307,7 +307,7 @@ namespace FarmASU.Environment
                 if (gold < StormFenceDamageController.FenceRepairGoldCost || planks < StormFenceDamageController.FenceRepairPlankCost)
                 {
                     ToastNotificationUI.Show(
-                        $"Çit tamiri için {StormFenceDamageController.FenceRepairGoldCost}g ve {StormFenceDamageController.FenceRepairPlankCost} Kalas gerekli!",
+                        $"Çit tamiri için {StormFenceDamageController.FenceRepairGoldCost}$ ve {StormFenceDamageController.FenceRepairPlankCost} Kalas gerekli!",
                         ToastType.Warning);
                     return;
                 }

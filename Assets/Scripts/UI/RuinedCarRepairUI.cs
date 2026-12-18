@@ -185,7 +185,7 @@ namespace FarmASU.UI
                 string goldColor = (affordable || GameTestMode.UnlimitedResources) ? "#2D6A32" : "#A62C22";
                 _costText.text = GameTestMode.UnlimitedResources
                     ? $"Tamir Maliyeti: <b>{cost:N0} Altın</b>  <color=#2D6A32>(Test Modu: Ücretsiz)</color>"
-                    : $"Tamir Maliyeti: <b>{cost:N0} Altın</b>   ·   Mevcut Altının: <color={goldColor}><b>{currentGold:N0}g</b></color>";
+                    : $"Tamir Maliyeti: <b>{cost:N0} Altın</b>   ·   Mevcut Altının: <color={goldColor}><b>{currentGold:N0}$</b></color>";
             }
 
             if (_statusText != null)
@@ -209,7 +209,7 @@ namespace FarmASU.UI
 
             if (_repairButtonLabel != null)
             {
-                _repairButtonLabel.text = $"Tamir Et ({cost:N0}g)";
+                _repairButtonLabel.text = $"Tamir Et ({cost:N0}$)";
             }
         }
 
