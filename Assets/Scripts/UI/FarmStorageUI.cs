@@ -1,22 +1,24 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using FarmASU.Core;
 using FarmASU.Inventory;
 using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FarmASU.UI
 {
     /// <summary>
-    /// Carved Wooden 7x5 Grid Storage Modal for physical 3D Barn (Ambar) & Silo buildings:
-    /// - Barn ("STORAGE"): top carved plaque with Capacity bar, 7x5 (35) recessed wooden slots (max 25 per slot),
-    ///   accepting ONLY hay/feed, bagged/processed goods, and general inventory (no raw crops/seeds/tools).
-    /// - Silo ("SILO MANAGEMENT"): top carved plaque + "GRAIN LEVEL" golden bar, 7x5 (35) recessed slots
-    ///   (max 25 per slot), and bottom "ACTIONS" bar (DEPOSIT / WITHDRAW / UPGRADE / CLOSE),
-    ///   accepting ONLY raw crops (ItemCategory.Crop).
+    /// 3D Sculpted Side-by-Side Dual-Panel Storage Modal for physical Barn (Ambar) & Silo buildings:
+    /// - LEFT PANEL ("AMBAR DEPOSU" / "SİLO — EKİN DEPOSU"):
+    ///     3D carved header plaque + glossy capacity bar, 7x5 (35) recessed 3D wooden slots (max 25/slot)
+    ///     with item icon, name micro-label, and 3D quantity pill, plus capacity upgrade bar at the bottom.
+    /// - RIGHT PANEL ("ÇANTAM (ENVANTERİM)"):
+    ///     Full-height matching 3D wooden panel showing the player's own backpack items as large, clear
+    ///     3D clickable cards (eligible items highlighted at top with "← Depoya Koy", other bag items
+    ///     softly labeled below so nothing in the bag is hidden or confusing), plus a "Tüm Uygun Eşyaları Aktar" button.
     /// </summary>
     public class FarmStorageUI : MonoBehaviour, IModalUI
     {
@@ -27,12 +29,16 @@ namespace FarmASU.UI
         public const int TotalGridSlots = GridColumns * GridRows; // 35 slots
         public const int MaxStackPerSlot = 25;
 
-        private class StorageSlotView
+        private sealed class StorageSlotView
         {
+            public RectTransform RootRt;
             public Button Button;
             public Image FrameImage;
+            public Image HighlightRim;
             public Image IconImage;
+            public TextMeshProUGUI NameText;
             public TextMeshProUGUI FallbackLabel;
+            public GameObject CountBadge;
             public TextMeshProUGUI CountText;
             public string ItemId;
             public int Quantity;
@@ -40,57 +46,41 @@ namespace FarmASU.UI
 
         private FarmStorageKind _activeKind = FarmStorageKind.Barn;
         private GameObject _windowRoot;
-        private RectTransform _outerFrameRt;
+        private RectTransform _dualContainerRt;
 
-        // Barn Header Plaque ("STORAGE" + Capacity bar inside plaque)
-        private GameObject _barnPlaqueRoot;
-        private Image _barnCapacityFillImage;
-        private TextMeshProUGUI _barnCapacityValueText;
-
-        // Silo Header Plaque ("SILO MANAGEMENT") + "GRAIN LEVEL" sub-banner
-        private GameObject _siloPlaqueRoot;
-        private GameObject _siloGrainBannerRoot;
-        private Image _siloGrainFillImage;
-        private TextMeshProUGUI _siloGrainValueText;
-
-        // Shared 7x5 Grid
-        private RectTransform _gridRt;
+        // Left Panel (Storage)
+        private TextMeshProUGUI _leftHeaderTitleText;
+        private TextMeshProUGUI _leftSubtitleText;
+        private Image _capacityFillImage;
+        private RectTransform _capacityBarRt;
+        private TextMeshProUGUI _capacityValueText;
         private readonly List<StorageSlotView> _gridSlots = new List<StorageSlotView>(TotalGridSlots);
         private int _selectedSlotIndex = -1;
+        private Button _upgradeButton;
+        private TextMeshProUGUI _upgradeButtonLabel;
+        private TextMeshProUGUI _upgradeCostText;
 
-        // Barn Footer (backpack deposit strip + Tümünü Ekle + Yükselt)
-        private GameObject _barnFooterRoot;
-        private Transform _barnDepositStrip;
-        private ScrollRect _barnDepositScrollRect;
-        private Button _barnScrollLeftBtn;
-        private Button _barnScrollRightBtn;
-        private TextMeshProUGUI _barnEmptyHint;
-        private Button _barnUpgradeButton;
-        private TextMeshProUGUI _barnUpgradeCostText;
-
-        // Silo Footer (backpack raw-crop strip + ACTIONS: DEPOSIT / WITHDRAW / UPGRADE / CLOSE)
-        private GameObject _siloFooterRoot;
-        private Transform _siloDepositStrip;
-        private ScrollRect _siloDepositScrollRect;
-        private Button _siloScrollLeftBtn;
-        private Button _siloScrollRightBtn;
-        private TextMeshProUGUI _siloEmptyHint;
-        private Button _siloWithdrawButton;
-        private Button _siloUpgradeButton;
-        private TextMeshProUGUI _siloUpgradeCostText;
+        // Right Panel (Player Backpack / Envanterim)
+        private TextMeshProUGUI _rightHeaderSubtitleText;
+        private Transform _backpackGridContent;
+        private TextMeshProUGUI _backpackEmptyHintText;
+        private Button _depositAllButton;
+        private TextMeshProUGUI _depositAllLabel;
 
         private TMP_FontAsset _cachedFont;
 
-        private static Sprite s_woodBoardSprite;
-        private static Sprite s_woodFrameSprite;
+        private static Sprite s_woodOuterFrameSprite;
+        private static Sprite s_woodRecessedWellSprite;
         private static Sprite s_woodPlaqueSprite;
-        private static Sprite s_woodSlotSprite;
+        private static Sprite s_woodSlotRecessedSprite;
+        private static Sprite s_woodCardRaisedSprite;
         private static Sprite s_woodButtonSprite;
         private static Sprite s_amberBarSprite;
 
         private InventoryController _inventory;
         private ItemDatabase _itemDatabase;
         private FarmStorageManager _storage;
+        private Coroutine _pulseRoutine;
 
         public string WindowId => _activeKind == FarmStorageKind.Silo ? "FarmSilo" : "FarmBarn";
         public bool IsOpen => _windowRoot != null && _windowRoot.activeSelf;
@@ -126,15 +116,8 @@ namespace FarmASU.UI
             return ui;
         }
 
-        /// <summary>
-        /// UI-level strict storage rules:
-        /// - Silo: ONLY raw crops (ItemCategory.Crop).
-        /// - Barn (Ambar): ONLY hay/feed, bagged/processed goods, and general inventory (NO raw crops, seeds, or tools).
-        /// </summary>
         public static bool IsItemAllowedInUI(ItemDefinition def, FarmStorageKind kind)
         {
-            // Keep UI storage rules 100% consistent with FarmStorageManager.CanStoreIn
-            // (Silo: Crop + Seed; Barn: Resource, Feed, AnimalProduct, ProcessedGood, UpgradeMaterial; Tools disallowed).
             return FarmStorageManager.CanStoreIn(def, kind);
         }
 
@@ -145,7 +128,6 @@ namespace FarmASU.UI
                 Destroy(gameObject);
                 return;
             }
-
             Instance = this;
         }
 
@@ -187,6 +169,25 @@ namespace FarmASU.UI
                 _windowRoot.SetActive(true);
             }
             RefreshAll();
+            TriggerPulse(_dualContainerRt, 1.025f, 0.14f);
+        }
+
+        public void Close()
+        {
+            if (_windowRoot != null) _windowRoot.SetActive(false);
+            _selectedSlotIndex = -1;
+        }
+
+        public void RequestClose()
+        {
+            if (UIManager.Instance != null)
+            {
+                UIManager.Instance.CloseModal(this);
+            }
+            else
+            {
+                Close();
+            }
         }
 
         private void EnsureActiveHostCanvas()
@@ -209,24 +210,6 @@ namespace FarmASU.UI
                     rt.offsetMin = Vector2.zero;
                     rt.offsetMax = Vector2.zero;
                 }
-            }
-        }
-
-        public void Close()
-        {
-            if (_windowRoot != null) _windowRoot.SetActive(false);
-            _selectedSlotIndex = -1;
-        }
-
-        public void RequestClose()
-        {
-            if (UIManager.Instance != null)
-            {
-                UIManager.Instance.CloseModal(this);
-            }
-            else
-            {
-                Close();
             }
         }
 
@@ -276,55 +259,50 @@ namespace FarmASU.UI
             if (_storage == null) return;
 
             bool isSilo = _activeKind == FarmStorageKind.Silo;
+            string storageTitle = isSilo ? "SİLO — EKİN & TOHUM DEPOSU" : "AMBAR — MALZEME & ÜRÜN DEPOSU";
 
-            // Toggle Barn ("STORAGE") vs Silo ("SILO MANAGEMENT" + "GRAIN LEVEL" + "ACTIONS") visual chrome
-            if (_barnPlaqueRoot != null) _barnPlaqueRoot.SetActive(!isSilo);
-            if (_barnFooterRoot != null) _barnFooterRoot.SetActive(!isSilo);
-            if (_siloPlaqueRoot != null) _siloPlaqueRoot.SetActive(isSilo);
-            if (_siloGrainBannerRoot != null) _siloGrainBannerRoot.SetActive(isSilo);
-            if (_siloFooterRoot != null) _siloFooterRoot.SetActive(isSilo);
-
-            if (_outerFrameRt != null)
+            if (_leftHeaderTitleText != null)
             {
-                _outerFrameRt.sizeDelta = isSilo ? new Vector2(746f, 680f) : new Vector2(736f, 610f);
+                _leftHeaderTitleText.text = storageTitle;
             }
-
-            if (_gridRt != null)
+            if (_leftSubtitleText != null)
             {
-                _gridRt.anchoredPosition = isSilo ? new Vector2(0f, -96f) : new Vector2(0f, -46f);
+                _leftSubtitleText.text = isSilo
+                    ? "Silodaki Ekinler  •  Tıkla: Çantaya Al (+1)  •  Shift+Tıkla: Tüm Yığını Al"
+                    : "Ambardaki Ürünler  •  Tıkla: Çantaya Al (+1)  •  Shift+Tıkla: Tüm Yığını Al";
+            }
+            if (_depositAllLabel != null)
+            {
+                _depositAllLabel.text = isSilo
+                    ? "← TÜM UYGUN EKİNLERİ SİLOYA AKTAR"
+                    : "← TÜM UYGUN EŞYALARI AMBARA AKTAR";
             }
 
             int used = _storage.GetUsedCapacity(_activeKind);
             int cap = _storage.GetCapacity(_activeKind);
             float fill = cap > 0 ? Mathf.Clamp01((float)used / cap) : 0f;
 
-            if (!isSilo)
+            if (_capacityValueText != null)
             {
-                if (_barnCapacityValueText != null) _barnCapacityValueText.text = $"{used} / {cap}";
-                if (_barnCapacityFillImage != null)
-                {
-                    _barnCapacityFillImage.rectTransform.anchorMax = new Vector2(fill, 1f);
-                    _barnCapacityFillImage.color = fill >= 0.92f ? new Color32(235, 92, 58, 255) : Color.white;
-                }
+                _capacityValueText.text = isSilo
+                    ? $"Doluluk: {used} / {cap} Ekin"
+                    : $"Doluluk: {used} / {cap} Eşya";
             }
-            else
+            if (_capacityFillImage != null)
             {
-                if (_siloGrainValueText != null) _siloGrainValueText.text = $"{used} / {cap} Ekin";
-                if (_siloGrainFillImage != null)
-                {
-                    _siloGrainFillImage.rectTransform.anchorMax = new Vector2(fill, 1f);
-                    _siloGrainFillImage.color = fill >= 0.92f ? new Color32(235, 92, 58, 255) : Color.white;
-                }
+                _capacityFillImage.rectTransform.anchorMax = new Vector2(fill, 1f);
+                _capacityFillImage.color = fill >= 0.92f
+                    ? new Color32(238, 86, 54, 255)
+                    : Color.white;
             }
 
-            RefreshGridSlots();
-            RefreshDepositStrip(isSilo);
-            RefreshUpgradeSection(isSilo);
+            RefreshStorageGridSlots();
+            RefreshBackpackPanel(isSilo);
+            RefreshUpgradeSection();
         }
 
-        private void RefreshGridSlots()
+        private void RefreshStorageGridSlots()
         {
-            // Expand stored items into max-25-per-slot chunks across the 35 wooden slots
             IReadOnlyDictionary<string, int> items = _storage.GetAllItems(_activeKind);
             List<(string itemId, int qty)> slotChunks = new List<(string, int)>(TotalGridSlots);
 
@@ -356,41 +334,43 @@ namespace FarmASU.UI
                     string itemId = slotChunks[i].itemId;
                     int qty = slotChunks[i].qty;
                     ItemDefinition def = _itemDatabase != null ? _itemDatabase.GetItem(itemId) : null;
+                    Sprite icon = def != null ? def.Icon : ItemIconFallbackRegistry.Resolve(itemId, ItemCategory.Resource);
+                    string dispName = def != null ? def.DisplayName : itemId;
 
                     slot.ItemId = itemId;
                     slot.Quantity = qty;
                     slot.Button.interactable = true;
 
-                    bool selected = (i == _selectedSlotIndex);
-                    slot.FrameImage.color = selected ? new Color32(255, 224, 156, 255) : Color.white;
+                    bool selected = i == _selectedSlotIndex;
+                    slot.FrameImage.sprite = s_woodCardRaisedSprite;
+                    slot.FrameImage.color = selected
+                        ? new Color32(255, 232, 166, 255)
+                        : new Color32(236, 206, 166, 255);
+                    if (slot.HighlightRim != null) slot.HighlightRim.enabled = true;
 
-                    bool hasIcon = def != null && def.Icon != null;
-                    slot.IconImage.enabled = hasIcon;
-                    if (hasIcon)
-                    {
-                        slot.IconImage.sprite = def.Icon;
-                        slot.IconImage.color = Color.white;
-                    }
+                    slot.IconImage.enabled = icon != null;
+                    slot.IconImage.sprite = icon;
+                    slot.IconImage.color = Color.white;
 
-                    slot.FallbackLabel.enabled = !hasIcon;
-                    if (!hasIcon)
-                    {
-                        string label = def != null ? def.DisplayName : itemId;
-                        slot.FallbackLabel.text = label.Length > 7 ? label.Substring(0, 7) : label;
-                    }
+                    slot.NameText.enabled = true;
+                    slot.NameText.text = dispName;
 
-                    slot.CountText.enabled = true;
-                    slot.CountText.text = qty.ToString();
+                    slot.FallbackLabel.enabled = false;
+                    slot.CountBadge.SetActive(true);
+                    slot.CountText.text = $"×{qty}";
                 }
                 else if (i < openSlots)
                 {
                     slot.ItemId = null;
                     slot.Quantity = 0;
                     slot.Button.interactable = false;
+                    slot.FrameImage.sprite = s_woodSlotRecessedSprite;
                     slot.FrameImage.color = Color.white;
+                    if (slot.HighlightRim != null) slot.HighlightRim.enabled = false;
                     slot.IconImage.enabled = false;
+                    slot.NameText.enabled = false;
                     slot.FallbackLabel.enabled = false;
-                    slot.CountText.enabled = false;
+                    slot.CountBadge.SetActive(false);
                 }
                 else
                 {
@@ -398,22 +378,214 @@ namespace FarmASU.UI
                     slot.ItemId = null;
                     slot.Quantity = 0;
                     slot.Button.interactable = isNext;
+                    slot.FrameImage.sprite = s_woodSlotRecessedSprite;
                     slot.FrameImage.color = isNext
-                        ? new Color32(186, 142, 78, 255)
-                        : new Color32(92, 74, 56, 255);
+                        ? new Color32(194, 148, 84, 255)
+                        : new Color32(94, 74, 56, 230);
+                    if (slot.HighlightRim != null) slot.HighlightRim.enabled = isNext;
                     slot.IconImage.enabled = false;
+                    slot.NameText.enabled = false;
                     slot.FallbackLabel.enabled = true;
-                    slot.FallbackLabel.fontSize = isNext ? 11f : 13f;
+                    slot.FallbackLabel.fontSize = isNext ? 10.5f : 12.5f;
                     slot.FallbackLabel.textWrappingMode = TextWrappingModes.Normal;
-                    slot.FallbackLabel.text = isNext ? nextCost : "Kilitli";
-                    slot.CountText.enabled = false;
+                    slot.FallbackLabel.text = isNext ? $"+ Aç\n{nextCost}" : "Kilitli";
+                    slot.CountBadge.SetActive(false);
+                }
+            }
+        }
+
+        private void RefreshBackpackPanel(bool isSilo)
+        {
+            if (_backpackGridContent == null) return;
+
+            for (int i = _backpackGridContent.childCount - 1; i >= 0; i--)
+            {
+                Destroy(_backpackGridContent.GetChild(i).gameObject);
+            }
+
+            if (_inventory == null || _itemDatabase == null)
+            {
+                if (_backpackEmptyHintText != null) _backpackEmptyHintText.gameObject.SetActive(true);
+                return;
+            }
+
+            // Group backpack items: 1) Eligible for active storage (bright, clickable), 2) Other non-tool items (dimmed info)
+            Dictionary<string, int> eligibleCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            List<string> eligibleOrder = new List<string>();
+            Dictionary<string, int> otherCounts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            List<string> otherOrder = new List<string>();
+
+            int slotCount = _inventory.SlotCount;
+            for (int i = 0; i < slotCount; i++)
+            {
+                InventorySlot invSlot = _inventory.GetSlot(i);
+                if (invSlot.IsEmpty) continue;
+
+                ItemDefinition def = _itemDatabase.GetItem(invSlot.ItemId);
+                if (def != null && def.Category == ItemCategory.Tool) continue; // Keep tools out of storage transfer grid
+
+                if (IsItemAllowedInUI(def, _activeKind))
+                {
+                    if (!eligibleCounts.ContainsKey(invSlot.ItemId))
+                    {
+                        eligibleCounts[invSlot.ItemId] = 0;
+                        eligibleOrder.Add(invSlot.ItemId);
+                    }
+                    eligibleCounts[invSlot.ItemId] += invSlot.Quantity;
+                }
+                else
+                {
+                    if (!otherCounts.ContainsKey(invSlot.ItemId))
+                    {
+                        otherCounts[invSlot.ItemId] = 0;
+                        otherOrder.Add(invSlot.ItemId);
+                    }
+                    otherCounts[invSlot.ItemId] += invSlot.Quantity;
                 }
             }
 
-            if (_siloWithdrawButton != null)
+            int totalEligibleStacks = eligibleOrder.Count;
+            if (_rightHeaderSubtitleText != null)
             {
-                _siloWithdrawButton.interactable = slotChunks.Count > 0;
+                string destWord = isSilo ? "Siloya" : "Ambara";
+                _rightHeaderSubtitleText.text = totalEligibleStacks > 0
+                    ? $"{totalEligibleStacks} uygun eşya var  •  Tıkla: {destWord} Koy (+1)  •  Shift+Tıkla: Tümü"
+                    : $"Çantandaki Eşyalar  •  ({destWord} uygun yeni eşya yok)";
             }
+
+            if (_depositAllButton != null)
+            {
+                _depositAllButton.interactable = totalEligibleStacks > 0;
+            }
+
+            for (int i = 0; i < eligibleOrder.Count; i++)
+            {
+                string id = eligibleOrder[i];
+                ItemDefinition def = _itemDatabase.GetItem(id);
+                CreateBackpackItemCard(_backpackGridContent, id, def, eligibleCounts[id], eligible: true, isSilo: isSilo);
+            }
+
+            for (int i = 0; i < otherOrder.Count; i++)
+            {
+                string id = otherOrder[i];
+                ItemDefinition def = _itemDatabase.GetItem(id);
+                CreateBackpackItemCard(_backpackGridContent, id, def, otherCounts[id], eligible: false, isSilo: isSilo);
+            }
+
+            bool nothingAtAll = eligibleOrder.Count == 0 && otherOrder.Count == 0;
+            if (_backpackEmptyHintText != null)
+            {
+                _backpackEmptyHintText.gameObject.SetActive(nothingAtAll);
+                if (nothingAtAll)
+                {
+                    _backpackEmptyHintText.text = isSilo
+                        ? "Çantanda şu an depolanacak ekin veya tohum yok.\n\nHasat ettiğin buğday, mısır, meyve ve tohumları sağdaki çantandan buraya tek tıkla aktarabilirsin."
+                        : "Çantanda şu an depolanacak malzeme veya ürün yok.\n\nKalas, Cıvata, Ekmek, Yem, Yumurta, Süt ve işlenmiş ürünleri çantandan buraya tek tıkla aktarabilirsin.";
+                }
+            }
+        }
+
+        private void CreateBackpackItemCard(Transform parent, string itemId, ItemDefinition def, int qty, bool eligible, bool isSilo)
+        {
+            GameObject card = new GameObject($"BagCard_{itemId}", typeof(RectTransform), typeof(Image), typeof(Button));
+            card.transform.SetParent(parent, false);
+            RectTransform cardRt = card.GetComponent<RectTransform>();
+
+            Image bg = card.GetComponent<Image>();
+            bg.sprite = s_woodCardRaisedSprite;
+            bg.type = Image.Type.Sliced;
+            bg.color = eligible
+                ? new Color32(246, 224, 186, 255)
+                : new Color32(138, 118, 98, 175);
+
+            Shadow drop = card.AddComponent<Shadow>();
+            drop.effectColor = new Color32(18, 9, 4, 170);
+            drop.effectDistance = new Vector2(0f, -3f);
+
+            Outline rim = card.AddComponent<Outline>();
+            rim.effectColor = eligible
+                ? new Color32(94, 168, 78, 235)
+                : new Color32(76, 54, 36, 160);
+            rim.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Button btn = card.GetComponent<Button>();
+            btn.targetGraphic = bg;
+            btn.interactable = eligible;
+            if (eligible)
+            {
+                btn.onClick.AddListener(() =>
+                {
+                    DepositFromBackpack(itemId, IsShiftHeld() ? Mathf.Min(qty, MaxStackPerSlot) : 1);
+                    TriggerPulse(_capacityBarRt, 1.07f, 0.15f);
+                });
+            }
+
+            // Top item name label
+            string dispName = def != null ? def.DisplayName : itemId;
+            TextMeshProUGUI nameLbl = CreateText("Name", card.transform, dispName, 12f, FontStyles.Bold,
+                eligible ? new Color32(48, 24, 10, 255) : new Color32(226, 210, 188, 210),
+                TextAlignmentOptions.Top);
+            nameLbl.enableAutoSizing = true;
+            nameLbl.fontSizeMin = 9.5f;
+            nameLbl.fontSizeMax = 12f;
+            nameLbl.textWrappingMode = TextWrappingModes.NoWrap;
+            nameLbl.overflowMode = TextOverflowModes.Ellipsis;
+            nameLbl.rectTransform.anchorMin = new Vector2(0f, 1f);
+            nameLbl.rectTransform.anchorMax = new Vector2(1f, 1f);
+            nameLbl.rectTransform.pivot = new Vector2(0.5f, 1f);
+            nameLbl.rectTransform.anchoredPosition = new Vector2(0f, -4f);
+            nameLbl.rectTransform.sizeDelta = new Vector2(-10f, 18f);
+
+            // Center icon
+            Sprite icon = def != null ? def.Icon : ItemIconFallbackRegistry.Resolve(itemId, ItemCategory.Resource);
+            GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
+            iconObj.transform.SetParent(card.transform, false);
+            RectTransform iconRt = iconObj.GetComponent<RectTransform>();
+            iconRt.anchorMin = new Vector2(0.20f, 0.24f);
+            iconRt.anchorMax = new Vector2(0.80f, 0.78f);
+            iconRt.offsetMin = Vector2.zero;
+            iconRt.offsetMax = Vector2.zero;
+            Image iconImg = iconObj.GetComponent<Image>();
+            iconImg.sprite = icon;
+            iconImg.preserveAspect = true;
+            iconImg.raycastTarget = false;
+            iconImg.color = eligible ? Color.white : new Color(1f, 1f, 1f, 0.55f);
+
+            // Bottom action tag ("← Ekle" or "Silo'ya Ait" / "Ambar'a Ait")
+            GameObject tagGo = new GameObject("ActionPill", typeof(RectTransform), typeof(Image));
+            tagGo.transform.SetParent(card.transform, false);
+            RectTransform tagRt = tagGo.GetComponent<RectTransform>();
+            tagRt.anchorMin = new Vector2(0f, 0f);
+            tagRt.anchorMax = new Vector2(1f, 0f);
+            tagRt.pivot = new Vector2(0.5f, 0f);
+            tagRt.anchoredPosition = new Vector2(0f, 4f);
+            tagRt.sizeDelta = new Vector2(-10f, 20f);
+            tagGo.GetComponent<Image>().color = eligible
+                ? new Color32(54, 126, 62, 235)
+                : new Color32(58, 42, 28, 195);
+
+            string actionLabel = eligible
+                ? (isSilo ? "← Siloya Koy" : "← Ambara Koy")
+                : (isSilo ? "Ambar Ürünü" : "Silo Ürünü");
+            TextMeshProUGUI tagTxt = CreateText("TagTxt", tagGo.transform, actionLabel, 10.5f, FontStyles.Bold,
+                eligible ? new Color32(248, 255, 240, 255) : new Color32(214, 194, 168, 215),
+                TextAlignmentOptions.Center);
+            StretchFull(tagTxt.rectTransform);
+
+            // Top-right 3D dark-oak quantity badge
+            GameObject qtyBadge = new GameObject("QtyBadge", typeof(RectTransform), typeof(Image));
+            qtyBadge.transform.SetParent(card.transform, false);
+            RectTransform qbRt = qtyBadge.GetComponent<RectTransform>();
+            qbRt.anchorMin = new Vector2(1f, 0f);
+            qbRt.anchorMax = new Vector2(1f, 0f);
+            qbRt.pivot = new Vector2(1f, 0f);
+            qbRt.anchoredPosition = new Vector2(-5f, 26f);
+            qbRt.sizeDelta = new Vector2(36f, 20f);
+            qtyBadge.GetComponent<Image>().color = new Color32(38, 20, 9, 235);
+
+            TextMeshProUGUI cnt = CreateText("Qty", qtyBadge.transform, $"×{qty}", 11.5f, FontStyles.Bold,
+                new Color32(255, 234, 174, 255), TextAlignmentOptions.Center);
+            StretchFull(cnt.rectTransform);
         }
 
         private int CalculateMaxDepositableIntoSlots(string itemId)
@@ -445,180 +617,9 @@ namespace FarmASU.UI
             return Mathf.Min(freeCap, slotSpace);
         }
 
-        private void RefreshDepositStrip(bool isSilo)
-        {
-            Transform strip = isSilo ? _siloDepositStrip : _barnDepositStrip;
-            ScrollRect scrollRect = isSilo ? _siloDepositScrollRect : _barnDepositScrollRect;
-            Button leftBtn = isSilo ? _siloScrollLeftBtn : _barnScrollLeftBtn;
-            Button rightBtn = isSilo ? _siloScrollRightBtn : _barnScrollRightBtn;
-            TextMeshProUGUI hint = isSilo ? _siloEmptyHint : _barnEmptyHint;
-            if (strip == null) return;
-
-            float previousScrollX = 0f;
-            RectTransform stripRt = strip as RectTransform;
-            if (stripRt != null)
-            {
-                previousScrollX = stripRt.anchoredPosition.x;
-            }
-
-            for (int i = strip.childCount - 1; i >= 0; i--)
-            {
-                Destroy(strip.GetChild(i).gameObject);
-            }
-
-            if (_inventory == null || _itemDatabase == null)
-            {
-                if (hint != null) hint.gameObject.SetActive(true);
-                UpdateDepositScrollBounds(scrollRect, stripRt, 0, previousScrollX, leftBtn, rightBtn);
-                return;
-            }
-
-            Dictionary<string, int> backpackCounts = new Dictionary<string, int>();
-            int slotCount = _inventory.SlotCount;
-            // Iterate backward because InventoryState.RemoveItem consumes from the end of the slot array
-            for (int i = slotCount - 1; i >= 0; i--)
-            {
-                InventorySlot invSlot = _inventory.GetSlot(i);
-                if (invSlot.IsEmpty) continue;
-
-                ItemDefinition def = _itemDatabase.GetItem(invSlot.ItemId);
-                if (!IsItemAllowedInUI(def, _activeKind)) continue;
-
-                backpackCounts[invSlot.ItemId] = (backpackCounts.TryGetValue(invSlot.ItemId, out int cur) ? cur : 0) + invSlot.Quantity;
-            }
-
-            if (hint != null)
-            {
-                hint.gameObject.SetActive(backpackCounts.Count == 0);
-            }
-
-            foreach (var kv in backpackCounts)
-            {
-                string capturedId = kv.Key;
-                int qty = kv.Value;
-                ItemDefinition def = _itemDatabase.GetItem(capturedId);
-                CreateBackpackDepositChip(strip, capturedId, def, qty);
-            }
-
-            UpdateDepositScrollBounds(scrollRect, stripRt, backpackCounts.Count, previousScrollX, leftBtn, rightBtn);
-        }
-
-        private static void UpdateDepositScrollBounds(
-            ScrollRect scrollRect,
-            RectTransform contentRt,
-            int itemCount,
-            float previousScrollX,
-            Button leftBtn,
-            Button rightBtn)
-        {
-            const float chipWidth = 52f;
-            const float chipSpacing = 6f;
-            const float horizontalPad = 4f;
-
-            if (contentRt != null)
-            {
-                float contentWidth = itemCount > 0
-                    ? horizontalPad + itemCount * chipWidth + (itemCount - 1) * chipSpacing
-                    : 0f;
-                contentRt.sizeDelta = new Vector2(contentWidth, 50f);
-                LayoutRebuilder.ForceRebuildLayoutImmediate(contentRt);
-
-                if (scrollRect != null && scrollRect.viewport != null && scrollRect.viewport.rect.width <= 1f)
-                {
-                    Canvas.ForceUpdateCanvases();
-                }
-
-                float viewportWidth = (scrollRect != null && scrollRect.viewport != null)
-                    ? scrollRect.viewport.rect.width
-                    : 0f;
-                float maxScroll = Mathf.Max(0f, contentWidth - viewportWidth);
-                float clampedX = maxScroll > 0.5f ? Mathf.Clamp(previousScrollX, -maxScroll, 0f) : 0f;
-                contentRt.anchoredPosition = new Vector2(clampedX, 0f);
-
-                bool canScroll = maxScroll > 1f;
-                if (leftBtn != null) leftBtn.interactable = canScroll;
-                if (rightBtn != null) rightBtn.interactable = canScroll;
-            }
-        }
-
-        private static void NudgeDepositScroll(ScrollRect scrollRect, float deltaPixels)
-        {
-            if (scrollRect == null || scrollRect.content == null || scrollRect.viewport == null) return;
-
-            float contentWidth = scrollRect.content.rect.width;
-            float viewportWidth = scrollRect.viewport.rect.width;
-            float maxScroll = Mathf.Max(0f, contentWidth - viewportWidth);
-            if (maxScroll <= 0.5f) return;
-
-            Vector2 pos = scrollRect.content.anchoredPosition;
-            pos.x = Mathf.Clamp(pos.x - deltaPixels, -maxScroll, 0f);
-            scrollRect.content.anchoredPosition = pos;
-            scrollRect.velocity = Vector2.zero;
-        }
-
-        private void CreateBackpackDepositChip(Transform parent, string itemId, ItemDefinition def, int qty)
-        {
-            GameObject chip = new GameObject($"Dep_{itemId}", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
-            chip.transform.SetParent(parent, false);
-
-            RectTransform chipRt = chip.GetComponent<RectTransform>();
-            chipRt.sizeDelta = new Vector2(52f, 50f);
-
-            LayoutElement le = chip.GetComponent<LayoutElement>();
-            le.preferredWidth = 52f;
-            le.preferredHeight = 50f;
-            le.minWidth = 52f;
-            le.minHeight = 50f;
-            le.flexibleWidth = 0f;
-            le.flexibleHeight = 0f;
-
-            Image bg = chip.GetComponent<Image>();
-            bg.sprite = s_woodSlotSprite;
-            bg.type = Image.Type.Sliced;
-            bg.color = new Color32(232, 198, 158, 255);
-
-            Button btn = chip.GetComponent<Button>();
-            btn.targetGraphic = bg;
-            btn.onClick.AddListener(() => DepositFromBackpack(itemId, IsShiftHeld() ? Mathf.Min(qty, MaxStackPerSlot) : 1));
-
-            GameObject iconObj = new GameObject("Icon", typeof(RectTransform), typeof(Image));
-            iconObj.transform.SetParent(chip.transform, false);
-            RectTransform iconRt = iconObj.GetComponent<RectTransform>();
-            iconRt.anchorMin = new Vector2(0.14f, 0.16f);
-            iconRt.anchorMax = new Vector2(0.86f, 0.88f);
-            iconRt.offsetMin = Vector2.zero;
-            iconRt.offsetMax = Vector2.zero;
-            Image iconImg = iconObj.GetComponent<Image>();
-            iconImg.preserveAspect = true;
-            iconImg.raycastTarget = false;
-
-            if (def != null && def.Icon != null)
-            {
-                iconImg.sprite = def.Icon;
-                iconImg.enabled = true;
-            }
-            else
-            {
-                iconImg.enabled = false;
-                string shortName = def != null ? def.DisplayName : itemId;
-                if (shortName.Length > 5) shortName = shortName.Substring(0, 5);
-                TextMeshProUGUI lbl = CreateText("Lbl", chip.transform, shortName, 11f, FontStyles.Bold, new Color32(246, 224, 188, 255), TextAlignmentOptions.Center);
-                lbl.rectTransform.anchorMin = Vector2.zero;
-                lbl.rectTransform.anchorMax = Vector2.one;
-                lbl.rectTransform.offsetMin = new Vector2(2f, 10f);
-                lbl.rectTransform.offsetMax = new Vector2(-2f, -2f);
-            }
-
-            TextMeshProUGUI cnt = CreateText("Qty", chip.transform, $"+{qty}", 11f, FontStyles.Bold, new Color32(255, 232, 168, 255), TextAlignmentOptions.BottomRight);
-            cnt.rectTransform.anchorMin = Vector2.zero;
-            cnt.rectTransform.anchorMax = Vector2.one;
-            cnt.rectTransform.offsetMin = new Vector2(2f, 2f);
-            cnt.rectTransform.offsetMax = new Vector2(-4f, -2f);
-        }
-
         private string BuildNextSlotCostLabel()
         {
-            if (_storage == null) return "Yukselt";
+            if (_storage == null) return "Yükselt";
             StorageUpgradeRequirement[] reqs = _storage.GetUpgradeRequirements(_activeKind);
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             for (int i = 0; i < reqs.Length; i++)
@@ -633,7 +634,7 @@ namespace FarmASU.UI
             {
                 if (sb.Length > 0) sb.Append('\n');
                 sb.Append(gold);
-                sb.Append('g');
+                sb.Append('$');
             }
             return sb.ToString();
         }
@@ -654,28 +655,7 @@ namespace FarmASU.UI
             _selectedSlotIndex = slotIndex;
             int amount = IsShiftHeld() ? slot.Quantity : 1;
             WithdrawToBackpack(slot.ItemId, amount);
-        }
-
-        private void HandleSiloWithdrawActionClicked()
-        {
-            if (_selectedSlotIndex >= 0 && _selectedSlotIndex < _gridSlots.Count &&
-                !string.IsNullOrEmpty(_gridSlots[_selectedSlotIndex].ItemId))
-            {
-                StorageSlotView sel = _gridSlots[_selectedSlotIndex];
-                WithdrawToBackpack(sel.ItemId, IsShiftHeld() ? sel.Quantity : 1);
-                return;
-            }
-
-            for (int i = 0; i < _gridSlots.Count; i++)
-            {
-                if (!string.IsNullOrEmpty(_gridSlots[i].ItemId) && _gridSlots[i].Quantity > 0)
-                {
-                    WithdrawToBackpack(_gridSlots[i].ItemId, IsShiftHeld() ? _gridSlots[i].Quantity : 1);
-                    return;
-                }
-            }
-
-            ToastNotificationUI.Show("Siloda geri alınacak ham ekin yok.", ToastType.Info);
+            TriggerPulse(slot.RootRt, 1.12f, 0.14f);
         }
 
         private void DepositFromBackpack(string itemId, int amount)
@@ -687,8 +667,8 @@ namespace FarmASU.UI
             if (!IsItemAllowedInUI(def, _activeKind))
             {
                 string msg = _activeKind == FarmStorageKind.Silo
-                    ? "Silo'ya sadece ham ekinler depolanabilir!"
-                    : "Ambar'a sadece saman, çuvallanmış ürünler ve genel envanter depolanabilir!";
+                    ? "Silo'ya sadece ham ekinler ve tohumlar depolanabilir!"
+                    : "Ambar'a kalas, cıvata, yem, hayvansal ve işlenmiş ürünler depolanabilir!";
                 ToastNotificationUI.Show(msg, ToastType.Warning);
                 return;
             }
@@ -697,7 +677,7 @@ namespace FarmASU.UI
             if (maxAddable <= 0)
             {
                 string storageName = _activeKind == FarmStorageKind.Silo ? "Silo" : "Ambar";
-                ToastNotificationUI.Show($"{storageName} tamamen dolu! (Her slot en fazla {MaxStackPerSlot} eşya alır)", ToastType.Warning);
+                ToastNotificationUI.Show($"{storageName} tamamen dolu! Kapasiteyi yükseltmelisin.", ToastType.Warning);
                 return;
             }
 
@@ -709,7 +689,7 @@ namespace FarmASU.UI
             {
                 _storage.TryDeposit(_activeKind, itemId, toMove);
                 string storageName = _activeKind == FarmStorageKind.Silo ? "Silo" : "Ambar";
-                ToastNotificationUI.Show($"{storageName}'a eklendi: +{toMove} {def.DisplayName}", ToastType.Success, def.Icon);
+                ToastNotificationUI.Show($"{storageName}'a aktarıldı: +{toMove} {def.DisplayName}", ToastType.Success, def.Icon);
             }
         }
 
@@ -729,12 +709,12 @@ namespace FarmASU.UI
             int actuallyAdded = toWithdraw - unadded;
             if (actuallyAdded <= 0)
             {
-                ToastNotificationUI.Show("Çanta dolu! Önce yer açmalısın.", ToastType.Warning);
+                ToastNotificationUI.Show("Çantan dolu! Önce çantanda yer açmalısın.", ToastType.Warning);
                 return;
             }
 
             _storage.TryWithdraw(_activeKind, itemId, actuallyAdded);
-            ToastNotificationUI.Show($"Çantaya alındı: +{actuallyAdded} {def.DisplayName}", ToastType.Info, def.Icon);
+            ToastNotificationUI.Show($"Çantana alındı: +{actuallyAdded} {def.DisplayName}", ToastType.Info, def.Icon);
         }
 
         private void HandleDepositAllClicked()
@@ -744,7 +724,6 @@ namespace FarmASU.UI
 
             int moved = 0;
             int slotCount = _inventory.SlotCount;
-            // Iterate backward because InventoryState.RemoveItem consumes from the end of the slot array
             for (int i = slotCount - 1; i >= 0; i--)
             {
                 InventorySlot invSlot = _inventory.GetSlot(i);
@@ -767,7 +746,8 @@ namespace FarmASU.UI
             string storageName = _activeKind == FarmStorageKind.Silo ? "Silo" : "Ambar";
             if (moved > 0)
             {
-                ToastNotificationUI.Show($"{moved} adet eşya {storageName}'a eklendi!", ToastType.Success);
+                TriggerPulse(_capacityBarRt, 1.09f, 0.16f);
+                ToastNotificationUI.Show($"{moved} adet eşya çantandan {storageName}'a aktarıldı!", ToastType.Success);
             }
             else if (_storage.GetFreeCapacity(_activeKind) <= 0)
             {
@@ -775,14 +755,11 @@ namespace FarmASU.UI
             }
             else
             {
-                string expected = _activeKind == FarmStorageKind.Silo
-                    ? "ham ekin"
-                    : "saman, çuvallanmış ürün veya genel envanter eşyası";
-                ToastNotificationUI.Show($"Çantanda {storageName}'a eklenecek {expected} bulunamadı.", ToastType.Info);
+                ToastNotificationUI.Show($"Çantanda {storageName}'a aktarılacak uygun eşya yok.", ToastType.Info);
             }
         }
 
-        private void RefreshUpgradeSection(bool isSilo)
+        private void RefreshUpgradeSection()
         {
             int goldCost = _storage.GetUpgradeGoldCost(_activeKind);
             int playerGold = ClockAndGoldHUD.Instance != null ? ClockAndGoldHUD.Instance.CurrentGold : 0;
@@ -792,34 +769,26 @@ namespace FarmASU.UI
             for (int i = 0; i < reqs.Length; i++)
             {
                 int have = _storage.GetAvailableMaterialCount(reqs[i].ItemId, _inventory);
-                string hex = have >= reqs[i].RequiredCount ? "#A8E68C" : "#FF9C8A";
+                string hex = have >= reqs[i].RequiredCount ? "#A8F08E" : "#FF9C8A";
                 parts.Add($"<color={hex}>{reqs[i].DisplayName} {have}/{reqs[i].RequiredCount}</color>");
             }
 
-            string goldHex = (GameTestMode.UnlimitedResources || playerGold >= goldCost) ? "#FFD77A" : "#FF9C8A";
-            parts.Add($"<color={goldHex}>{goldCost}g</color>");
-            string costSummary = string.Join(" • ", parts);
+            string goldHex = (GameTestMode.UnlimitedResources || playerGold >= goldCost) ? "#FFE082" : "#FF9C8A";
+            parts.Add($"<color={goldHex}>{goldCost}$</color>");
+            string costSummary = "Gerekli: " + string.Join("  •  ", parts);
 
             bool canUpgrade = _storage.CanUpgrade(_activeKind, _inventory, playerGold);
-
-            if (!isSilo)
+            if (_upgradeCostText != null) _upgradeCostText.text = costSummary;
+            if (_upgradeButtonLabel != null) _upgradeButtonLabel.text = $"KAPASİTEYİ YÜKSELT (+25)";
+            if (_upgradeButton != null)
             {
-                if (_barnUpgradeCostText != null) _barnUpgradeCostText.text = costSummary;
-                if (_barnUpgradeButton != null)
+                _upgradeButton.interactable = canUpgrade;
+                Image img = _upgradeButton.GetComponent<Image>();
+                if (img != null)
                 {
-                    _barnUpgradeButton.interactable = canUpgrade;
-                    Image img = _barnUpgradeButton.GetComponent<Image>();
-                    if (img != null) img.color = canUpgrade ? new Color32(78, 138, 62, 255) : new Color32(92, 74, 58, 220);
-                }
-            }
-            else
-            {
-                if (_siloUpgradeCostText != null) _siloUpgradeCostText.text = costSummary;
-                if (_siloUpgradeButton != null)
-                {
-                    _siloUpgradeButton.interactable = canUpgrade;
-                    Image img = _siloUpgradeButton.GetComponent<Image>();
-                    if (img != null) img.color = canUpgrade ? new Color32(198, 146, 86, 255) : new Color32(115, 86, 62, 220);
+                    img.color = canUpgrade
+                        ? new Color32(74, 148, 66, 255)
+                        : new Color32(104, 84, 66, 225);
                 }
             }
         }
@@ -833,14 +802,46 @@ namespace FarmASU.UI
             {
                 string label = _activeKind == FarmStorageKind.Silo ? "Silo" : "Ambar";
                 ToastNotificationUI.Show(
-                    $"{label} yuvası açıldı! Seviye {_storage.GetLevel(_activeKind)} · kapasite {_storage.GetCapacity(_activeKind)}",
+                    $"{label} kapasitesi yükseltildi! Seviye {_storage.GetLevel(_activeKind)} · Yeni Kapasite: {_storage.GetCapacity(_activeKind)}",
                     ToastType.Success);
                 RefreshAll();
+                TriggerPulse(_capacityBarRt, 1.12f, 0.18f);
             }
             else if (!string.IsNullOrEmpty(reason))
             {
                 ToastNotificationUI.Show(reason, ToastType.Warning);
             }
+        }
+
+        private void TriggerPulse(RectTransform target, float peakScale, float duration)
+        {
+            if (target == null || !isActiveAndEnabled) return;
+            if (_pulseRoutine != null) StopCoroutine(_pulseRoutine);
+            _pulseRoutine = StartCoroutine(PulseRoutine(target, peakScale, duration));
+        }
+
+        private static IEnumerator PulseRoutine(RectTransform target, float peak, float dur)
+        {
+            if (target == null) yield break;
+            target.localScale = Vector3.one;
+            float half = Mathf.Max(0.03f, dur * 0.5f);
+            float t = 0f;
+            while (t < half)
+            {
+                t += Time.unscaledDeltaTime;
+                float s = Mathf.Lerp(1f, peak, t / half);
+                if (target != null) target.localScale = new Vector3(s, s, 1f);
+                yield return null;
+            }
+            t = 0f;
+            while (t < half)
+            {
+                t += Time.unscaledDeltaTime;
+                float s = Mathf.Lerp(peak, 1f, t / half);
+                if (target != null) target.localScale = new Vector3(s, s, 1f);
+                yield return null;
+            }
+            if (target != null) target.localScale = Vector3.one;
         }
 
         private static bool IsShiftHeld()
@@ -849,197 +850,104 @@ namespace FarmASU.UI
             return kb != null && (kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed);
         }
 
+        // =========================================================================
+        // 3D DUAL-PANEL UI CONSTRUCTION (LEFT = STORAGE, RIGHT = PLAYER BACKPACK)
+        // =========================================================================
         private void BuildRuntimeUI()
         {
             FindCachedFont();
             EnsureProceduralWoodSprites();
 
-            // Warm dark vignette backdrop
-            _windowRoot = new GameObject("Backdrop", typeof(RectTransform), typeof(Image));
+            // Dark vignette backdrop
+            _windowRoot = new GameObject("StorageModalBackdrop", typeof(RectTransform), typeof(Image));
             _windowRoot.transform.SetParent(transform, false);
-            RectTransform backdropRt = _windowRoot.GetComponent<RectTransform>();
-            backdropRt.anchorMin = Vector2.zero;
-            backdropRt.anchorMax = Vector2.one;
-            backdropRt.offsetMin = Vector2.zero;
-            backdropRt.offsetMax = Vector2.zero;
-            _windowRoot.GetComponent<Image>().color = new Color32(16, 10, 6, 185);
+            StretchFull(_windowRoot.GetComponent<RectTransform>());
+            _windowRoot.GetComponent<Image>().color = new Color32(14, 9, 5, 198);
 
-            // Outer Carved Wood Frame
-            GameObject outerFrame = new GameObject("StorageWoodFrame", typeof(RectTransform), typeof(Image));
-            outerFrame.transform.SetParent(_windowRoot.transform, false);
-            _outerFrameRt = outerFrame.GetComponent<RectTransform>();
-            _outerFrameRt.anchorMin = new Vector2(0.5f, 0.5f);
-            _outerFrameRt.anchorMax = new Vector2(0.5f, 0.5f);
-            _outerFrameRt.anchoredPosition = new Vector2(0f, -12f);
-            _outerFrameRt.sizeDelta = new Vector2(736f, 610f);
-            Image outerImg = outerFrame.GetComponent<Image>();
-            outerImg.sprite = s_woodFrameSprite;
-            outerImg.type = Image.Type.Sliced;
-            outerImg.color = Color.white;
+            // Centered container holding Left Panel + Center Badge + Right Panel
+            GameObject dualHost = new GameObject("DualPanelsContainer", typeof(RectTransform));
+            dualHost.transform.SetParent(_windowRoot.transform, false);
+            _dualContainerRt = dualHost.GetComponent<RectTransform>();
+            _dualContainerRt.anchorMin = new Vector2(0.5f, 0.5f);
+            _dualContainerRt.anchorMax = new Vector2(0.5f, 0.5f);
+            _dualContainerRt.pivot = new Vector2(0.5f, 0.5f);
+            _dualContainerRt.anchoredPosition = new Vector2(0f, -10f);
+            _dualContainerRt.sizeDelta = new Vector2(1264f, 664f);
 
-            // Inner Dark Wood Plank Backing Board
-            GameObject innerBoard = new GameObject("WoodBoardInner", typeof(RectTransform), typeof(Image));
-            innerBoard.transform.SetParent(outerFrame.transform, false);
-            RectTransform boardRt = innerBoard.GetComponent<RectTransform>();
-            boardRt.anchorMin = Vector2.zero;
-            boardRt.anchorMax = Vector2.one;
-            boardRt.offsetMin = new Vector2(18f, 18f);
-            boardRt.offsetMax = new Vector2(-18f, -18f);
-            Image boardImg = innerBoard.GetComponent<Image>();
-            boardImg.sprite = s_woodBoardSprite;
-            boardImg.type = Image.Type.Sliced;
-            boardImg.color = Color.white;
+            // -----------------------------------------------------------------
+            // LEFT PANEL (708 x 652): AMBAR DEPOSU / SİLO DEPOSU
+            // -----------------------------------------------------------------
+            RectTransform leftBoard = Create3DWoodenPanel(
+                dualHost.transform,
+                "LeftStoragePanel",
+                anchor: new Vector2(0f, 0.5f),
+                pivot: new Vector2(0f, 0.5f),
+                pos: new Vector2(0f, 0f),
+                size: new Vector2(708f, 652f),
+                headerTitle: "AMBAR DEPOSU",
+                out _leftHeaderTitleText);
 
-            // ---------------------------------------------------------
-            // BARN HEADER PLAQUE ("STORAGE" + Capacity amber bar)
-            // ---------------------------------------------------------
-            _barnPlaqueRoot = new GameObject("BarnHeaderPlaque", typeof(RectTransform), typeof(Image));
-            _barnPlaqueRoot.transform.SetParent(outerFrame.transform, false);
-            RectTransform bpRt = _barnPlaqueRoot.GetComponent<RectTransform>();
-            bpRt.anchorMin = new Vector2(0.5f, 1f);
-            bpRt.anchorMax = new Vector2(0.5f, 1f);
-            bpRt.pivot = new Vector2(0.5f, 0.5f);
-            bpRt.anchoredPosition = new Vector2(0f, 6f);
-            bpRt.sizeDelta = new Vector2(436f, 94f);
-            Image bpImg = _barnPlaqueRoot.GetComponent<Image>();
-            bpImg.sprite = s_woodPlaqueSprite;
-            bpImg.type = Image.Type.Sliced;
+            // Capacity bar card right below header plaque
+            GameObject capWell = new GameObject("CapacityWell", typeof(RectTransform), typeof(Image));
+            capWell.transform.SetParent(leftBoard, false);
+            _capacityBarRt = capWell.GetComponent<RectTransform>();
+            _capacityBarRt.anchorMin = new Vector2(0.5f, 1f);
+            _capacityBarRt.anchorMax = new Vector2(0.5f, 1f);
+            _capacityBarRt.pivot = new Vector2(0.5f, 1f);
+            _capacityBarRt.anchoredPosition = new Vector2(0f, -26f);
+            _capacityBarRt.sizeDelta = new Vector2(648f, 36f);
+            Image capWellImg = capWell.GetComponent<Image>();
+            capWellImg.sprite = s_woodSlotRecessedSprite;
+            capWellImg.type = Image.Type.Sliced;
 
-            TextMeshProUGUI barnTitle = CreateText("BarnTitle", _barnPlaqueRoot.transform, "STORAGE", 30f, FontStyles.Bold, new Color32(52, 27, 12, 255), TextAlignmentOptions.Center);
-            barnTitle.rectTransform.anchorMin = new Vector2(0f, 0.48f);
-            barnTitle.rectTransform.anchorMax = new Vector2(1f, 0.94f);
-            barnTitle.rectTransform.offsetMin = new Vector2(16f, 0f);
-            barnTitle.rectTransform.offsetMax = new Vector2(-16f, 0f);
+            GameObject capFillGo = new GameObject("CapacityFill", typeof(RectTransform), typeof(Image));
+            capFillGo.transform.SetParent(capWell.transform, false);
+            RectTransform cfRt = capFillGo.GetComponent<RectTransform>();
+            cfRt.anchorMin = Vector2.zero;
+            cfRt.anchorMax = new Vector2(0f, 1f);
+            cfRt.offsetMin = new Vector2(4f, 4f);
+            cfRt.offsetMax = new Vector2(-4f, -4f);
+            _capacityFillImage = capFillGo.GetComponent<Image>();
+            _capacityFillImage.sprite = s_amberBarSprite;
+            _capacityFillImage.type = Image.Type.Sliced;
 
-            TextMeshProUGUI capLbl = CreateText("CapacityLabel", _barnPlaqueRoot.transform, "Capacity", 16f, FontStyles.Bold, new Color32(248, 224, 184, 255), TextAlignmentOptions.MidlineLeft);
-            capLbl.rectTransform.anchorMin = new Vector2(0f, 0.12f);
-            capLbl.rectTransform.anchorMax = new Vector2(0f, 0.44f);
-            capLbl.rectTransform.offsetMin = new Vector2(28f, 0f);
-            capLbl.rectTransform.offsetMax = new Vector2(114f, 0f);
+            _capacityValueText = CreateText("CapacityValueText", capWell.transform, "Doluluk: 0 / 50", 15.5f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
+            _capacityValueText.outlineWidth = 0.24f;
+            _capacityValueText.outlineColor = new Color32(28, 14, 5, 255);
+            StretchFull(_capacityValueText.rectTransform);
 
-            GameObject barnBarBg = new GameObject("BarnCapBarBg", typeof(RectTransform), typeof(Image));
-            barnBarBg.transform.SetParent(_barnPlaqueRoot.transform, false);
-            RectTransform bbgRt = barnBarBg.GetComponent<RectTransform>();
-            bbgRt.anchorMin = new Vector2(0f, 0.16f);
-            bbgRt.anchorMax = new Vector2(1f, 0.42f);
-            bbgRt.offsetMin = new Vector2(116f, 0f);
-            bbgRt.offsetMax = new Vector2(-28f, 0f);
-            barnBarBg.GetComponent<Image>().color = new Color32(62, 32, 14, 255);
+            _leftSubtitleText = CreateText("LeftSubHint", leftBoard, "Ambardaki Ürünler  •  Tıkla: Çantaya Al (+1)  •  Shift+Tıkla: Tüm Yığını Al",
+                13f, FontStyles.Bold, new Color32(236, 206, 162, 255), TextAlignmentOptions.Center);
+            _leftSubtitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _leftSubtitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _leftSubtitleText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            _leftSubtitleText.rectTransform.anchoredPosition = new Vector2(0f, -66f);
+            _leftSubtitleText.rectTransform.sizeDelta = new Vector2(-24f, 22f);
 
-            GameObject barnBarFill = new GameObject("BarnCapBarFill", typeof(RectTransform), typeof(Image));
-            barnBarFill.transform.SetParent(barnBarBg.transform, false);
-            RectTransform bbfRt = barnBarFill.GetComponent<RectTransform>();
-            bbfRt.anchorMin = Vector2.zero;
-            bbfRt.anchorMax = new Vector2(0f, 1f);
-            bbfRt.offsetMin = new Vector2(2f, 2f);
-            bbfRt.offsetMax = new Vector2(-2f, -2f);
-            _barnCapacityFillImage = barnBarFill.GetComponent<Image>();
-            _barnCapacityFillImage.sprite = s_amberBarSprite;
-            _barnCapacityFillImage.type = Image.Type.Sliced;
+            // 7x5 Recessed 3D Slot Grid
+            GameObject gridWell = new GameObject("StorageSlotsWell", typeof(RectTransform), typeof(Image));
+            gridWell.transform.SetParent(leftBoard, false);
+            RectTransform gwRt = gridWell.GetComponent<RectTransform>();
+            gwRt.anchorMin = new Vector2(0.5f, 1f);
+            gwRt.anchorMax = new Vector2(0.5f, 1f);
+            gwRt.pivot = new Vector2(0.5f, 1f);
+            gwRt.anchoredPosition = new Vector2(0f, -92f);
+            gwRt.sizeDelta = new Vector2(656f, 444f);
+            Image gwImg = gridWell.GetComponent<Image>();
+            gwImg.color = new Color32(34, 19, 10, 180);
+            Outline gwOut = gridWell.AddComponent<Outline>();
+            gwOut.effectColor = new Color32(168, 122, 68, 130);
+            gwOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-            _barnCapacityValueText = CreateText("BarnCapValue", barnBarBg.transform, "0 / 50", 13f, FontStyles.Bold, new Color32(255, 245, 224, 255), TextAlignmentOptions.Center);
-            _barnCapacityValueText.rectTransform.anchorMin = Vector2.zero;
-            _barnCapacityValueText.rectTransform.anchorMax = Vector2.one;
-            _barnCapacityValueText.rectTransform.offsetMin = Vector2.zero;
-            _barnCapacityValueText.rectTransform.offsetMax = Vector2.zero;
-
-            // ---------------------------------------------------------
-            // SILO HEADER PLAQUE ("SILO MANAGEMENT") + "GRAIN LEVEL" BAR
-            // ---------------------------------------------------------
-            _siloPlaqueRoot = new GameObject("SiloHeaderPlaque", typeof(RectTransform), typeof(Image));
-            _siloPlaqueRoot.transform.SetParent(outerFrame.transform, false);
-            RectTransform spRt = _siloPlaqueRoot.GetComponent<RectTransform>();
-            spRt.anchorMin = new Vector2(0.5f, 1f);
-            spRt.anchorMax = new Vector2(0.5f, 1f);
-            spRt.pivot = new Vector2(0.5f, 0.5f);
-            spRt.anchoredPosition = new Vector2(0f, 4f);
-            spRt.sizeDelta = new Vector2(450f, 68f);
-            Image spImg = _siloPlaqueRoot.GetComponent<Image>();
-            spImg.sprite = s_woodPlaqueSprite;
-            spImg.type = Image.Type.Sliced;
-            spImg.color = new Color32(215, 175, 138, 255);
-
-            TextMeshProUGUI siloTitle = CreateText("SiloTitle", _siloPlaqueRoot.transform, "SILO MANAGEMENT", 28f, FontStyles.Bold, new Color32(246, 224, 186, 255), TextAlignmentOptions.Center);
-            siloTitle.outlineWidth = 0.22f;
-            siloTitle.outlineColor = new Color32(42, 20, 8, 255);
-            siloTitle.rectTransform.anchorMin = Vector2.zero;
-            siloTitle.rectTransform.anchorMax = Vector2.one;
-            siloTitle.rectTransform.offsetMin = new Vector2(18f, 4f);
-            siloTitle.rectTransform.offsetMax = new Vector2(-18f, -4f);
-
-            // "GRAIN LEVEL" recessed bar directly below header plaque
-            _siloGrainBannerRoot = new GameObject("GrainLevelBanner", typeof(RectTransform), typeof(Image));
-            _siloGrainBannerRoot.transform.SetParent(innerBoard.transform, false);
-            RectTransform gbRt = _siloGrainBannerRoot.GetComponent<RectTransform>();
-            gbRt.anchorMin = new Vector2(0.5f, 1f);
-            gbRt.anchorMax = new Vector2(0.5f, 1f);
-            gbRt.pivot = new Vector2(0.5f, 1f);
-            gbRt.anchoredPosition = new Vector2(0f, -34f);
-            gbRt.sizeDelta = new Vector2(520f, 54f);
-            Image gbImg = _siloGrainBannerRoot.GetComponent<Image>();
-            gbImg.sprite = s_woodSlotSprite;
-            gbImg.type = Image.Type.Sliced;
-
-            TextMeshProUGUI grainLbl = CreateText("GrainLevelLabel", _siloGrainBannerRoot.transform, "GRAIN LEVEL", 14f, FontStyles.Bold, new Color32(246, 220, 176, 255), TextAlignmentOptions.Center);
-            grainLbl.rectTransform.anchorMin = new Vector2(0f, 0.56f);
-            grainLbl.rectTransform.anchorMax = new Vector2(1f, 0.96f);
-            grainLbl.rectTransform.offsetMin = Vector2.zero;
-            grainLbl.rectTransform.offsetMax = Vector2.zero;
-
-            GameObject siloBarBg = new GameObject("SiloGrainBarBg", typeof(RectTransform), typeof(Image));
-            siloBarBg.transform.SetParent(_siloGrainBannerRoot.transform, false);
-            RectTransform sbgRt = siloBarBg.GetComponent<RectTransform>();
-            sbgRt.anchorMin = new Vector2(0f, 0.12f);
-            sbgRt.anchorMax = new Vector2(1f, 0.54f);
-            sbgRt.offsetMin = new Vector2(16f, 0f);
-            sbgRt.offsetMax = new Vector2(-16f, 0f);
-            siloBarBg.GetComponent<Image>().color = new Color32(46, 24, 10, 255);
-
-            GameObject siloBarFill = new GameObject("SiloGrainBarFill", typeof(RectTransform), typeof(Image));
-            siloBarFill.transform.SetParent(siloBarBg.transform, false);
-            RectTransform sbfRt = siloBarFill.GetComponent<RectTransform>();
-            sbfRt.anchorMin = Vector2.zero;
-            sbfRt.anchorMax = new Vector2(0f, 1f);
-            sbfRt.offsetMin = new Vector2(2f, 2f);
-            sbfRt.offsetMax = new Vector2(-2f, -2f);
-            _siloGrainFillImage = siloBarFill.GetComponent<Image>();
-            _siloGrainFillImage.sprite = s_amberBarSprite;
-            _siloGrainFillImage.type = Image.Type.Sliced;
-
-            _siloGrainValueText = CreateText("SiloGrainValue", siloBarBg.transform, "0 / 50 Ekin", 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            _siloGrainValueText.outlineWidth = 0.22f;
-            _siloGrainValueText.outlineColor = new Color32(34, 16, 6, 255);
-            _siloGrainValueText.rectTransform.anchorMin = Vector2.zero;
-            _siloGrainValueText.rectTransform.anchorMax = Vector2.one;
-            _siloGrainValueText.rectTransform.offsetMin = Vector2.zero;
-            _siloGrainValueText.rectTransform.offsetMax = Vector2.zero;
-
-            // Close button tucked cleanly at top-right of wooden frame
-            Button closeBtn = CreateButton("CloseButton", outerFrame.transform, "X", new Color32(138, 52, 36, 255), RequestClose);
-            RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
-            closeRt.anchorMin = new Vector2(1f, 1f);
-            closeRt.anchorMax = new Vector2(1f, 1f);
-            closeRt.pivot = new Vector2(1f, 1f);
-            closeRt.anchoredPosition = new Vector2(-12f, -12f);
-            closeRt.sizeDelta = new Vector2(34f, 34f);
-
-            // ---------------------------------------------------------
-            // SHARED 7 x 5 WOODEN RECESSED SLOT GRID (35 SLOTS, MAX 25 EACH)
-            // ---------------------------------------------------------
             GameObject gridObj = new GameObject("StorageGrid_7x5", typeof(RectTransform), typeof(GridLayoutGroup));
-            gridObj.transform.SetParent(innerBoard.transform, false);
-            _gridRt = gridObj.GetComponent<RectTransform>();
-            _gridRt.anchorMin = new Vector2(0.5f, 1f);
-            _gridRt.anchorMax = new Vector2(0.5f, 1f);
-            _gridRt.pivot = new Vector2(0.5f, 1f);
-            _gridRt.anchoredPosition = new Vector2(0f, -46f);
-            _gridRt.sizeDelta = new Vector2(656f, 444f);
+            gridObj.transform.SetParent(gridWell.transform, false);
+            StretchFull(gridObj.GetComponent<RectTransform>(), 8f, 8f, 8f, 8f);
 
             GridLayoutGroup grid = gridObj.GetComponent<GridLayoutGroup>();
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = GridColumns;
-            grid.cellSize = new Vector2(84f, 78f);
-            grid.spacing = new Vector2(11f, 10f);
+            grid.cellSize = new Vector2(83f, 78f);
+            grid.spacing = new Vector2(9.5f, 8.5f);
             grid.childAlignment = TextAnchor.UpperCenter;
 
             _gridSlots.Clear();
@@ -1048,22 +956,48 @@ namespace FarmASU.UI
                 int capturedIdx = i;
                 GameObject slotGo = new GameObject($"Slot_{i}", typeof(RectTransform), typeof(Image), typeof(Button));
                 slotGo.transform.SetParent(gridObj.transform, false);
+                RectTransform slotRt = slotGo.GetComponent<RectTransform>();
 
                 Image slotBg = slotGo.GetComponent<Image>();
-                slotBg.sprite = s_woodSlotSprite;
+                slotBg.sprite = s_woodSlotRecessedSprite;
                 slotBg.type = Image.Type.Sliced;
-                slotBg.color = Color.white;
+
+                Shadow slotSh = slotGo.AddComponent<Shadow>();
+                slotSh.effectColor = new Color32(14, 7, 3, 180);
+                slotSh.effectDistance = new Vector2(0f, -2.5f);
+
+                // Subtle golden rim when occupied
+                GameObject rimGo = new GameObject("GoldRim", typeof(RectTransform), typeof(Image));
+                rimGo.transform.SetParent(slotGo.transform, false);
+                StretchFull(rimGo.GetComponent<RectTransform>(), 2f, 2f, 2f, 2f);
+                Image rimImg = rimGo.GetComponent<Image>();
+                rimImg.color = new Color32(0, 0, 0, 0);
+                rimImg.raycastTarget = false;
+                Outline rimOut = rimGo.AddComponent<Outline>();
+                rimOut.effectColor = new Color32(218, 174, 88, 180);
+                rimOut.effectDistance = new Vector2(1.2f, -1.2f);
+                rimImg.enabled = false;
 
                 Button slotBtn = slotGo.GetComponent<Button>();
                 slotBtn.targetGraphic = slotBg;
                 slotBtn.interactable = false;
                 slotBtn.onClick.AddListener(() => OnGridSlotClicked(capturedIdx));
 
+                TextMeshProUGUI nameTxt = CreateText("ItemName", slotGo.transform, "", 9.5f, FontStyles.Bold, new Color32(48, 24, 10, 255), TextAlignmentOptions.Top);
+                nameTxt.textWrappingMode = TextWrappingModes.NoWrap;
+                nameTxt.overflowMode = TextOverflowModes.Ellipsis;
+                nameTxt.rectTransform.anchorMin = new Vector2(0f, 1f);
+                nameTxt.rectTransform.anchorMax = new Vector2(1f, 1f);
+                nameTxt.rectTransform.pivot = new Vector2(0.5f, 1f);
+                nameTxt.rectTransform.anchoredPosition = new Vector2(0f, -3f);
+                nameTxt.rectTransform.sizeDelta = new Vector2(-8f, 14f);
+                nameTxt.enabled = false;
+
                 GameObject iconGo = new GameObject("Icon", typeof(RectTransform), typeof(Image));
                 iconGo.transform.SetParent(slotGo.transform, false);
                 RectTransform iconRt = iconGo.GetComponent<RectTransform>();
-                iconRt.anchorMin = new Vector2(0.14f, 0.16f);
-                iconRt.anchorMax = new Vector2(0.86f, 0.88f);
+                iconRt.anchorMin = new Vector2(0.16f, 0.14f);
+                iconRt.anchorMax = new Vector2(0.84f, 0.80f);
                 iconRt.offsetMin = Vector2.zero;
                 iconRt.offsetMax = Vector2.zero;
                 Image iconImg = iconGo.GetComponent<Image>();
@@ -1071,368 +1005,393 @@ namespace FarmASU.UI
                 iconImg.raycastTarget = false;
                 iconImg.enabled = false;
 
-                TextMeshProUGUI fallbackLbl = CreateText("Fallback", slotGo.transform, "", 13f, FontStyles.Bold, new Color32(236, 208, 165, 255), TextAlignmentOptions.Center);
-                fallbackLbl.rectTransform.anchorMin = Vector2.zero;
-                fallbackLbl.rectTransform.anchorMax = Vector2.one;
-                fallbackLbl.rectTransform.offsetMin = new Vector2(4f, 14f);
-                fallbackLbl.rectTransform.offsetMax = new Vector2(-4f, -4f);
+                TextMeshProUGUI fallbackLbl = CreateText("Fallback", slotGo.transform, "", 11f, FontStyles.Bold, new Color32(236, 208, 165, 255), TextAlignmentOptions.Center);
+                StretchFull(fallbackLbl.rectTransform, 4f, 4f, 4f, 4f);
                 fallbackLbl.enabled = false;
 
-                TextMeshProUGUI countTxt = CreateText("Count", slotGo.transform, "", 16f, FontStyles.Bold, new Color32(252, 242, 224, 255), TextAlignmentOptions.BottomRight);
-                countTxt.rectTransform.anchorMin = Vector2.zero;
-                countTxt.rectTransform.anchorMax = Vector2.one;
-                countTxt.rectTransform.offsetMin = new Vector2(4f, 4f);
-                countTxt.rectTransform.offsetMax = new Vector2(-7f, -4f);
-                countTxt.outlineWidth = 0.25f;
-                countTxt.outlineColor = new Color32(20, 10, 4, 255);
-                countTxt.enabled = false;
+                GameObject countBadge = new GameObject("CountBadge", typeof(RectTransform), typeof(Image));
+                countBadge.transform.SetParent(slotGo.transform, false);
+                RectTransform cbRt = countBadge.GetComponent<RectTransform>();
+                cbRt.anchorMin = new Vector2(1f, 0f);
+                cbRt.anchorMax = new Vector2(1f, 0f);
+                cbRt.pivot = new Vector2(1f, 0f);
+                cbRt.anchoredPosition = new Vector2(-4f, 4f);
+                cbRt.sizeDelta = new Vector2(34f, 19f);
+                countBadge.GetComponent<Image>().color = new Color32(36, 19, 8, 235);
+                countBadge.SetActive(false);
+
+                TextMeshProUGUI countTxt = CreateText("Count", countBadge.transform, "", 11.5f, FontStyles.Bold, new Color32(255, 236, 178, 255), TextAlignmentOptions.Center);
+                StretchFull(countTxt.rectTransform);
 
                 _gridSlots.Add(new StorageSlotView
                 {
+                    RootRt = slotRt,
                     Button = slotBtn,
                     FrameImage = slotBg,
+                    HighlightRim = rimImg,
                     IconImage = iconImg,
+                    NameText = nameTxt,
                     FallbackLabel = fallbackLbl,
+                    CountBadge = countBadge,
                     CountText = countTxt
                 });
             }
 
-            // ---------------------------------------------------------
-            // BARN FOOTER BAR
-            // ---------------------------------------------------------
-            _barnFooterRoot = new GameObject("BarnFooterBar", typeof(RectTransform), typeof(Image));
-            _barnFooterRoot.transform.SetParent(innerBoard.transform, false);
-            RectTransform bfRt = _barnFooterRoot.GetComponent<RectTransform>();
-            bfRt.anchorMin = new Vector2(0f, 0f);
-            bfRt.anchorMax = new Vector2(1f, 0f);
-            bfRt.pivot = new Vector2(0.5f, 0f);
-            bfRt.anchoredPosition = new Vector2(0f, 6f);
-            bfRt.sizeDelta = new Vector2(-24f, 68f);
-            _barnFooterRoot.GetComponent<Image>().color = new Color32(42, 24, 13, 235);
+            // Left Footer: Upgrade Bar
+            GameObject upgFooter = new GameObject("LeftUpgradeFooter", typeof(RectTransform), typeof(Image));
+            upgFooter.transform.SetParent(leftBoard, false);
+            RectTransform ufRt = upgFooter.GetComponent<RectTransform>();
+            ufRt.anchorMin = new Vector2(0.5f, 0f);
+            ufRt.anchorMax = new Vector2(0.5f, 0f);
+            ufRt.pivot = new Vector2(0.5f, 0f);
+            ufRt.anchoredPosition = new Vector2(0f, 10f);
+            ufRt.sizeDelta = new Vector2(656f, 64f);
+            upgFooter.GetComponent<Image>().color = new Color32(38, 21, 11, 230);
+            Outline ufOut = upgFooter.AddComponent<Outline>();
+            ufOut.effectColor = new Color32(168, 122, 68, 140);
+            ufOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-            BuildDepositStrip(
-                _barnFooterRoot.transform,
-                -286f,
-                "Ambar: Saman, çuvallanmış ürün ve genel envanter (max 25/slot)",
-                out _barnDepositStrip,
-                out _barnDepositScrollRect,
-                out _barnScrollLeftBtn,
-                out _barnScrollRightBtn,
-                out _barnEmptyHint);
+            _upgradeCostText = CreateText("UpgradeCostSummary", upgFooter.transform, "", 13.5f, FontStyles.Bold, new Color32(244, 224, 186, 255), TextAlignmentOptions.MidlineLeft);
+            _upgradeCostText.richText = true;
+            _upgradeCostText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _upgradeCostText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _upgradeCostText.rectTransform.offsetMin = new Vector2(16f, 6f);
+            _upgradeCostText.rectTransform.offsetMax = new Vector2(-236f, -6f);
 
-            Button barnDepositAll = CreateButton("BarnDepositAllBtn", _barnFooterRoot.transform, "Tümünü Ekle", new Color32(178, 108, 38, 255), HandleDepositAllClicked);
-            RectTransform bdaRt = barnDepositAll.GetComponent<RectTransform>();
-            bdaRt.anchorMin = new Vector2(1f, 0.5f);
-            bdaRt.anchorMax = new Vector2(1f, 0.5f);
-            bdaRt.pivot = new Vector2(1f, 0.5f);
-            bdaRt.anchoredPosition = new Vector2(-150f, 10f);
-            bdaRt.sizeDelta = new Vector2(126f, 34f);
+            _upgradeButton = Create3DBeveledButton("UpgradeCapacityBtn", upgFooter.transform, "KAPASİTEYİ YÜKSELT (+25)", new Color32(74, 148, 66, 255), HandleUpgradeClicked, out _upgradeButtonLabel);
+            RectTransform ubRt = _upgradeButton.GetComponent<RectTransform>();
+            ubRt.anchorMin = new Vector2(1f, 0.5f);
+            ubRt.anchorMax = new Vector2(1f, 0.5f);
+            ubRt.pivot = new Vector2(1f, 0.5f);
+            ubRt.anchoredPosition = new Vector2(-12f, 0f);
+            ubRt.sizeDelta = new Vector2(214f, 44f);
 
-            _barnUpgradeButton = CreateButton("BarnUpgradeBtn", _barnFooterRoot.transform, "Yükselt +25", new Color32(78, 138, 62, 255), HandleUpgradeClicked);
-            RectTransform bubRt = _barnUpgradeButton.GetComponent<RectTransform>();
-            bubRt.anchorMin = new Vector2(1f, 0.5f);
-            bubRt.anchorMax = new Vector2(1f, 0.5f);
-            bubRt.pivot = new Vector2(1f, 0.5f);
-            bubRt.anchoredPosition = new Vector2(-10f, 10f);
-            bubRt.sizeDelta = new Vector2(130f, 34f);
+            // -----------------------------------------------------------------
+            // CENTER 3D TRANSFER EMBLEM ("⇄")
+            // -----------------------------------------------------------------
+            GameObject centerMedallion = new GameObject("TransferMedallion", typeof(RectTransform), typeof(Image));
+            centerMedallion.transform.SetParent(dualHost.transform, false);
+            RectTransform cmRt = centerMedallion.GetComponent<RectTransform>();
+            cmRt.anchorMin = new Vector2(0f, 0.5f);
+            cmRt.anchorMax = new Vector2(0f, 0.5f);
+            cmRt.pivot = new Vector2(0.5f, 0.5f);
+            cmRt.anchoredPosition = new Vector2(726f, 0f);
+            cmRt.sizeDelta = new Vector2(46f, 64f);
+            Image cmImg = centerMedallion.GetComponent<Image>();
+            cmImg.sprite = s_woodPlaqueSprite;
+            cmImg.type = Image.Type.Sliced;
+            Shadow cmSh = centerMedallion.AddComponent<Shadow>();
+            cmSh.effectColor = new Color32(12, 6, 2, 200);
+            cmSh.effectDistance = new Vector2(0f, -4f);
 
-            _barnUpgradeCostText = CreateText("BarnUpgradeCost", _barnFooterRoot.transform, "", 11f, FontStyles.Bold, new Color32(236, 214, 176, 255), TextAlignmentOptions.MidlineRight);
-            _barnUpgradeCostText.richText = true;
-            _barnUpgradeCostText.rectTransform.anchorMin = new Vector2(1f, 0f);
-            _barnUpgradeCostText.rectTransform.anchorMax = new Vector2(1f, 0f);
-            _barnUpgradeCostText.rectTransform.pivot = new Vector2(1f, 0f);
-            _barnUpgradeCostText.rectTransform.anchoredPosition = new Vector2(-10f, 3f);
-            _barnUpgradeCostText.rectTransform.sizeDelta = new Vector2(270f, 18f);
+            TextMeshProUGUI cmTxt = CreateText("Arrows", centerMedallion.transform, "⇄", 28f, FontStyles.Bold, new Color32(255, 224, 132, 255), TextAlignmentOptions.Center);
+            cmTxt.outlineWidth = 0.24f;
+            cmTxt.outlineColor = new Color32(36, 16, 6, 255);
+            StretchFull(cmTxt.rectTransform);
 
-            // ---------------------------------------------------------
-            // SILO FOOTER ("ACTIONS": DEPOSIT / WITHDRAW / UPGRADE / CLOSE)
-            // ---------------------------------------------------------
-            _siloFooterRoot = new GameObject("SiloFooterBar", typeof(RectTransform));
-            _siloFooterRoot.transform.SetParent(innerBoard.transform, false);
-            RectTransform sfRt = _siloFooterRoot.GetComponent<RectTransform>();
-            sfRt.anchorMin = new Vector2(0f, 0f);
-            sfRt.anchorMax = new Vector2(1f, 0f);
-            sfRt.pivot = new Vector2(0.5f, 0f);
-            sfRt.anchoredPosition = new Vector2(0f, 6f);
-            sfRt.sizeDelta = new Vector2(-24f, 118f);
+            // -----------------------------------------------------------------
+            // RIGHT PANEL (520 x 652): ÇANTAM (ENVANTERİM)
+            // -----------------------------------------------------------------
+            RectTransform rightBoard = Create3DWoodenPanel(
+                dualHost.transform,
+                "RightBackpackPanel",
+                anchor: new Vector2(1f, 0.5f),
+                pivot: new Vector2(1f, 0.5f),
+                pos: new Vector2(0f, 0f),
+                size: new Vector2(520f, 652f),
+                headerTitle: "ÇANTAM (ENVANTERİM)",
+                out _);
 
-            // Top mini-row: clickable raw crops in backpack
-            GameObject siloStripPanel = new GameObject("SiloBackpackRow", typeof(RectTransform), typeof(Image));
-            siloStripPanel.transform.SetParent(_siloFooterRoot.transform, false);
-            RectTransform sspRt = siloStripPanel.GetComponent<RectTransform>();
-            sspRt.anchorMin = new Vector2(0f, 1f);
-            sspRt.anchorMax = new Vector2(1f, 1f);
-            sspRt.pivot = new Vector2(0.5f, 1f);
-            sspRt.anchoredPosition = Vector2.zero;
-            sspRt.sizeDelta = new Vector2(0f, 56f);
-            siloStripPanel.GetComponent<Image>().color = new Color32(42, 24, 13, 210);
-            BuildDepositStrip(
-                siloStripPanel.transform,
-                -8f,
-                "Silo: Sadece ham ekinler ve tohumlar depolanır (max 25/slot) — Çantada uygun eşya yok",
-                out _siloDepositStrip,
-                out _siloDepositScrollRect,
-                out _siloScrollLeftBtn,
-                out _siloScrollRightBtn,
-                out _siloEmptyHint);
+            // Top-right red close button on Right Panel
+            Button closeBtn = Create3DBeveledButton("CloseModalBtn", rightBoard.parent, "✕", new Color32(168, 52, 42, 255), RequestClose, out _);
+            RectTransform closeRt = closeBtn.GetComponent<RectTransform>();
+            closeRt.anchorMin = new Vector2(1f, 1f);
+            closeRt.anchorMax = new Vector2(1f, 1f);
+            closeRt.pivot = new Vector2(1f, 1f);
+            closeRt.anchoredPosition = new Vector2(-10f, -10f);
+            closeRt.sizeDelta = new Vector2(40f, 40f);
 
-            // "ACTIONS" label
-            TextMeshProUGUI actionsLbl = CreateText("ActionsLabel", _siloFooterRoot.transform, "ACTIONS", 13f, FontStyles.Bold, new Color32(238, 212, 174, 255), TextAlignmentOptions.Center);
-            actionsLbl.rectTransform.anchorMin = new Vector2(0f, 0f);
-            actionsLbl.rectTransform.anchorMax = new Vector2(1f, 0f);
-            actionsLbl.rectTransform.pivot = new Vector2(0.5f, 0f);
-            actionsLbl.rectTransform.anchoredPosition = new Vector2(0f, 44f);
-            actionsLbl.rectTransform.sizeDelta = new Vector2(0f, 18f);
+            _rightHeaderSubtitleText = CreateText("RightSubHint", rightBoard, "Tıkla: Depoya Koy (+1)  •  Shift+Tıkla: Tümü",
+                13f, FontStyles.Bold, new Color32(236, 206, 162, 255), TextAlignmentOptions.Center);
+            _rightHeaderSubtitleText.rectTransform.anchorMin = new Vector2(0f, 1f);
+            _rightHeaderSubtitleText.rectTransform.anchorMax = new Vector2(1f, 1f);
+            _rightHeaderSubtitleText.rectTransform.pivot = new Vector2(0.5f, 1f);
+            _rightHeaderSubtitleText.rectTransform.anchoredPosition = new Vector2(0f, -28f);
+            _rightHeaderSubtitleText.rectTransform.sizeDelta = new Vector2(-24f, 24f);
 
-            // 4 carved wooden action buttons row
-            GameObject btnRow = new GameObject("SiloActionButtons", typeof(RectTransform), typeof(HorizontalLayoutGroup));
-            btnRow.transform.SetParent(_siloFooterRoot.transform, false);
-            RectTransform brRt = btnRow.GetComponent<RectTransform>();
-            brRt.anchorMin = new Vector2(0.5f, 0f);
-            brRt.anchorMax = new Vector2(0.5f, 0f);
-            brRt.pivot = new Vector2(0.5f, 0f);
-            brRt.anchoredPosition = new Vector2(0f, 4f);
-            brRt.sizeDelta = new Vector2(616f, 38f);
-            HorizontalLayoutGroup bHlg = btnRow.GetComponent<HorizontalLayoutGroup>();
-            bHlg.spacing = 14f;
-            bHlg.childControlWidth = true;
-            bHlg.childControlHeight = true;
-            bHlg.childForceExpandWidth = true;
-            bHlg.childForceExpandHeight = true;
+            // Recessed Scrollable 4-Column Backpack Grid Well
+            GameObject bagWell = new GameObject("BackpackGridWell", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            bagWell.transform.SetParent(rightBoard, false);
+            RectTransform bwRt = bagWell.GetComponent<RectTransform>();
+            bwRt.anchorMin = new Vector2(0.5f, 1f);
+            bwRt.anchorMax = new Vector2(0.5f, 1f);
+            bwRt.pivot = new Vector2(0.5f, 1f);
+            bwRt.anchoredPosition = new Vector2(0f, -58f);
+            bwRt.sizeDelta = new Vector2(472f, 478f);
+            Image bwImg = bagWell.GetComponent<Image>();
+            bwImg.color = new Color32(34, 19, 10, 185);
+            Outline bwOut = bagWell.AddComponent<Outline>();
+            bwOut.effectColor = new Color32(168, 122, 68, 130);
+            bwOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-            CreateCarvedWoodButton("DepositActionBtn", btnRow.transform, "DEPOSIT", HandleDepositAllClicked);
-            _siloWithdrawButton = CreateCarvedWoodButton("WithdrawActionBtn", btnRow.transform, "WITHDRAW", HandleSiloWithdrawActionClicked);
-            _siloUpgradeButton = CreateCarvedWoodButton("UpgradeActionBtn", btnRow.transform, "UPGRADE +25", HandleUpgradeClicked);
-            CreateCarvedWoodButton("CloseActionBtn", btnRow.transform, "CLOSE", RequestClose);
+            GameObject bagContent = new GameObject("BackpackGridContent", typeof(RectTransform), typeof(GridLayoutGroup), typeof(ContentSizeFitter));
+            bagContent.transform.SetParent(bagWell.transform, false);
+            RectTransform bcRt = bagContent.GetComponent<RectTransform>();
+            bcRt.anchorMin = new Vector2(0f, 1f);
+            bcRt.anchorMax = new Vector2(1f, 1f);
+            bcRt.pivot = new Vector2(0.5f, 1f);
+            bcRt.anchoredPosition = Vector2.zero;
+            bcRt.sizeDelta = Vector2.zero;
 
-            _siloUpgradeCostText = CreateText("SiloUpgradeCost", _siloFooterRoot.transform, "", 10f, FontStyles.Bold, new Color32(236, 214, 176, 255), TextAlignmentOptions.MidlineRight);
-            _siloUpgradeCostText.richText = true;
-            _siloUpgradeCostText.rectTransform.anchorMin = new Vector2(1f, 0f);
-            _siloUpgradeCostText.rectTransform.anchorMax = new Vector2(1f, 0f);
-            _siloUpgradeCostText.rectTransform.pivot = new Vector2(1f, 0f);
-            _siloUpgradeCostText.rectTransform.anchoredPosition = new Vector2(-4f, 44f);
-            _siloUpgradeCostText.rectTransform.sizeDelta = new Vector2(235f, 16f);
+            GridLayoutGroup bagGrid = bagContent.GetComponent<GridLayoutGroup>();
+            bagGrid.padding = new RectOffset(11, 11, 11, 11);
+            bagGrid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
+            bagGrid.constraintCount = 4;
+            bagGrid.cellSize = new Vector2(105f, 104f);
+            bagGrid.spacing = new Vector2(10f, 10f);
+            bagGrid.childAlignment = TextAnchor.UpperLeft;
+
+            ContentSizeFitter bagCsf = bagContent.GetComponent<ContentSizeFitter>();
+            bagCsf.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            bagCsf.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            ScrollRect bagSr = bagWell.GetComponent<ScrollRect>();
+            bagSr.viewport = bwRt;
+            bagSr.content = bcRt;
+            bagSr.horizontal = false;
+            bagSr.vertical = true;
+            bagSr.movementType = ScrollRect.MovementType.Clamped;
+            bagSr.scrollSensitivity = 32f;
+
+            _backpackGridContent = bagContent.transform;
+
+            _backpackEmptyHintText = CreateText("EmptyBackpackMessage", bagWell.transform, "", 14.5f, FontStyles.Bold, new Color32(226, 198, 160, 230), TextAlignmentOptions.Center);
+            _backpackEmptyHintText.textWrappingMode = TextWrappingModes.Normal;
+            StretchFull(_backpackEmptyHintText.rectTransform, 28f, 28f, 28f, 28f);
+            _backpackEmptyHintText.gameObject.SetActive(false);
+
+            // Right Footer: Big "TÜM UYGUN EŞYALARI AKTAR" Button
+            GameObject bagFooter = new GameObject("RightBackpackFooter", typeof(RectTransform));
+            bagFooter.transform.SetParent(rightBoard, false);
+            RectTransform rfRt = bagFooter.GetComponent<RectTransform>();
+            rfRt.anchorMin = new Vector2(0.5f, 0f);
+            rfRt.anchorMax = new Vector2(0.5f, 0f);
+            rfRt.pivot = new Vector2(0.5f, 0f);
+            rfRt.anchoredPosition = new Vector2(0f, 10f);
+            rfRt.sizeDelta = new Vector2(472f, 64f);
+
+            _depositAllButton = Create3DBeveledButton("DepositAllEligibleBtn", bagFooter.transform, "← TÜM UYGUN EŞYALARI AMBARA AKTAR",
+                new Color32(56, 136, 66, 255), HandleDepositAllClicked, out _depositAllLabel);
+            RectTransform daRt = _depositAllButton.GetComponent<RectTransform>();
+            daRt.anchorMin = new Vector2(0f, 0.5f);
+            daRt.anchorMax = new Vector2(1f, 0.5f);
+            daRt.pivot = new Vector2(0.5f, 0.5f);
+            daRt.anchoredPosition = Vector2.zero;
+            daRt.sizeDelta = new Vector2(0f, 48f);
+
+            // Restore central medallion on top of both frames so it bridges them in 3D!
+            centerMedallion.transform.SetAsLastSibling();
 
             _windowRoot.SetActive(false);
         }
 
-        private void BuildDepositStrip(
+        private RectTransform Create3DWoodenPanel(
             Transform parent,
-            float rightOffset,
-            string emptyHintMessage,
-            out Transform stripContainer,
-            out ScrollRect scrollRect,
-            out Button leftScrollBtn,
-            out Button rightScrollBtn,
-            out TextMeshProUGUI emptyHint)
+            string name,
+            Vector2 anchor,
+            Vector2 pivot,
+            Vector2 pos,
+            Vector2 size,
+            string headerTitle,
+            out TextMeshProUGUI headerTextOut)
         {
-            GameObject host = new GameObject("BackpackDepositStripHost", typeof(RectTransform));
-            host.transform.SetParent(parent, false);
-            RectTransform hostRt = host.GetComponent<RectTransform>();
-            hostRt.anchorMin = Vector2.zero;
-            hostRt.anchorMax = Vector2.one;
-            hostRt.offsetMin = new Vector2(6f, 3f);
-            hostRt.offsetMax = new Vector2(rightOffset, -3f);
+            GameObject outer = new GameObject(name, typeof(RectTransform), typeof(Image));
+            outer.transform.SetParent(parent, false);
+            RectTransform outerRt = outer.GetComponent<RectTransform>();
+            outerRt.anchorMin = anchor;
+            outerRt.anchorMax = anchor;
+            outerRt.pivot = pivot;
+            outerRt.anchoredPosition = pos;
+            outerRt.sizeDelta = size;
 
-            const float arrowWidth = 24f;
+            Image outerImg = outer.GetComponent<Image>();
+            outerImg.sprite = s_woodOuterFrameSprite;
+            outerImg.type = Image.Type.Sliced;
 
-            // Scrollable Viewport centered between < and > buttons
-            GameObject viewportGo = new GameObject(
-                "BackpackDepositViewport",
-                typeof(RectTransform),
-                typeof(Image),
-                typeof(RectMask2D),
-                typeof(ScrollRect));
-            viewportGo.transform.SetParent(host.transform, false);
-            RectTransform viewportRt = viewportGo.GetComponent<RectTransform>();
-            viewportRt.anchorMin = Vector2.zero;
-            viewportRt.anchorMax = Vector2.one;
-            viewportRt.offsetMin = new Vector2(arrowWidth + 4f, 0f);
-            viewportRt.offsetMax = new Vector2(-(arrowWidth + 4f), 0f);
+            Shadow outerShadow = outer.AddComponent<Shadow>();
+            outerShadow.effectColor = new Color32(8, 4, 1, 210);
+            outerShadow.effectDistance = new Vector2(0f, -8f);
 
-            // Nearly invisible graphic so drag & mouse-wheel scrolling register anywhere inside the strip
-            Image vpImg = viewportGo.GetComponent<Image>();
-            vpImg.color = new Color32(0, 0, 0, 1);
-            vpImg.raycastTarget = true;
+            // Inner Dark-Oak Backing Board
+            GameObject inner = new GameObject("InnerBoard", typeof(RectTransform), typeof(Image));
+            inner.transform.SetParent(outer.transform, false);
+            RectTransform innerRt = inner.GetComponent<RectTransform>();
+            StretchFull(innerRt, 16f, 16f, 16f, 16f);
+            Image innerImg = inner.GetComponent<Image>();
+            innerImg.sprite = s_woodRecessedWellSprite;
+            innerImg.type = Image.Type.Sliced;
 
-            GameObject stripContent = new GameObject(
-                "StripContent",
-                typeof(RectTransform),
-                typeof(HorizontalLayoutGroup),
-                typeof(ContentSizeFitter));
-            stripContent.transform.SetParent(viewportGo.transform, false);
-            RectTransform scRt = stripContent.GetComponent<RectTransform>();
-            scRt.anchorMin = new Vector2(0f, 0.5f);
-            scRt.anchorMax = new Vector2(0f, 0.5f);
-            scRt.pivot = new Vector2(0f, 0.5f);
-            scRt.anchoredPosition = Vector2.zero;
-            scRt.sizeDelta = new Vector2(0f, 50f);
+            // 4 Brass Corner Rivets for 3D rustic detail
+            CreateBrassCornerBracket(outer.transform, new Vector2(0f, 1f), new Vector2(11f, -11f));
+            CreateBrassCornerBracket(outer.transform, new Vector2(1f, 1f), new Vector2(-11f, -11f));
+            CreateBrassCornerBracket(outer.transform, new Vector2(0f, 0f), new Vector2(11f, 11f));
+            CreateBrassCornerBracket(outer.transform, new Vector2(1f, 0f), new Vector2(-11f, 11f));
 
-            HorizontalLayoutGroup hlg = stripContent.GetComponent<HorizontalLayoutGroup>();
-            hlg.padding = new RectOffset(2, 2, 0, 0);
-            hlg.spacing = 6f;
-            hlg.childControlWidth = true;
-            hlg.childControlHeight = true;
-            hlg.childForceExpandWidth = false;
-            hlg.childForceExpandHeight = false;
-            hlg.childAlignment = TextAnchor.MiddleLeft;
+            // Raised 3D Header Plaque perched at top edge
+            GameObject plaque = new GameObject("HeaderPlaque", typeof(RectTransform), typeof(Image));
+            plaque.transform.SetParent(outer.transform, false);
+            RectTransform pRt = plaque.GetComponent<RectTransform>();
+            pRt.anchorMin = new Vector2(0.5f, 1f);
+            pRt.anchorMax = new Vector2(0.5f, 1f);
+            pRt.pivot = new Vector2(0.5f, 0.5f);
+            pRt.anchoredPosition = new Vector2(0f, 4f);
+            pRt.sizeDelta = new Vector2(Mathf.Min(size.x - 90f, 468f), 58f);
+            Image pImg = plaque.GetComponent<Image>();
+            pImg.sprite = s_woodPlaqueSprite;
+            pImg.type = Image.Type.Sliced;
 
-            ContentSizeFitter csf = stripContent.GetComponent<ContentSizeFitter>();
-            csf.horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            csf.verticalFit = ContentSizeFitter.FitMode.Unconstrained;
+            Shadow pSh = plaque.AddComponent<Shadow>();
+            pSh.effectColor = new Color32(14, 7, 2, 195);
+            pSh.effectDistance = new Vector2(0f, -4f);
 
-            ScrollRect sr = viewportGo.GetComponent<ScrollRect>();
-            sr.viewport = viewportRt;
-            sr.content = scRt;
-            sr.horizontal = true;
-            sr.vertical = false;
-            sr.movementType = ScrollRect.MovementType.Clamped;
-            sr.inertia = true;
-            sr.decelerationRate = 0.12f;
-            sr.scrollSensitivity = 36f;
+            Outline pOut = plaque.AddComponent<Outline>();
+            pOut.effectColor = new Color32(218, 174, 88, 210);
+            pOut.effectDistance = new Vector2(1.5f, -1.5f);
 
-            HorizontalWheelScrollBridge wheelBridge = viewportGo.AddComponent<HorizontalWheelScrollBridge>();
-            wheelBridge.TargetScrollRect = sr;
+            headerTextOut = CreateText("HeaderTitle", plaque.transform, headerTitle, 22f, FontStyles.Bold, new Color32(255, 236, 186, 255), TextAlignmentOptions.Center);
+            headerTextOut.enableAutoSizing = true;
+            headerTextOut.fontSizeMin = 16f;
+            headerTextOut.fontSizeMax = 23f;
+            headerTextOut.outlineWidth = 0.24f;
+            headerTextOut.outlineColor = new Color32(36, 16, 6, 255);
+            StretchFull(headerTextOut.rectTransform, 16f, 4f, 16f, 4f);
 
-            // Left / Right wooden nudge buttons
-            leftScrollBtn = CreateStripScrollArrowButton("ScrollLeftBtn", host.transform, "<", true, arrowWidth, () => NudgeDepositScroll(sr, -174f));
-            rightScrollBtn = CreateStripScrollArrowButton("ScrollRightBtn", host.transform, ">", false, arrowWidth, () => NudgeDepositScroll(sr, 174f));
-
-            stripContainer = stripContent.transform;
-            scrollRect = sr;
-
-            emptyHint = CreateText("EmptyBackpackHint", viewportGo.transform, emptyHintMessage, 12f, FontStyles.Italic, new Color32(204, 174, 138, 220), TextAlignmentOptions.MidlineLeft);
-            emptyHint.rectTransform.anchorMin = Vector2.zero;
-            emptyHint.rectTransform.anchorMax = Vector2.one;
-            emptyHint.rectTransform.offsetMin = new Vector2(4f, 0f);
-            emptyHint.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            return innerRt;
         }
 
-        private Button CreateStripScrollArrowButton(
+        private static void CreateBrassCornerBracket(Transform parent, Vector2 anchor, Vector2 anchoredPos)
+        {
+            GameObject br = new GameObject("BrassRivet", typeof(RectTransform), typeof(Image));
+            br.transform.SetParent(parent, false);
+            RectTransform rt = br.GetComponent<RectTransform>();
+            rt.anchorMin = anchor;
+            rt.anchorMax = anchor;
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = anchoredPos;
+            rt.sizeDelta = new Vector2(12f, 12f);
+            Image img = br.GetComponent<Image>();
+            img.color = new Color32(218, 176, 88, 255);
+            img.raycastTarget = false;
+            Shadow sh = br.AddComponent<Shadow>();
+            sh.effectColor = new Color32(24, 12, 4, 200);
+            sh.effectDistance = new Vector2(1f, -1.5f);
+        }
+
+        private Button Create3DBeveledButton(
             string name,
             Transform parent,
-            string glyph,
-            bool isLeft,
-            float width,
-            UnityEngine.Events.UnityAction onClick)
+            string label,
+            Color32 tint,
+            UnityEngine.Events.UnityAction onClick,
+            out TextMeshProUGUI labelOut)
         {
             GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(parent, false);
-            RectTransform rt = go.GetComponent<RectTransform>();
-            rt.anchorMin = isLeft ? new Vector2(0f, 0f) : new Vector2(1f, 0f);
-            rt.anchorMax = isLeft ? new Vector2(0f, 1f) : new Vector2(1f, 1f);
-            rt.pivot = isLeft ? new Vector2(0f, 0.5f) : new Vector2(1f, 0.5f);
-            rt.anchoredPosition = Vector2.zero;
-            rt.sizeDelta = new Vector2(width, 0f);
 
             Image img = go.GetComponent<Image>();
             img.sprite = s_woodButtonSprite;
             img.type = Image.Type.Sliced;
-            img.color = new Color32(236, 198, 152, 255);
+            img.color = tint;
+
+            Outline rim = go.AddComponent<Outline>();
+            rim.effectColor = new Color32(224, 184, 102, 210);
+            rim.effectDistance = new Vector2(1.5f, -1.5f);
+
+            Shadow drop = go.AddComponent<Shadow>();
+            drop.effectColor = new Color32(14, 7, 2, 195);
+            drop.effectDistance = new Vector2(0f, -3.5f);
 
             Button btn = go.GetComponent<Button>();
             btn.targetGraphic = img;
             ColorBlock cb = btn.colors;
             cb.normalColor = Color.white;
-            cb.highlightedColor = new Color32(255, 232, 185, 255);
-            cb.pressedColor = new Color32(180, 140, 96, 255);
-            cb.disabledColor = new Color32(120, 96, 74, 145);
+            cb.highlightedColor = new Color32(255, 248, 224, 255);
+            cb.pressedColor = new Color32(198, 186, 168, 255);
+            cb.disabledColor = new Color32(150, 138, 124, 175);
+            cb.fadeDuration = 0.08f;
             btn.colors = cb;
             btn.onClick.AddListener(onClick);
 
-            TextMeshProUGUI txt = CreateText("Glyph", go.transform, glyph, 15f, FontStyles.Bold, new Color32(255, 236, 196, 255), TextAlignmentOptions.Center);
-            txt.rectTransform.anchorMin = Vector2.zero;
-            txt.rectTransform.anchorMax = Vector2.one;
-            txt.rectTransform.offsetMin = Vector2.zero;
-            txt.rectTransform.offsetMax = Vector2.zero;
+            labelOut = CreateText("Label", go.transform, label, 15f, FontStyles.Bold, new Color32(255, 248, 234, 255), TextAlignmentOptions.Center);
+            labelOut.enableAutoSizing = true;
+            labelOut.fontSizeMin = 11f;
+            labelOut.fontSizeMax = 16f;
+            labelOut.outlineWidth = 0.22f;
+            labelOut.outlineColor = new Color32(24, 12, 4, 255);
+            StretchFull(labelOut.rectTransform, 10f, 3f, 10f, 3f);
+
             return btn;
         }
 
-        /// <summary>
-        /// Converts vertical mouse-wheel scrolling over the horizontal deposit strip into smooth horizontal scrolling.
-        /// </summary>
-        private sealed class HorizontalWheelScrollBridge : MonoBehaviour, IScrollHandler
+        private static void StretchFull(RectTransform rt, float left = 0f, float bottom = 0f, float right = 0f, float top = 0f)
         {
-            public ScrollRect TargetScrollRect;
-
-            public void OnScroll(PointerEventData eventData)
-            {
-                if (TargetScrollRect == null || eventData == null) return;
-                // ScrollRect handles horizontal trackpad swipes natively; bridge vertical mouse wheel to horizontal scroll.
-                if (Mathf.Abs(eventData.scrollDelta.x) > 0.01f) return;
-                float deltaY = -eventData.scrollDelta.y;
-                if (Mathf.Abs(deltaY) < 0.001f) return;
-
-                NudgeDepositScroll(TargetScrollRect, deltaY * 64f);
-            }
-        }
-
-        private Button CreateCarvedWoodButton(string name, Transform parent, string label, UnityEngine.Events.UnityAction onClick)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            Image img = go.GetComponent<Image>();
-            img.sprite = s_woodButtonSprite;
-            img.type = Image.Type.Sliced;
-            img.color = Color.white;
-
-            Button btn = go.GetComponent<Button>();
-            btn.targetGraphic = img;
-            btn.onClick.AddListener(onClick);
-
-            TextMeshProUGUI txt = CreateText("Label", go.transform, label, 14f, FontStyles.Bold, new Color32(248, 228, 192, 255), TextAlignmentOptions.Center);
-            txt.outlineWidth = 0.20f;
-            txt.outlineColor = new Color32(34, 16, 6, 255);
-            txt.rectTransform.anchorMin = Vector2.zero;
-            txt.rectTransform.anchorMax = Vector2.one;
-            txt.rectTransform.offsetMin = new Vector2(6f, 2f);
-            txt.rectTransform.offsetMax = new Vector2(-6f, -2f);
-            return btn;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(-right, -top);
         }
 
         private static void EnsureProceduralWoodSprites()
         {
-            if (s_woodFrameSprite != null) return;
+            if (s_woodOuterFrameSprite != null) return;
 
-            s_woodFrameSprite = CreateBeveledWoodSprite(
-                64, 64, 8,
-                outerDark: new Color32(34, 19, 10, 255),
-                highlight: new Color32(148, 96, 56, 255),
-                baseColor: new Color32(106, 65, 36, 255),
-                innerDark: new Color32(46, 26, 13, 255),
+            s_woodOuterFrameSprite = CreateBeveledWoodSprite(
+                64, 64, 9,
+                outerDark: new Color32(30, 16, 8, 255),
+                highlight: new Color32(162, 108, 62, 255),
+                baseColor: new Color32(112, 68, 38, 255),
+                innerDark: new Color32(44, 24, 12, 255),
                 grainStrength: 10);
 
-            s_woodBoardSprite = CreateBeveledWoodSprite(
-                64, 64, 4,
-                outerDark: new Color32(28, 16, 8, 255),
-                highlight: new Color32(76, 46, 26, 255),
-                baseColor: new Color32(60, 36, 20, 255),
-                innerDark: new Color32(44, 25, 13, 255),
+            s_woodRecessedWellSprite = CreateBeveledWoodSprite(
+                64, 64, 5,
+                outerDark: new Color32(26, 14, 7, 255),
+                highlight: new Color32(82, 50, 28, 255),
+                baseColor: new Color32(62, 37, 20, 255),
+                innerDark: new Color32(42, 24, 12, 255),
                 grainStrength: 8);
 
             s_woodPlaqueSprite = CreateBeveledWoodSprite(
                 64, 64, 7,
-                outerDark: new Color32(38, 20, 10, 255),
-                highlight: new Color32(194, 138, 86, 255),
-                baseColor: new Color32(154, 102, 58, 255),
-                innerDark: new Color32(94, 58, 30, 255),
+                outerDark: new Color32(34, 18, 9, 255),
+                highlight: new Color32(188, 132, 78, 255),
+                baseColor: new Color32(126, 78, 42, 255),
+                innerDark: new Color32(68, 38, 18, 255),
                 grainStrength: 7);
 
-            s_woodSlotSprite = CreateBeveledWoodSprite(
+            s_woodSlotRecessedSprite = CreateBeveledWoodSprite(
                 48, 48, 6,
-                outerDark: new Color32(36, 20, 10, 255),
-                highlight: new Color32(138, 90, 52, 255),
-                baseColor: new Color32(58, 34, 18, 255),
-                innerDark: new Color32(34, 19, 10, 255),
+                outerDark: new Color32(32, 18, 9, 255),
+                highlight: new Color32(124, 80, 46, 255),
+                baseColor: new Color32(54, 31, 16, 255),
+                innerDark: new Color32(30, 16, 8, 255),
                 grainStrength: 5);
+
+            s_woodCardRaisedSprite = CreateBeveledWoodSprite(
+                48, 48, 6,
+                outerDark: new Color32(58, 34, 16, 255),
+                highlight: new Color32(255, 244, 216, 255),
+                baseColor: new Color32(236, 212, 172, 255),
+                innerDark: new Color32(168, 132, 88, 255),
+                grainStrength: 4);
 
             s_woodButtonSprite = CreateBeveledWoodSprite(
                 48, 36, 5,
                 outerDark: new Color32(28, 14, 6, 255),
-                highlight: new Color32(156, 104, 62, 255),
-                baseColor: new Color32(92, 54, 28, 255),
-                innerDark: new Color32(46, 24, 12, 255),
-                grainStrength: 6);
+                highlight: new Color32(235, 235, 235, 255),
+                baseColor: new Color32(210, 210, 210, 255),
+                innerDark: new Color32(130, 130, 130, 255),
+                grainStrength: 4);
 
             s_amberBarSprite = CreateAmberBarSprite(32, 16);
         }
@@ -1494,7 +1453,7 @@ namespace FarmASU.UI
             for (int y = 0; y < h; y++)
             {
                 float t = (float)y / Mathf.Max(1, h - 1);
-                Color col = Color.Lerp(new Color(0.84f, 0.42f, 0.12f, 1f), new Color(1.0f, 0.78f, 0.36f, 1f), Mathf.SmoothStep(0f, 1f, t));
+                Color col = Color.Lerp(new Color(0.84f, 0.42f, 0.12f, 1f), new Color(1.0f, 0.80f, 0.36f, 1f), Mathf.SmoothStep(0f, 1f, t));
                 Color32 c32 = col;
                 for (int x = 0; x < w; x++)
                 {
@@ -1522,33 +1481,14 @@ namespace FarmASU.UI
             return tmp;
         }
 
-        private Button CreateButton(string name, Transform parent, string label, Color bgColor, UnityEngine.Events.UnityAction onClick)
-        {
-            GameObject go = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            go.transform.SetParent(parent, false);
-            Image img = go.GetComponent<Image>();
-            img.color = bgColor;
-
-            Button btn = go.GetComponent<Button>();
-            btn.targetGraphic = img;
-            btn.onClick.AddListener(onClick);
-
-            TextMeshProUGUI txt = CreateText("Label", go.transform, label, 14f, FontStyles.Bold, Color.white, TextAlignmentOptions.Center);
-            txt.enableAutoSizing = true;
-            txt.fontSizeMin = 10f;
-            txt.fontSizeMax = 14f;
-            RectTransform rt = txt.rectTransform;
-            rt.anchorMin = Vector2.zero;
-            rt.anchorMax = Vector2.one;
-            rt.offsetMin = new Vector2(6f, 2f);
-            rt.offsetMax = new Vector2(-6f, -2f);
-
-            return btn;
-        }
-
         private void FindCachedFont()
         {
             if (_cachedFont != null) return;
+            if (TMP_Settings.defaultFontAsset != null)
+            {
+                _cachedFont = TMP_Settings.defaultFontAsset;
+                return;
+            }
             TextMeshProUGUI anyTmp = FindAnyObjectByType<TextMeshProUGUI>(FindObjectsInactive.Include);
             if (anyTmp != null && anyTmp.font != null)
             {
