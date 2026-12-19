@@ -120,6 +120,7 @@ namespace FarmASU.Environment
 
             BuildVillageSquareAndPaths();
             BuildBackgroundVillageAndWindmill();
+            BuildVillagePondAndBridge();
 
             InteractiveGrassSystem.NotifyObstaclesChanged();
             UpdateEveningLighting(force: true);
@@ -707,6 +708,175 @@ namespace FarmASU.Environment
                     Material pm = new Material(pShader);
                     pm.color = new Color(0.95f, 0.96f, 0.98f, 0.30f);
                     psr.sharedMaterial = pm;
+                }
+            }
+        }
+
+        // =========================================================================
+        // PACKAGE 4: VILLAGE POND, WALKABLE 3D WOODEN BRIDGE, LILYPADS & SWING
+        // =========================================================================
+
+        private void BuildVillagePondAndBridge()
+        {
+            Vector3 pondCenter = SampleGround(-11.8f, -5.8f);
+            GameObject pondRoot = new GameObject("VillagePond_Bridge_And_Swing");
+            pondRoot.transform.SetParent(transform, false);
+            pondRoot.transform.position = pondCenter;
+
+            // Keep the entire pond + shore apron free of tall grass blades
+            InteractiveGrassSystem.RegisterStaticGrassExclusion(pondCenter, 3.65f);
+            InteractiveGrassSystem.RegisterStaticGrassExclusion(pondCenter + new Vector3(-2.1f, 0f, 0f), 2.25f);
+            InteractiveGrassSystem.RegisterStaticGrassExclusion(pondCenter + new Vector3(2.1f, 0f, 0f), 2.25f);
+
+            // 1. Dark river-pebble pond bed + translucent shimmering water plane
+            MakePartNoCol(pondRoot.transform, PrimitiveType.Cylinder, "PondBed",
+                new Vector3(0f, 0.008f, 0f), new Vector3(6.4f, 0.02f, 4.4f), _waterBedMat);
+
+            _pondWaterSurface = MakePartNoCol(pondRoot.transform, PrimitiveType.Cylinder, "PondWaterSurface",
+                new Vector3(0f, 0.045f, 0f), new Vector3(6.1f, 0.025f, 4.1f), _waterPondMat);
+
+            // 2. Organic mossy river boulder rim framing the pond oval
+            const int rimCount = 16;
+            for (int i = 0; i < rimCount; i++)
+            {
+                float ang = (i / (float)rimCount) * Mathf.PI * 2f;
+                // Leave gentle bridge entry clearances on East (0 rad) and West (PI rad) ends
+                float cos = Mathf.Cos(ang);
+                float sin = Mathf.Sin(ang);
+                if (Mathf.Abs(sin) < 0.28f) continue;
+
+                float rx = 3.15f + Mathf.Sin(i * 2.7f) * 0.22f;
+                float rz = 2.15f + Mathf.Cos(i * 3.1f) * 0.18f;
+                Vector3 rockPos = new Vector3(cos * rx, 0.14f, sin * rz);
+                float sx = 0.58f + (i % 3) * 0.18f;
+                float sy = 0.28f + (i % 2) * 0.12f;
+                float sz = 0.52f + ((i + 1) % 3) * 0.16f;
+                Material rockMat = (i % 2 == 0) ? _stoneMoss : _stoneBase;
+                Transform rock = MakePartNoCol(pondRoot.transform, PrimitiveType.Sphere, $"ShoreRock_{i}", rockPos, new Vector3(sx, sy, sz), rockMat);
+                rock.localRotation = Quaternion.Euler(0f, i * 37f, 0f);
+            }
+
+            // 3. Real 3D Wooden Bridge spanning East <-> West across the pond (walkable!)
+            if (_assets != null && _assets.Bridge01Prefab != null)
+            {
+                GameObject bridge = VillageBeautificationAssetConfig.SpawnFlatPropBySpan(
+                    _assets.Bridge01Prefab, pondRoot.transform, "VillagePondBridge_3D",
+                    pondCenter + new Vector3(0f, 0.04f, 0f), yawDegrees: 90f, targetSpanXZ: 5.2f, heightMultiplier: 0.92f, yOffset: -0.02f);
+                if (bridge != null)
+                {
+                    // Re-enable shadows on the bridge for crisp 3D depth over water
+                    Renderer[] brRends = bridge.GetComponentsInChildren<Renderer>(true);
+                    for (int i = 0; i < brRends.Length; i++)
+                    {
+                        if (brRends[i] != null) brRends[i].shadowCastingMode = ShadowCastingMode.On;
+                    }
+                    // Smooth walkable deck box collider so player walks cleanly over the bridge
+                    BoxCollider deck = bridge.AddComponent<BoxCollider>();
+                    deck.center = new Vector3(0f, 0.14f, 0f);
+                    deck.size = new Vector3(1.55f, 0.16f, 4.9f);
+                }
+            }
+            else
+            {
+                MakeSolid(pondRoot.transform, PrimitiveType.Cube, "FallbackBridgeDeck",
+                    new Vector3(0f, 0.18f, 0f), new Vector3(5.0f, 0.14f, 1.55f), _woodWarm);
+            }
+
+            // 4. Floating green lilypads & soft pink lotus blossoms (gently bobbing in Update)
+            Vector2[] lilyCoords =
+            {
+                new Vector2(-1.45f,  1.05f),
+                new Vector2( 1.35f,  1.18f),
+                new Vector2(-1.62f, -1.02f),
+                new Vector2( 1.52f, -1.10f),
+                new Vector2( 0.28f,  1.42f)
+            };
+            for (int i = 0; i < lilyCoords.Length; i++)
+            {
+                GameObject padGo = new GameObject($"Lilypad_{i}");
+                padGo.transform.SetParent(pondRoot.transform, false);
+                padGo.transform.localPosition = new Vector3(lilyCoords[i].x, 0.072f, lilyCoords[i].y);
+                float padScale = 0.36f + (i % 3) * 0.08f;
+                MakePartNoCol(padGo.transform, PrimitiveType.Cylinder, "Leaf", Vector3.zero, new Vector3(padScale, 0.015f, padScale * 0.92f), _lilypadMat);
+
+                if (i % 2 == 0)
+                {
+                    MakePartNoCol(padGo.transform, PrimitiveType.Sphere, "LotusFlower",
+                        new Vector3(0.02f, 0.055f, 0f), new Vector3(0.14f, 0.09f, 0.14f), _lotusPinkMat);
+                }
+                _bobbingLilypads.Add(padGo.transform);
+            }
+
+            // 5. Lakeside cattail reed tufts along north & south banks
+            Vector2[] reedSpots =
+            {
+                new Vector2(-2.55f,  1.35f),
+                new Vector2( 2.35f,  1.45f),
+                new Vector2(-2.45f, -1.48f),
+                new Vector2( 2.48f, -1.32f)
+            };
+            for (int i = 0; i < reedSpots.Length; i++)
+            {
+                SpawnReedCluster(pondRoot.transform, new Vector3(reedSpots[i].x, 0f, reedSpots[i].y), i);
+            }
+
+            // 6. Cozy Lakeside 3D Wooden Swing & Rest Bench + Evening Lantern
+            if (_assets != null && _assets.SwingPrefab != null)
+            {
+                Vector3 swingPos = SampleGround(pondCenter.x - 3.2f, pondCenter.z + 2.35f);
+                InteractiveGrassSystem.RegisterStaticGrassExclusion(swingPos, 1.45f);
+                VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                    _assets.SwingPrefab, pondRoot.transform, "LakesideSwing_3D",
+                    swingPos, yawDegrees: 145f, targetHeight: 2.35f, addBoxCollider: true, castShadows: true);
+            }
+
+            // Lakeside 3D Rest Bench facing the pond water ([E] to rest -> +25 Energy)
+            Vector3 benchPos = SampleGround(pondCenter.x + 1.95f, pondCenter.z + 2.45f);
+            InteractiveGrassSystem.RegisterStaticGrassExclusion(benchPos, 1.45f);
+            GameObject benchRoot = new GameObject("LakesideRestBench_3D");
+            benchRoot.transform.SetParent(pondRoot.transform, false);
+            benchRoot.transform.position = benchPos;
+            benchRoot.transform.rotation = Quaternion.Euler(0f, 198f, 0f);
+            if (_assets != null && _assets.BenchPrefab != null)
+            {
+                VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                    _assets.BenchPrefab, benchRoot.transform, "BenchModel",
+                    benchPos, 198f, targetHeight: 0.96f, addBoxCollider: true, castShadows: true);
+            }
+            else
+            {
+                MakeSolid(benchRoot.transform, PrimitiveType.Cube, "Seat", new Vector3(0f, 0.50f, 0f), new Vector3(1.75f, 0.12f, 0.50f), _woodWarm);
+            }
+            BoxCollider benchTrig = benchRoot.AddComponent<BoxCollider>();
+            benchTrig.isTrigger = true;
+            benchTrig.center = new Vector3(0f, 0.7f, 0.25f);
+            benchTrig.size = new Vector3(2.3f, 1.6f, 1.8f);
+            RestBenchInteractable benchInteract = benchRoot.AddComponent<RestBenchInteractable>();
+            benchInteract.Configure("Gölet Kenarı Bankı");
+
+            // Warm iron lantern illuminating the bridge & pond water at dusk!
+            SpawnVillageStreetLantern(pondRoot.transform, new Vector2(pondCenter.x + 3.45f, pondCenter.z - 1.35f), -45f, addPointLight: true);
+        }
+
+        private void SpawnReedCluster(Transform parent, Vector3 localOrigin, int seed)
+        {
+            GameObject cluster = new GameObject($"PondReeds_{seed}");
+            cluster.transform.SetParent(parent, false);
+            cluster.transform.localPosition = localOrigin;
+
+            for (int r = 0; r < 5; r++)
+            {
+                float angle = r * 1.25f + seed * 0.7f;
+                float dist = 0.12f + (r % 2) * 0.14f;
+                float height = 0.65f + (r % 3) * 0.22f;
+                Transform stalk = MakePartNoCol(cluster.transform, PrimitiveType.Cylinder, $"Reed_{r}",
+                    new Vector3(Mathf.Cos(angle) * dist, height * 0.5f, Mathf.Sin(angle) * dist),
+                    new Vector3(0.035f, height * 0.5f, 0.035f), _reedMat);
+                stalk.localRotation = Quaternion.Euler((r - 2) * 5f, 0f, (r % 2 == 0 ? 1 : -1) * 6f);
+                if (r % 2 == 0)
+                {
+                    MakePartNoCol(stalk, PrimitiveType.Capsule, "CattailHead",
+                        new Vector3(0f, 0.78f, 0f), new Vector3(1.9f, 0.22f, 1.9f), _woodDark);
                 }
             }
         }
