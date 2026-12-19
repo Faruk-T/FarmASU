@@ -21,10 +21,10 @@ namespace FarmASU.UI
             ("corn_seed", 18),
             ("tomato_seed", 20),
             ("sugarcane_seed", 22),
+            ("strawberry_seed", 26),
             ("apple", 28),
             ("upgrade_plank", 45),
             ("upgrade_bolt", 65),
-            ("strawberry", 40),
         };
 
         public static bool CatalogHasFarmingEssentials(ShopUI.ShopCatalogItem[] catalog)
@@ -65,6 +65,7 @@ namespace FarmASU.UI
             if (database == null) return new ShopUI.ShopCatalogItem[0];
 
             FruitTreeCatalog.EnsureFruitItemsRegistered(database);
+            StrawberryCropCatalog.EnsureRegistered(null, database);
 
             var list = new System.Collections.Generic.List<ShopUI.ShopCatalogItem>(BuyEntries.Length);
             for (int i = 0; i < BuyEntries.Length; i++)

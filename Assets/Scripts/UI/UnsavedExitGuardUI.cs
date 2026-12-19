@@ -295,6 +295,8 @@ namespace FarmASU.UI
         // RUSTIC CARVED-WALNUT & PARCHMENT CONFIRMATION UI
         // =====================================================================
 
+        private const string PanelArtworkResourcePath = "UI/UnsavedExitDialog/UnsavedExitPanel_1to1";
+
         private void BuildUI()
         {
             GameObject canvasGo = new GameObject("UnsavedExitGuardCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -311,10 +313,126 @@ namespace FarmASU.UI
 
             _dialogRoot = CreateUI("Backdrop", canvasGo.transform);
             StretchFull(_dialogRoot.GetComponent<RectTransform>());
-            _dialogRoot.AddComponent<Image>().color = new Color32(10, 6, 3, 198);
+            _dialogRoot.AddComponent<Image>().color = new Color32(10, 6, 3, 188);
 
-            // Outer Carved Walnut Panel (600 x 390)
-            GameObject frame = CreateUI("WoodFrame", _dialogRoot.transform);
+            Texture2D panelTex = Resources.Load<Texture2D>(PanelArtworkResourcePath);
+            if (panelTex != null)
+            {
+                BuildOneToOneArtworkUI(_dialogRoot.transform, panelTex);
+            }
+            else
+            {
+                BuildProceduralFallbackUI(_dialogRoot.transform);
+            }
+
+            _dialogRoot.SetActive(false);
+        }
+
+        private void BuildOneToOneArtworkUI(Transform backdrop, Texture2D panelTex)
+        {
+            // Exact 1:1 aspect ratio matching UnsavedExitPanel_1to1.png (1280 x 874 -> 760 x 519)
+            float panelW = 760f;
+            float panelH = panelTex.width > 0 ? panelW * ((float)panelTex.height / panelTex.width) : 519f;
+
+            GameObject frame = CreateUI("OneToOneExitPanel", backdrop);
+            RectTransform fRt = frame.GetComponent<RectTransform>();
+            fRt.anchorMin = new Vector2(0.5f, 0.5f);
+            fRt.anchorMax = new Vector2(0.5f, 0.5f);
+            fRt.pivot = new Vector2(0.5f, 0.5f);
+            fRt.anchoredPosition = Vector2.zero;
+            fRt.sizeDelta = new Vector2(panelW, panelH);
+
+            RawImage raw = frame.AddComponent<RawImage>();
+            raw.texture = panelTex;
+            raw.color = Color.white;
+            raw.raycastTarget = true;
+
+            Shadow fSh = frame.AddComponent<Shadow>();
+            fSh.effectColor = new Color32(4, 2, 1, 210);
+            fSh.effectDistance = new Vector2(0f, -12f);
+
+            // Body text strictly centered inside the torn-edge parchment card (clear of 4 corner botanical flourishes)
+            _bodyText = CreateTMP("BodyText", frame.transform,
+                "Yaptığın son değişiklikler henüz kaydedilmedi.\nOyundan çıkmadan önce çiftliğini şimdi kaydetmek ister misin?",
+                23f, FontStyles.Bold, InkEspresso, TextAlignmentOptions.Center);
+            _bodyText.enableAutoSizing = true;
+            _bodyText.fontSizeMin = 17f;
+            _bodyText.fontSizeMax = 24f;
+            _bodyText.lineSpacing = 6f;
+            PlaceAnchored(_bodyText.rectTransform, 0.130f, 0.535f, 0.870f, 0.725f);
+
+            // Italic "Son kayıt: ..." line inside lower parchment band
+            _lastSaveStatusText = CreateTMP("LastSaveText", frame.transform,
+                "Son kayıt: Bu oturumda henüz kaydedilmedi (Slot 1)",
+                17.5f, FontStyles.Italic, InkMuted, TextAlignmentOptions.Center);
+            _lastSaveStatusText.enableAutoSizing = true;
+            _lastSaveStatusText.fontSizeMin = 13.5f;
+            _lastSaveStatusText.fontSizeMax = 18f;
+            PlaceAnchored(_lastSaveStatusText.rectTransform, 0.140f, 0.445f, 0.860f, 0.525f);
+
+            // Primary Forest-Green Button: "ŞİMDİ KAYDET VE ÇIK" / "ŞİMDİ KAYDET VE MENÜYE DÖN"
+            CreateArtworkOverlayButton(
+                frame.transform, "BtnSaveAndExit", "ŞİMDİ KAYDET VE ÇIK",
+                new Vector2(0.056f, 0.226f), new Vector2(0.944f, 0.352f),
+                24f, 17f, 25f, OnSaveAndExitClicked, out _saveAndExitLabel);
+
+            // Bottom-Left Crimson Button: "Kaydetmeden Çık" / "Kaydetmeden Menüye Dön"
+            CreateArtworkOverlayButton(
+                frame.transform, "BtnExitWithoutSave", "Kaydetmeden Çık",
+                new Vector2(0.056f, 0.076f), new Vector2(0.490f, 0.202f),
+                21f, 15f, 22f, OnExitWithoutSaveClicked, out _exitWithoutSaveLabel);
+
+            // Bottom-Right Carved-Wood Button: "İptal (Oyuna Dön)"
+            CreateArtworkOverlayButton(
+                frame.transform, "BtnCancel", "İptal (Oyuna Dön)",
+                new Vector2(0.510f, 0.076f), new Vector2(0.944f, 0.202f),
+                21f, 15f, 22f, OnCancelClicked, out _);
+        }
+
+        private void CreateArtworkOverlayButton(
+            Transform parent,
+            string name,
+            string text,
+            Vector2 anchorMin,
+            Vector2 anchorMax,
+            float fontSize,
+            float minSize,
+            float maxSize,
+            UnityEngine.Events.UnityAction onClick,
+            out TextMeshProUGUI label)
+        {
+            GameObject go = CreateUI(name, parent);
+            PlaceAnchored(go.GetComponent<RectTransform>(), anchorMin.x, anchorMin.y, anchorMax.x, anchorMax.y);
+
+            // Subtle interactive highlight overlay sitting directly on top of the 1:1 painted button
+            Image hitImg = go.AddComponent<Image>();
+            hitImg.color = Color.white;
+            hitImg.raycastTarget = true;
+
+            Button btn = go.AddComponent<Button>();
+            btn.targetGraphic = hitImg;
+            ColorBlock cb = btn.colors;
+            cb.normalColor = new Color(1f, 1f, 1f, 0f);
+            cb.highlightedColor = new Color(1f, 0.94f, 0.78f, 0.16f);
+            cb.pressedColor = new Color(0.05f, 0.03f, 0.01f, 0.24f);
+            cb.selectedColor = new Color(1f, 0.94f, 0.78f, 0.08f);
+            cb.fadeDuration = 0.08f;
+            btn.colors = cb;
+            btn.onClick.AddListener(onClick);
+
+            label = CreateTMP("Label", go.transform, text, fontSize, FontStyles.Bold, new Color32(252, 243, 220, 255), TextAlignmentOptions.Center);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = minSize;
+            label.fontSizeMax = maxSize;
+            label.outlineWidth = 0.16f;
+            label.outlineColor = new Color32(26, 14, 6, 210);
+            StretchFull(label.rectTransform, 14f, 4f, 14f, 4f);
+        }
+
+        private void BuildProceduralFallbackUI(Transform backdrop)
+        {
+            // Outer Carved Walnut Panel (600 x 396)
+            GameObject frame = CreateUI("WoodFrame", backdrop);
             RectTransform fRt = frame.GetComponent<RectTransform>();
             fRt.anchorMin = new Vector2(0.5f, 0.5f);
             fRt.anchorMax = new Vector2(0.5f, 0.5f);
@@ -330,7 +448,6 @@ namespace FarmASU.UI
             fSh.effectColor = new Color32(6, 3, 1, 215);
             fSh.effectDistance = new Vector2(0f, -10f);
 
-            // Header Title
             TextMeshProUGUI title = CreateTMP("Title", frame.transform, "DEĞİŞİKLİKLER KAYDEDİLMEDİ!", 23f, FontStyles.Bold, GoldTitle, TextAlignmentOptions.Center);
             RectTransform tRt = title.rectTransform;
             tRt.anchorMin = new Vector2(0f, 1f);
@@ -339,7 +456,6 @@ namespace FarmASU.UI
             tRt.anchoredPosition = new Vector2(0f, -14f);
             tRt.sizeDelta = new Vector2(-32f, 40f);
 
-            // Inner Parchment Page
             GameObject sheet = CreateUI("ParchmentSheet", frame.transform);
             StretchFull(sheet.GetComponent<RectTransform>(), 20f, 20f, 20f, 66f);
             sheet.AddComponent<Image>().color = ParchmentPage;
@@ -347,7 +463,6 @@ namespace FarmASU.UI
             sOut.effectColor = new Color32(142, 104, 62, 220);
             sOut.effectDistance = new Vector2(2f, -2f);
 
-            // Message Card
             GameObject msgCard = CreateUI("MsgCard", sheet.transform);
             RectTransform mcRt = msgCard.GetComponent<RectTransform>();
             mcRt.anchorMin = new Vector2(0f, 1f);
@@ -378,18 +493,25 @@ namespace FarmASU.UI
             lsRt.offsetMin = new Vector2(16f, 8f);
             lsRt.offsetMax = new Vector2(-16f, 0f);
 
-            // Primary Green Button: "ŞİMDİ KAYDET VE ÇIK"
             CreateActionButton(sheet.transform, "BtnSaveAndExit", "ŞİMDİ KAYDET VE ÇIK", GreenBtnBg,
                 new Vector2(18f, 82f), new Vector2(-18f, 134f), OnSaveAndExitClicked, out _saveAndExitLabel);
 
-            // Bottom Row: Left = "Kaydetmeden Çık" (Crimson), Right = "İptal" (Neutral Wood)
             CreateActionButton(sheet.transform, "BtnExitWithoutSave", "Kaydetmeden Çık", CrimsonBtnBg,
                 new Vector2(18f, 18f), new Vector2(-286f, 68f), OnExitWithoutSaveClicked, out _exitWithoutSaveLabel);
 
             CreateActionButton(sheet.transform, "BtnCancel", "İptal (Oyuna Dön)", NeutralBtnBg,
                 new Vector2(286f, 18f), new Vector2(-18f, 68f), OnCancelClicked, out _);
+        }
 
-            _dialogRoot.SetActive(false);
+        private static void PlaceAnchored(RectTransform rt, float minX, float minY, float maxX, float maxY)
+        {
+            rt.anchorMin = new Vector2(minX, minY);
+            rt.anchorMax = new Vector2(maxX, maxY);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = Vector2.zero;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.localScale = Vector3.one;
         }
 
         private void CreateActionButton(

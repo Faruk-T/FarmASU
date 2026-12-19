@@ -148,7 +148,8 @@ namespace FarmASU.Core
                 case "sugarcane_seed":
                     return 4;
 
-                // Chapter 5 (Sv.5) — Specialty fruit
+                // Chapter 5 (Sv.5) — Specialty fruit & Strawberry crop
+                case "strawberry_seed":
                 case "strawberry":
                     return 5;
 
@@ -175,6 +176,7 @@ namespace FarmASU.Core
                 case "corn": return 2;
                 case "tomato": return 4;
                 case "sugarcane": return 4;
+                case "strawberry": return 5;
                 default: return Mathf.Max(1, fallbackLevel);
             }
         }

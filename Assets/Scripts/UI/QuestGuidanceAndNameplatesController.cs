@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using FarmASU.Core;
 using FarmASU.Environment;
 using FarmASU.Farming;
@@ -9,6 +10,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 namespace FarmASU.UI
 {
@@ -23,22 +25,31 @@ namespace FarmASU.UI
     {
         public static QuestGuidanceAndNameplatesController Instance { get; private set; }
 
-        private const float NpcScanInterval = 2.5f;
+        private const float NpcScanInterval = 1.0f;
         private const float TargetScanInterval = 1.0f;
         private const float NameplateFadeStartDist = 17f;
         private const float NameplateHideDist = 25f;
-        private const float ArrowHideDist = 3.4f;
+        private const float NameplateHintShowDist = 9.5f;
+        private const float NameplateHintFadeDist = 13.5f;
+        private const float NameplateWorldScale = 0.00255f;
+        private const float ArrowHideDist = 2.4f;
+        private const float ArrowPinToZoneDist = 11.5f;
+
+        private static readonly CultureInfo TurkishCulture = new CultureInfo("tr-TR");
 
         private sealed class OverheadNameplate
         {
             public Transform Anchor;
             public GameObject Root;
-            public TextMeshPro Label;
-            public Renderer BgRenderer;
-            public Material BgMat;
+            public CanvasGroup RootGroup;
+            public RectTransform PlaqueRect;
+            public TextMeshProUGUI Label;
+            public CanvasGroup HintGroup;
+            public TextMeshProUGUI HintActionLabel;
             public float HeightOffset;
-            public Color BaseTextColor;
-            public string LastText;
+            public string LastRawText;
+            public string LastActionText;
+            public bool ShowInteractHint;
         }
 
         private PlayerController _player;
@@ -72,6 +83,11 @@ namespace FarmASU.UI
         private float _nextNpcScanTime;
         private TMP_FontAsset _sharedFont;
         private Shader _unlitTransparentShader;
+        private Sprite _frameSprite;
+        private Sprite _notchSprite;
+        private Sprite _diamondSprite;
+        private Sprite _keyCapSprite;
+        private bool _nameplateSpritesLoaded;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
@@ -142,7 +158,6 @@ namespace FarmASU.UI
             if (_zoneFillMat != null) Destroy(_zoneFillMat);
             for (int i = 0; i < _nameplates.Count; i++)
             {
-                if (_nameplates[i].BgMat != null) Destroy(_nameplates[i].BgMat);
                 if (_nameplates[i].Root != null) Destroy(_nameplates[i].Root);
             }
             _nameplates.Clear();
@@ -279,10 +294,24 @@ namespace FarmASU.UI
             }
 
             SetArrowVisible(true);
-            Vector3 dir = toTarget / Mathf.Sqrt(distSq);
-            float bob = Mathf.Sin(Time.time * 3.8f) * 0.09f;
+            float dist = Mathf.Sqrt(distSq);
+            float bob = Mathf.Sin(Time.time * 3.8f) * 0.14f;
+
+            // Once within ArrowPinToZoneDist of the target/zone, stop following the player
+            // and instead hover calmly above the target area pointing straight down at it.
+            if (dist <= ArrowPinToZoneDist)
+            {
+                SoilPlotPlacer.SampleGroundPointAndNormal(_objectivePos, out Vector3 groundedTarget, out _);
+                float hoverY = (_zoneActive ? 2.85f : 2.35f) + bob;
+                _arrowRoot.transform.position = new Vector3(_objectivePos.x, groundedTarget.y + hoverY, _objectivePos.z);
+                float spinY = (Time.time * 55f) % 360f;
+                _arrowRoot.transform.rotation = Quaternion.Euler(90f, spinY, 0f);
+                return;
+            }
+
+            Vector3 dir = toTarget / dist;
             float forwardDist = 1.85f;
-            Vector3 arrowPos = pPos + dir * forwardDist + Vector3.up * (1.18f + bob);
+            Vector3 arrowPos = pPos + dir * forwardDist + Vector3.up * (1.18f + bob * 0.65f);
 
             _arrowRoot.transform.position = arrowPos;
             _arrowRoot.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
@@ -466,10 +495,19 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildProductionMachine:
+                    SetupPlannedBuildZone(new Vector3(8.2f, 0f, -5.2f), halfSize: 3.0f, label: "ÖNERİLEN FIRIN ALANI", preferExpansionParcel: false);
+                    break;
+
                 case StarterQuestStep.BuildFeedMill:
+                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, -5.6f), halfSize: 3.0f, label: "ÖNERİLEN YEM DEĞİRMENİ ALANI", preferExpansionParcel: false);
+                    break;
+
                 case StarterQuestStep.BuildDairy:
+                    SetupPlannedBuildZone(new Vector3(-14.2f, 0f, -5.4f), halfSize: 3.0f, label: "ÖNERİLEN MANDIRA ALANI", preferExpansionParcel: true);
+                    break;
+
                 case StarterQuestStep.BuildSugarMill:
-                    SetupYardZone(offsetX: 8.5f, offsetZ: 2.0f, halfSize: 3.4f, label: "ÖNERİLEN KURULUM ALANI");
+                    SetupPlannedBuildZone(new Vector3(8.4f, 0f, 15.8f), halfSize: 3.0f, label: "ÖNERİLEN ŞEKER DEĞİRMENİ ALANI", preferExpansionParcel: true);
                     break;
 
                 case StarterQuestStep.BakeFirstBread:
@@ -477,7 +515,7 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildChickenCoop:
-                    SetupYardZone(offsetX: -8.5f, offsetZ: 4.5f, halfSize: 3.6f, label: "ÖNERİLEN KÜMES ALANI");
+                    SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
                     break;
 
                 case StarterQuestStep.PlaceFirstChicken:
@@ -493,7 +531,7 @@ namespace FarmASU.UI
                     }
                     else
                     {
-                        SetupYardZone(offsetX: -8.5f, offsetZ: 4.5f, halfSize: 3.6f, label: "ÖNERİLEN KÜMES ALANI");
+                        SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
                     }
                     break;
 
@@ -503,7 +541,7 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildAnimalBarn:
-                    SetupYardZone(offsetX: -9.5f, offsetZ: -5.5f, halfSize: 4.6f, label: "ÖNERİLEN AHIR ALANI");
+                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, 17.0f), halfSize: 4.0f, label: "ÖNERİLEN AHIR ALANI", preferExpansionParcel: true);
                     break;
 
                 case StarterQuestStep.PlaceFirstCow:
@@ -529,15 +567,173 @@ namespace FarmASU.UI
             }
         }
 
-        private void SetupYardZone(float offsetX, float offsetZ, float halfSize, string label)
+        private void SetupPlannedBuildZone(Vector3 preferredWorldPos, float halfSize, string label, bool preferExpansionParcel = false)
         {
-            Vector3 anchor = TryGetPlotClusterCenter(out Vector3 pc, out _) ? pc : Vector3.zero;
-            _zoneCenter = new Vector3(anchor.x + offsetX, 0f, anchor.z + offsetZ);
+            Vector3 resolved = ResolveClearPlacementCenter(preferredWorldPos, halfSize, preferExpansionParcel);
+            _zoneCenter = new Vector3(resolved.x, 0f, resolved.z);
             _zoneHalfSize = new Vector2(halfSize, halfSize);
             _zoneActive = true;
             if (_zoneLabel != null) _zoneLabel.text = label;
             _hasObjective = true;
             _objectivePos = _zoneCenter;
+        }
+
+        /// <summary>
+        /// Verifies that a planned build zone has generous breathing room around every existing
+        /// building, station, production machine, soil plot, and locked land border.
+        /// For larger/later buildings, prefers open unlocked expansion parcels first so the farm stays spacious.
+        /// </summary>
+        private static Vector3 ResolveClearPlacementCenter(Vector3 preferred, float halfSize, bool preferExpansionParcel)
+        {
+            List<Vector3> obstacles = new List<Vector3>(32);
+            List<float> radii = new List<float>(32);
+
+            // 1. Fixed starter Cottage
+            GameObject cottage = GameObject.Find("Witchs_house");
+            if (cottage != null)
+            {
+                obstacles.Add(cottage.transform.position);
+                radii.Add(5.0f);
+            }
+
+            // 2. World stations (Merchant Shop, Order Board, Silo, Barn, Water Well)
+            WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                WorldStationInteractable st = stations[i];
+                if (st == null || !st.enabled) continue;
+                if (string.Equals(st.gameObject.name, "Pointer", System.StringComparison.OrdinalIgnoreCase)) continue;
+                float r = st.StationKind == WorldStationKind.FarmBarn ? 4.8f
+                    : (st.StationKind == WorldStationKind.MerchantShop ? 4.2f
+                    : (st.StationKind == WorldStationKind.FarmSilo ? 3.5f : 2.8f));
+                obstacles.Add(st.transform.position);
+                radii.Add(r);
+            }
+
+            // 3. Player-placed structures (Fences/paths/lanterns excluded; buildings/machines/coops/barns included)
+            RemovableStructure[] placed = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < placed.Length; i++)
+            {
+                RemovableStructure rs = placed[i];
+                if (rs == null) continue;
+                string sid = rs.StructureId ?? string.Empty;
+                if (sid.Contains("fence") || sid.Contains("path") || sid.Contains("lantern") || sid.Contains("sprinkler")) continue;
+                obstacles.Add(rs.transform.position);
+                radii.Add(4.0f);
+            }
+
+            // 4. Production machines
+            ProductionMachine[] machines = FindObjectsByType<ProductionMachine>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < machines.Length; i++)
+            {
+                if (machines[i] == null) continue;
+                obstacles.Add(machines[i].transform.position);
+                radii.Add(3.8f);
+            }
+
+            // 5. Active farm soil plots
+            foreach (FarmSoilPlot plot in FarmSoilPlot.AllActivePlots)
+            {
+                if (plot == null) continue;
+                obstacles.Add(plot.transform.position);
+                radii.Add(2.2f);
+            }
+
+            // If this building prefers spacious unlocked expansion land, try unlocked expansion parcel centers first!
+            if (preferExpansionParcel && LandExpansionManager.Instance != null)
+            {
+                LandExpansionZoneDef[] defs = LandExpansionManager.GetAllDefinitions();
+                if (defs != null)
+                {
+                    for (int i = 0; i < defs.Length; i++)
+                    {
+                        LandExpansionZoneDef z = defs[i];
+                        if (string.IsNullOrEmpty(z.ZoneId) || !LandExpansionManager.Instance.IsZoneUnlocked(z.ZoneId)) continue;
+                        Vector3 parcelCenter = new Vector3(z.Center.x, 0f, z.Center.z);
+                        if (IsCandidateZoneClear(parcelCenter, halfSize, obstacles, radii, extraBuffer: 2.5f))
+                        {
+                            return parcelCenter;
+                        }
+                    }
+                }
+            }
+
+            if (IsCandidateZoneClear(preferred, halfSize, obstacles, radii, extraBuffer: 2.2f))
+            {
+                return preferred;
+            }
+
+            // Spiral outward in 2.6m steps with generous spacing first
+            const float step = 2.6f;
+            for (int ring = 1; ring <= 10; ring++)
+            {
+                int samples = ring * 8;
+                for (int s = 0; s < samples; s++)
+                {
+                    float angle = (s / (float)samples) * Mathf.PI * 2f;
+                    Vector3 candidate = new Vector3(
+                        preferred.x + Mathf.Cos(angle) * (ring * step),
+                        0f,
+                        preferred.z + Mathf.Sin(angle) * (ring * step));
+
+                    if (IsCandidateZoneClear(candidate, halfSize, obstacles, radii, extraBuffer: 2.0f))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            // Relaxed fallback if the entire unlocked yard is heavily built up
+            for (int ring = 1; ring <= 8; ring++)
+            {
+                int samples = ring * 8;
+                for (int s = 0; s < samples; s++)
+                {
+                    float angle = (s / (float)samples) * Mathf.PI * 2f;
+                    Vector3 candidate = new Vector3(
+                        preferred.x + Mathf.Cos(angle) * (ring * 2.2f),
+                        0f,
+                        preferred.z + Mathf.Sin(angle) * (ring * 2.2f));
+
+                    if (IsCandidateZoneClear(candidate, halfSize, obstacles, radii, extraBuffer: 0.6f))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            return preferred;
+        }
+
+        private static bool IsCandidateZoneClear(Vector3 candidate, float halfSize, List<Vector3> obstacles, List<float> radii, float extraBuffer)
+        {
+            LandExpansionManager land = LandExpansionManager.Instance;
+            if (land != null)
+            {
+                // Ensure center and all 4 zone corners sit inside unlocked land
+                float margin = Mathf.Max(1.2f, halfSize - 0.4f);
+                if (land.IsPositionInLockedZone(candidate, out _) ||
+                    land.IsPositionInLockedZone(candidate + new Vector3(margin, 0f, margin), out _) ||
+                    land.IsPositionInLockedZone(candidate + new Vector3(-margin, 0f, margin), out _) ||
+                    land.IsPositionInLockedZone(candidate + new Vector3(margin, 0f, -margin), out _) ||
+                    land.IsPositionInLockedZone(candidate + new Vector3(-margin, 0f, -margin), out _))
+                {
+                    return false;
+                }
+            }
+
+            for (int i = 0; i < obstacles.Count; i++)
+            {
+                float minDist = halfSize + radii[i] + extraBuffer;
+                float dx = candidate.x - obstacles[i].x;
+                float dz = candidate.z - obstacles[i].z;
+                if (dx * dx + dz * dz < minDist * minDist)
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         private bool TryFindNearestPlot(System.Predicate<FarmSoilPlot> match, out Vector3 pos)
@@ -684,8 +880,60 @@ namespace FarmASU.UI
         }
 
         // ------------------------------------------------------------------
-        // 3. Overhead NPC Nameplates
+        // 3. Overhead NPC Nameplates (1:1 Rustic Wood & Brass Plaque UI)
         // ------------------------------------------------------------------
+        private void EnsureNameplateSpritesLoaded()
+        {
+            if (_nameplateSpritesLoaded) return;
+            _nameplateSpritesLoaded = true;
+
+            _frameSprite = LoadOrCreateSprite("UI/Nameplates/NpcNameplate_Frame", new Vector4(68f, 52f, 68f, 52f));
+            _notchSprite = LoadOrCreateSprite("UI/Nameplates/NpcNameplate_Notch", Vector4.zero);
+            _diamondSprite = LoadOrCreateSprite("UI/Nameplates/NpcNameplate_Diamond", Vector4.zero);
+            _keyCapSprite = LoadOrCreateSprite("UI/Nameplates/NpcNameplate_KeyCap", new Vector4(14f, 14f, 14f, 14f));
+        }
+
+        private static Sprite LoadOrCreateSprite(string resourcePath, Vector4 border)
+        {
+            Texture2D tex = Resources.Load<Texture2D>(resourcePath);
+            if (tex != null)
+            {
+                return Sprite.Create(
+                    tex,
+                    new Rect(0f, 0f, tex.width, tex.height),
+                    new Vector2(0.5f, 0.5f),
+                    100f,
+                    0u,
+                    SpriteMeshType.FullRect,
+                    border);
+            }
+
+            return Resources.Load<Sprite>(resourcePath);
+        }
+
+        private static string FormatNameplateRichText(string rawText, string explicitRole = null)
+        {
+            string trimmed = string.IsNullOrWhiteSpace(rawText) ? "Köylü" : rawText.Trim();
+            const string roleHex = "#E6C16E";
+            const string nameHex = "#F7EBD0";
+
+            if (!string.IsNullOrEmpty(explicitRole))
+            {
+                string roleUpper = explicitRole.Trim().ToUpper(TurkishCulture);
+                return $"<color={roleHex}>{roleUpper}</color>  <color={roleHex}>▪</color>  <color={nameHex}>{trimmed}</color>";
+            }
+
+            int firstSpace = trimmed.IndexOf(' ');
+            if (firstSpace > 0 && firstSpace < trimmed.Length - 1)
+            {
+                string firstWord = trimmed.Substring(0, firstSpace).Trim().ToUpper(TurkishCulture);
+                string restName = trimmed.Substring(firstSpace + 1).Trim();
+                return $"<color={roleHex}>{firstWord}</color>  <color={roleHex}>▪</color>  <color={nameHex}>{restName}</color>";
+            }
+
+            return $"<color={roleHex}>{trimmed.ToUpper(TurkishCulture)}</color>";
+        }
+
         private void RefreshNpcNameplates()
         {
             // Clean destroyed anchors
@@ -693,7 +941,6 @@ namespace FarmASU.UI
             {
                 if (_nameplates[i].Anchor == null || !_nameplates[i].Anchor.gameObject.activeInHierarchy)
                 {
-                    if (_nameplates[i].BgMat != null) Destroy(_nameplates[i].BgMat);
                     if (_nameplates[i].Root != null) Destroy(_nameplates[i].Root);
                     _trackedAnchors.Remove(_nameplates[i].Anchor);
                     _nameplates.RemoveAt(i);
@@ -706,7 +953,7 @@ namespace FarmASU.UI
             {
                 if (keepers[i] == null) continue;
                 hasShopkeeper = true;
-                RegisterNameplate(keepers[i].transform, "Tüccar", new Color(1.0f, 0.86f, 0.36f, 1f), 0.38f);
+                RegisterNameplate(keepers[i].transform, "Köy Satıcısı", "TÜCCAR", "Konuş", 0.42f);
             }
 
             WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
@@ -716,11 +963,11 @@ namespace FarmASU.UI
                 if (st == null) continue;
                 if (st.StationKind == WorldStationKind.MerchantShop && !hasShopkeeper)
                 {
-                    RegisterNameplate(st.transform, "Tüccar", new Color(1.0f, 0.86f, 0.36f, 1f), 0.45f);
+                    RegisterNameplate(st.transform, "Köy Satıcısı", "TÜCCAR", "Konuş", 0.48f);
                 }
                 else if (st.StationKind == WorldStationKind.OrderBoard)
                 {
-                    RegisterNameplate(st.transform, "Sipariş Panosu", new Color(0.98f, 0.90f, 0.68f, 1f), 0.38f);
+                    RegisterNameplate(st.transform, "Sipariş Panosu", null, "Bak", 0.42f);
                 }
             }
 
@@ -729,91 +976,265 @@ namespace FarmASU.UI
             {
                 if (visitors[i] == null) continue;
                 string vName = string.IsNullOrEmpty(visitors[i].VillagerName) ? "Köylü" : visitors[i].VillagerName;
-                RegisterNameplate(visitors[i].transform, vName, new Color(1.0f, 0.96f, 0.84f, 1f), 0.36f);
+                RegisterNameplate(visitors[i].transform, vName, null, "Konuş", 0.40f);
             }
 
             StrollingVillagerChatInteractable[] strollers = FindObjectsByType<StrollingVillagerChatInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < strollers.Length; i++)
             {
                 if (strollers[i] == null) continue;
-                RegisterNameplate(strollers[i].transform, strollers[i].VillagerName, new Color(0.92f, 0.97f, 0.90f, 1f), 0.36f);
+                string sName = string.IsNullOrEmpty(strollers[i].VillagerName) ? "Köylü" : strollers[i].VillagerName;
+                RegisterNameplate(strollers[i].transform, sName, null, "Konuş", 0.40f);
             }
 
             FestivalMarketStallInteractable[] stalls = FindObjectsByType<FestivalMarketStallInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < stalls.Length; i++)
             {
                 if (stalls[i] == null) continue;
-                RegisterNameplate(stalls[i].transform, stalls[i].StallTitle, new Color(1.0f, 0.88f, 0.44f, 1f), 1.55f);
+                RegisterNameplate(stalls[i].transform, stalls[i].StallTitle, null, "Alışveriş", 1.55f);
             }
         }
 
-        private void RegisterNameplate(Transform anchor, string text, Color textColor, float extraHeight)
+        private void RegisterNameplate(Transform anchor, string rawText, string explicitRole, string actionText, float extraHeight)
         {
-            if (anchor == null || !_trackedAnchors.Add(anchor))
+            if (anchor == null) return;
+
+            string formatted = FormatNameplateRichText(rawText, explicitRole);
+
+            if (!_trackedAnchors.Add(anchor))
             {
                 // Update text if already registered (e.g. reused visitor)
                 for (int i = 0; i < _nameplates.Count; i++)
                 {
-                    if (_nameplates[i].Anchor == anchor && _nameplates[i].LastText != text)
+                    OverheadNameplate existing = _nameplates[i];
+                    if (existing.Anchor == anchor)
                     {
-                        _nameplates[i].LastText = text;
-                        _nameplates[i].Label.text = text;
-                        ResizeNameplateBackdrop(_nameplates[i], text);
+                        if (existing.LastRawText != rawText)
+                        {
+                            existing.LastRawText = rawText;
+                            existing.Label.text = formatted;
+                            ResizeNameplatePlaque(existing);
+                        }
+                        if (existing.HintActionLabel != null && existing.LastActionText != actionText)
+                        {
+                            existing.LastActionText = actionText;
+                            existing.HintActionLabel.text = actionText;
+                        }
+                        break;
                     }
                 }
                 return;
             }
 
+            EnsureNameplateSpritesLoaded();
+            if (_sharedFont == null) _sharedFont = TMP_Settings.defaultFontAsset;
+
             float topOffset = ComputeVisualHeight(anchor) + extraHeight;
 
-            GameObject root = new GameObject($"Nameplate_{text}");
+            GameObject root = new GameObject($"Nameplate_{rawText}");
             root.transform.SetParent(transform, false);
+            root.transform.localScale = Vector3.one * NameplateWorldScale;
 
-            GameObject bg = GameObject.CreatePrimitive(PrimitiveType.Quad);
-            bg.name = "Backdrop";
-            Destroy(bg.GetComponent<Collider>());
-            bg.transform.SetParent(root.transform, false);
-            bg.transform.localPosition = new Vector3(0f, 0f, 0.02f);
-            Renderer bgRend = bg.GetComponent<Renderer>();
-            bgRend.shadowCastingMode = ShadowCastingMode.Off;
-            bgRend.receiveShadows = false;
-            Material bgMat = CreateTransparentUnlitMaterial(new Color(0.08f, 0.05f, 0.03f, 0.68f));
-            bgRend.sharedMaterial = bgMat;
+            Canvas canvas = root.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.sortingOrder = 25;
 
-            GameObject txtGo = new GameObject("Label");
-            txtGo.transform.SetParent(root.transform, false);
-            TextMeshPro tmp = txtGo.AddComponent<TextMeshPro>();
-            if (_sharedFont == null) _sharedFont = TMP_Settings.defaultFontAsset;
+            CanvasGroup rootGroup = root.AddComponent<CanvasGroup>();
+            rootGroup.interactable = false;
+            rootGroup.blocksRaycasts = false;
+
+            RectTransform rootRect = root.GetComponent<RectTransform>();
+            rootRect.sizeDelta = new Vector2(860f, 210f);
+            rootRect.pivot = new Vector2(0.5f, 0.5f);
+
+            // 1. Main Wooden & Brass Plaque Frame
+            GameObject plaqueGo = new GameObject("Plaque", typeof(RectTransform), typeof(Image));
+            plaqueGo.transform.SetParent(root.transform, false);
+            RectTransform plaqueRect = plaqueGo.GetComponent<RectTransform>();
+            plaqueRect.anchorMin = new Vector2(0.5f, 0.5f);
+            plaqueRect.anchorMax = new Vector2(0.5f, 0.5f);
+            plaqueRect.pivot = new Vector2(0.5f, 0.5f);
+            plaqueRect.anchoredPosition = new Vector2(0f, 22f);
+            plaqueRect.sizeDelta = new Vector2(560f, 118f);
+
+            Image plaqueImg = plaqueGo.GetComponent<Image>();
+            plaqueImg.raycastTarget = false;
+            if (_frameSprite != null)
+            {
+                plaqueImg.sprite = _frameSprite;
+                plaqueImg.type = Image.Type.Sliced;
+                plaqueImg.pixelsPerUnitMultiplier = 1f;
+                plaqueImg.color = Color.white;
+            }
+            else
+            {
+                plaqueImg.color = new Color(0.24f, 0.16f, 0.10f, 0.94f);
+            }
+
+            // 2. Bottom-Center Wooden Pointer Notch
+            if (_notchSprite != null)
+            {
+                GameObject notchGo = new GameObject("Notch", typeof(RectTransform), typeof(Image));
+                notchGo.transform.SetParent(plaqueGo.transform, false);
+                RectTransform notchRect = notchGo.GetComponent<RectTransform>();
+                notchRect.anchorMin = new Vector2(0.5f, 0f);
+                notchRect.anchorMax = new Vector2(0.5f, 0f);
+                notchRect.pivot = new Vector2(0.5f, 1f);
+                notchRect.anchoredPosition = new Vector2(0f, 7f);
+                notchRect.sizeDelta = new Vector2(58f, 25f);
+
+                Image notchImg = notchGo.GetComponent<Image>();
+                notchImg.sprite = _notchSprite;
+                notchImg.raycastTarget = false;
+                notchImg.color = Color.white;
+            }
+
+            // 3. Left Faceted Gold Diamond Emblem
+            if (_diamondSprite != null)
+            {
+                GameObject diaGo = new GameObject("DiamondEmblem", typeof(RectTransform), typeof(Image));
+                diaGo.transform.SetParent(plaqueGo.transform, false);
+                RectTransform diaRect = diaGo.GetComponent<RectTransform>();
+                diaRect.anchorMin = new Vector2(0f, 0.5f);
+                diaRect.anchorMax = new Vector2(0f, 0.5f);
+                diaRect.pivot = new Vector2(0.5f, 0.5f);
+                diaRect.anchoredPosition = new Vector2(78f, 0f);
+                diaRect.sizeDelta = new Vector2(56f, 56f);
+
+                Image diaImg = diaGo.GetComponent<Image>();
+                diaImg.sprite = _diamondSprite;
+                diaImg.raycastTarget = false;
+                diaImg.color = Color.white;
+            }
+
+            // 4. Role & Villager Name Rich Text
+            GameObject txtGo = new GameObject("Label", typeof(RectTransform), typeof(TextMeshProUGUI));
+            txtGo.transform.SetParent(plaqueGo.transform, false);
+            RectTransform txtRect = txtGo.GetComponent<RectTransform>();
+            txtRect.anchorMin = Vector2.zero;
+            txtRect.anchorMax = Vector2.one;
+            txtRect.offsetMin = new Vector2(118f, 12f);
+            txtRect.offsetMax = new Vector2(-46f, -12f);
+
+            TextMeshProUGUI tmp = txtGo.GetComponent<TextMeshProUGUI>();
             if (_sharedFont != null) tmp.font = _sharedFont;
-            tmp.text = text;
-            tmp.alignment = TextAlignmentOptions.Center;
-            tmp.fontSize = 3.1f;
+            tmp.text = formatted;
+            tmp.alignment = TextAlignmentOptions.MidlineLeft;
+            tmp.fontSize = 42f;
             tmp.fontStyle = FontStyles.Bold;
-            tmp.color = textColor;
-            tmp.outlineWidth = 0.22f;
-            tmp.outlineColor = new Color32(18, 10, 4, 255);
+            tmp.color = Color.white;
+            tmp.richText = true;
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
+            tmp.raycastTarget = false;
+            tmp.outlineWidth = 0.16f;
+            tmp.outlineColor = new Color32(22, 12, 6, 235);
+
+            // 5. Below-Notch "[E] Konuş" Prompt Row
+            bool showHint = !string.IsNullOrEmpty(actionText);
+            CanvasGroup hintGroup = null;
+            TextMeshProUGUI actionLabel = null;
+            if (showHint)
+            {
+                GameObject hintGo = new GameObject("InteractHint", typeof(RectTransform), typeof(CanvasGroup), typeof(HorizontalLayoutGroup));
+                hintGo.transform.SetParent(root.transform, false);
+                RectTransform hintRect = hintGo.GetComponent<RectTransform>();
+                hintRect.anchorMin = new Vector2(0.5f, 0.5f);
+                hintRect.anchorMax = new Vector2(0.5f, 0.5f);
+                hintRect.pivot = new Vector2(0.5f, 0.5f);
+                hintRect.anchoredPosition = new Vector2(0f, -72f);
+                hintRect.sizeDelta = new Vector2(260f, 48f);
+
+                hintGroup = hintGo.GetComponent<CanvasGroup>();
+                hintGroup.interactable = false;
+                hintGroup.blocksRaycasts = false;
+
+                HorizontalLayoutGroup hlg = hintGo.GetComponent<HorizontalLayoutGroup>();
+                hlg.childAlignment = TextAnchor.MiddleCenter;
+                hlg.spacing = 14f;
+                hlg.childControlWidth = false;
+                hlg.childControlHeight = false;
+                hlg.childForceExpandWidth = false;
+                hlg.childForceExpandHeight = false;
+
+                // [E] Cream KeyCap
+                GameObject keyGo = new GameObject("KeyCap", typeof(RectTransform), typeof(Image));
+                keyGo.transform.SetParent(hintGo.transform, false);
+                RectTransform keyRect = keyGo.GetComponent<RectTransform>();
+                keyRect.sizeDelta = new Vector2(44f, 44f);
+                Image keyImg = keyGo.GetComponent<Image>();
+                keyImg.raycastTarget = false;
+                if (_keyCapSprite != null)
+                {
+                    keyImg.sprite = _keyCapSprite;
+                    keyImg.type = Image.Type.Sliced;
+                    keyImg.color = Color.white;
+                }
+                else
+                {
+                    keyImg.color = new Color32(219, 193, 161, 255);
+                }
+
+                GameObject keyTxtGo = new GameObject("KeyLetter", typeof(RectTransform), typeof(TextMeshProUGUI));
+                keyTxtGo.transform.SetParent(keyGo.transform, false);
+                RectTransform keyTxtRect = keyTxtGo.GetComponent<RectTransform>();
+                keyTxtRect.anchorMin = Vector2.zero;
+                keyTxtRect.anchorMax = Vector2.one;
+                keyTxtRect.offsetMin = Vector2.zero;
+                keyTxtRect.offsetMax = Vector2.zero;
+                TextMeshProUGUI keyTmp = keyTxtGo.GetComponent<TextMeshProUGUI>();
+                if (_sharedFont != null) keyTmp.font = _sharedFont;
+                keyTmp.text = "E";
+                keyTmp.alignment = TextAlignmentOptions.Center;
+                keyTmp.fontSize = 30f;
+                keyTmp.fontStyle = FontStyles.Bold;
+                keyTmp.color = new Color32(42, 28, 16, 255);
+                keyTmp.raycastTarget = false;
+
+                // Action Text ("Konuş")
+                GameObject actGo = new GameObject("ActionText", typeof(RectTransform), typeof(TextMeshProUGUI));
+                actGo.transform.SetParent(hintGo.transform, false);
+                RectTransform actRect = actGo.GetComponent<RectTransform>();
+                actRect.sizeDelta = new Vector2(140f, 44f);
+                actionLabel = actGo.GetComponent<TextMeshProUGUI>();
+                if (_sharedFont != null) actionLabel.font = _sharedFont;
+                actionLabel.text = actionText;
+                actionLabel.alignment = TextAlignmentOptions.MidlineLeft;
+                actionLabel.fontSize = 33f;
+                actionLabel.fontStyle = FontStyles.Bold;
+                actionLabel.color = new Color32(238, 224, 192, 255);
+                actionLabel.textWrappingMode = TextWrappingModes.NoWrap;
+                actionLabel.raycastTarget = false;
+                actionLabel.outlineWidth = 0.18f;
+                actionLabel.outlineColor = new Color32(22, 12, 6, 230);
+                actRect.sizeDelta = new Vector2(Mathf.Max(90f, actionLabel.GetPreferredValues(actionText).x + 8f), 44f);
+            }
 
             OverheadNameplate plate = new OverheadNameplate
             {
                 Anchor = anchor,
                 Root = root,
+                RootGroup = rootGroup,
+                PlaqueRect = plaqueRect,
                 Label = tmp,
-                BgRenderer = bgRend,
-                BgMat = bgMat,
+                HintGroup = hintGroup,
+                HintActionLabel = actionLabel,
                 HeightOffset = topOffset,
-                BaseTextColor = textColor,
-                LastText = text
+                LastRawText = rawText,
+                LastActionText = actionText,
+                ShowInteractHint = showHint
             };
-            ResizeNameplateBackdrop(plate, text);
+            ResizeNameplatePlaque(plate);
             _nameplates.Add(plate);
         }
 
-        private static void ResizeNameplateBackdrop(OverheadNameplate plate, string text)
+        private static void ResizeNameplatePlaque(OverheadNameplate plate)
         {
-            if (plate.BgRenderer == null) return;
-            float width = Mathf.Clamp((text != null ? text.Length : 4) * 0.165f + 0.36f, 1.05f, 3.2f);
-            plate.BgRenderer.transform.localScale = new Vector3(width, 0.42f, 1f);
+            if (plate == null || plate.PlaqueRect == null || plate.Label == null) return;
+            plate.Label.ForceMeshUpdate();
+            float textWidth = plate.Label.preferredWidth;
+            // 118px left (brass corner + diamond + gap) + textWidth + 62px right (gap + brass corner)
+            float totalWidth = Mathf.Clamp(textWidth + 180f, 360f, 920f);
+            plate.PlaqueRect.sizeDelta = new Vector2(totalWidth, 118f);
         }
 
         private static float ComputeVisualHeight(Transform anchor)
@@ -867,10 +1288,18 @@ namespace FarmASU.UI
                     ? 1f
                     : 1f - Mathf.Clamp01((dist - NameplateFadeStartDist) / (NameplateHideDist - NameplateFadeStartDist));
 
-                Color tc = p.BaseTextColor;
-                tc.a = alpha;
-                p.Label.color = tc;
-                SetMaterialAlpha(p.BgMat, 0.68f * alpha);
+                if (p.RootGroup != null)
+                {
+                    p.RootGroup.alpha = alpha;
+                }
+
+                if (p.ShowInteractHint && p.HintGroup != null)
+                {
+                    float hintAlpha = dist <= NameplateHintShowDist
+                        ? 1f
+                        : 1f - Mathf.Clamp01((dist - NameplateHintShowDist) / (NameplateHintFadeDist - NameplateHintShowDist));
+                    p.HintGroup.alpha = hintAlpha;
+                }
             }
         }
 

@@ -99,7 +99,8 @@ namespace FarmASU.Economy
             new PoolItem("sugarcane",   "Şeker Kamışı",  4, 24, 2, 4),
             new PoolItem("cow_milk",    "İnek Sütü",     4, 38, 1, 3),
 
-            // Chapter 5 (Sv.5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Cherry & Cookies
+            // Chapter 5 (Sv.5): Dairy (Cream/Butter), Sugar Mill (Brown/White), Strawberry, Cherry & Cookies
+            new PoolItem("strawberry",  "Çilek",         5, 34, 2, 4),
             new PoolItem("cream",       "Krema",         5, 60, 1, 2),
             new PoolItem("butter",      "Tereyağı",      5, 102, 1, 2),
             new PoolItem("brown_sugar", "Esmer Şeker",   5, 42, 1, 2),

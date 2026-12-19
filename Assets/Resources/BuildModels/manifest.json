@@ -624,7 +624,7 @@
       "wheatCost": 0,
       "goldCost": 250,
       "alignToSlope": false,
-      "hiddenFromCatalog": false,
+      "hiddenFromCatalog": true,
       "worldSize": [
         4.543,
         3.847,

@@ -196,6 +196,9 @@ namespace FarmASU.Core
                 : Object.FindAnyObjectByType<BuildMenuUI>(FindObjectsInactive.Include);
             if (buildMenu == null) return;
 
+            // Fixed starter 3D Merchant Shop landmark (always present from Day 1, not buildable/removable)
+            buildMenu.EnsureWorldMerchantShopSpawned();
+
             // Only spawn starter structures if player hasn't placed any yet
             RemovableStructure[] existingStructs = Object.FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             if (existingStructs != null && existingStructs.Length > 0) return;
