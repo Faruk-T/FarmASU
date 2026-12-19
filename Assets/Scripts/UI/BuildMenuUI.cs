@@ -4736,6 +4736,14 @@ namespace FarmASU.UI
                     targetLabel = plot.HasPlantedCrop ? $"Toprak ({plot.CropDisplayName})" : "Toprak";
                     break;
                 }
+
+                ClearableHayBaleInteractable hay = col.GetComponentInParent<ClearableHayBaleInteractable>();
+                if (hay != null)
+                {
+                    foundTarget = hay.gameObject;
+                    targetLabel = "Saman Balyası";
+                    break;
+                }
             }
 
             if (foundTarget != _highlightedTarget)
@@ -4816,6 +4824,13 @@ namespace FarmASU.UI
 
                 Destroy(target);
                 ToastNotificationUI.Show("Toprak kaldırıldı (+1 Toprak iade)", ToastType.Success);
+                return;
+            }
+
+            ClearableHayBaleInteractable hayBale = target.GetComponent<ClearableHayBaleInteractable>();
+            if (hayBale != null)
+            {
+                hayBale.ClearHayBale();
             }
         }
 

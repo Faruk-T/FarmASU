@@ -184,6 +184,24 @@ namespace FarmASU.Environment
             return Instance;
         }
 
+        private static readonly List<ExclusionCircle> s_staticWorldExclusions = new List<ExclusionCircle>(128);
+
+        /// <summary>
+        /// Registers a static grass-free circle (used by village stone courtyard paths, pond basin, fountain, and benches).
+        /// </summary>
+        public static void RegisterStaticGrassExclusion(Vector3 worldPos, float radius)
+        {
+            if (radius <= 0.05f) return;
+            s_staticWorldExclusions.Add(new ExclusionCircle(worldPos.x, worldPos.z, radius));
+            NotifyObstaclesChanged();
+        }
+
+        public static void ClearStaticGrassExclusions()
+        {
+            s_staticWorldExclusions.Clear();
+            NotifyObstaclesChanged();
+        }
+
         /// <summary>
         /// Triggers an immediate grass clearing refresh on the next frame
         /// (called after placing/removing soil plots, buildings, stone paths, or clearing boulders/trees).
@@ -784,6 +802,16 @@ namespace FarmASU.Environment
                 Vector3 p = signs[i].transform.position;
                 if (SqrDistXZ(p, center) > queryDistSq) continue;
                 _exclCircles.Add(new ExclusionCircle(p.x, p.z, 0.72f));
+            }
+
+            // 7. Static village beautification exclusions (courtyard stone paths, pond basin, fountain, rest benches)
+            for (int i = 0; i < s_staticWorldExclusions.Count; i++)
+            {
+                ExclusionCircle ex = s_staticWorldExclusions[i];
+                float dx = ex.CX - center.x;
+                float dz = ex.CZ - center.z;
+                if ((dx * dx + dz * dz) > queryDistSq * 1.4f) continue;
+                _exclCircles.Add(ex);
             }
         }
 
