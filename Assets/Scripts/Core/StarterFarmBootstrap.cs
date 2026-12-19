@@ -65,6 +65,7 @@ namespace FarmASU.Core
             PlayerEnergyManager.EnsureInstance();
             ValleyWildlifeController.EnsureInstance();
             ValleyRoadsidePropsController.EnsureInstance();
+            VillageBeautificationController.EnsureInstance();
             AmbientVillagerStrollController.EnsureInstance();
             NightWolfRaidController.EnsureInstance();
             StormFenceDamageController.EnsureInstance();
