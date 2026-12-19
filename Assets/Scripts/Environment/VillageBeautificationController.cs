@@ -146,29 +146,40 @@ namespace FarmASU.Environment
                     boardTf.TransformPoint(new Vector3(-1.28f, 0f, -0.15f)), bYaw - 22f, 0.74f, addCol: false);
             }
 
-            // 4. Silo & Barn Cozy Farmyard Edges (hay bales, parked wooden cart, firewood & friendly scarecrow)
-            Vector3 siloPos = ResolveStationPosition(WorldStationKind.FarmSilo, new Vector3(-8.25f, 0f, 8.25f));
-            TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackA",
-                siloPos + new Vector3(-2.35f, 0f, -1.15f), 32f, 0.80f, addCol: false);
-            TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackB",
-                siloPos + new Vector3(-2.65f, 0f, -0.45f), -18f, 0.72f, addCol: false);
-            TrySpawnMicroProp(microRoot.transform, _assets.CartPrefab, "SiloHarvestCart",
-                siloPos + new Vector3(-3.35f, 0f, 1.35f), 68f, 1.25f, addCol: true);
+            // 4. Silo & Barn Cozy Farmyard Edges (positioned safely OUTSIDE actual building bounds!)
+            Transform siloTf = ResolveStationTransform(WorldStationKind.FarmSilo);
+            if (siloTf != null && VillageBeautificationAssetConfig.TryGetObjectWorldBounds(siloTf.gameObject, out Bounds siloB))
+            {
+                TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackA",
+                    new Vector3(siloB.min.x - 1.25f, 0f, siloB.center.z - 0.65f), 32f, 0.80f, addCol: false);
+                TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackB",
+                    new Vector3(siloB.min.x - 1.55f, 0f, siloB.center.z + 0.15f), -18f, 0.72f, addCol: false);
+                TrySpawnMicroProp(microRoot.transform, _assets.CartPrefab, "SiloHarvestCart",
+                    new Vector3(siloB.min.x - 2.35f, 0f, siloB.max.z + 0.95f), 68f, 1.25f, addCol: true);
+            }
 
-            Vector3 barnPos = ResolveStationPosition(WorldStationKind.FarmBarn, new Vector3(-13.5f, 0f, 1.5f));
-            TrySpawnMicroProp(microRoot.transform, _assets.Straw01Prefab, "BarnStrawA",
-                barnPos + new Vector3(2.85f, 0f, 3.65f), 22f, 0.92f, addCol: true);
-            TrySpawnMicroProp(microRoot.transform, _assets.Straw02Prefab, "BarnStrawB",
-                barnPos + new Vector3(3.65f, 0f, 2.95f), -30f, 0.84f, addCol: false);
-            TrySpawnMicroProp(microRoot.transform, _assets.FirewoodPrefab, "BarnFirewood",
-                barnPos + new Vector3(-2.55f, 0f, 3.40f), 15f, 0.72f, addCol: false);
+            Transform barnTf = ResolveStationTransform(WorldStationKind.FarmBarn);
+            if (barnTf != null && VillageBeautificationAssetConfig.TryGetObjectWorldBounds(barnTf.gameObject, out Bounds barnB))
+            {
+                // Place hay bales & firewood strictly outside the Barn's real exterior walls (never inside!)
+                GameObject hayA = TrySpawnMicroProp(microRoot.transform, _assets.Straw01Prefab, "BarnStrawA",
+                    new Vector3(barnB.max.x + 1.45f, 0f, barnB.max.z + 1.15f), 22f, 0.92f, addCol: true);
+                ClearableHayBaleInteractable.AttachTo(hayA);
 
-            // Friendly rustic Scarecrow watching over the starter farm edge (outside soil plot grid!)
+                GameObject hayB = TrySpawnMicroProp(microRoot.transform, _assets.Straw02Prefab, "BarnStrawB",
+                    new Vector3(barnB.max.x + 2.35f, 0f, barnB.max.z + 0.45f), -30f, 0.84f, addCol: true);
+                ClearableHayBaleInteractable.AttachTo(hayB);
+
+                TrySpawnMicroProp(microRoot.transform, _assets.FirewoodPrefab, "BarnFirewood",
+                    new Vector3(barnB.center.x - 1.2f, 0f, barnB.max.z + 1.35f), 15f, 0.72f, addCol: false);
+            }
+
+            // Friendly rustic Scarecrow watching over the starter farm edge (outside soil plot grid & buildings!)
             TrySpawnMicroProp(microRoot.transform, _assets.ScarecrowPrefab, "StarterFarmScarecrow",
                 new Vector3(-4.85f, 0f, 4.95f), 115f, 1.92f, addCol: true);
         }
 
-        private void TrySpawnMicroProp(
+        private GameObject TrySpawnMicroProp(
             Transform parent,
             GameObject prefab,
             string propName,
@@ -177,11 +188,12 @@ namespace FarmASU.Environment
             float targetHeight,
             bool addCol)
         {
-            if (prefab == null) return;
-            if (IsNearSoilPlot(worldPos, 1.35f)) return;
+            if (prefab == null) return null;
+            if (IsNearSoilPlot(worldPos, 1.35f)) return null;
+            if (VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(worldPos, padding: 0.95f)) return null;
 
             Vector3 grounded = SampleGround(worldPos.x, worldPos.z);
-            VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+            return VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
                 prefab, parent, propName, grounded, yaw,
                 targetHeight: targetHeight,
                 addBoxCollider: addCol,

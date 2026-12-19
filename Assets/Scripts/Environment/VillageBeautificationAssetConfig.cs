@@ -230,5 +230,73 @@ namespace FarmASU.Environment
             }
             return combined;
         }
+
+        /// <summary>
+        /// Checks whether worldPos (XZ) falls inside or too close to ANY building/structure footprint
+        /// (Barn, Silo, Cottage, Merchant Shop, Production Machines, Coops, Animal Barns, etc.)
+        /// so decorative props and hay bales NEVER spawn inside structures.
+        /// </summary>
+        public static bool IsPointInsideAnyBuilding(Vector3 worldPos, float padding = 1.0f, GameObject ignoreRoot = null)
+        {
+            if (IsInsideComponentBounds<FarmASU.Farming.RemovableStructure>(worldPos, padding, ignoreRoot)) return true;
+            if (IsInsideComponentBounds<FarmASU.Farming.WorldStationInteractable>(worldPos, padding, ignoreRoot)) return true;
+            if (IsInsideComponentBounds<FarmASU.Production.ProductionMachine>(worldPos, padding, ignoreRoot)) return true;
+
+            GameObject cottage = GameObject.Find("Witchs_house");
+            if (cottage != null && cottage != ignoreRoot && IsInsideObjectBoundsXZ(cottage, worldPos, padding))
+            {
+                return true;
+            }
+
+            return false;
+        }
+
+        public static bool TryGetObjectWorldBounds(GameObject go, out Bounds bounds)
+        {
+            bounds = default;
+            if (go == null) return false;
+            Renderer[] rends = go.GetComponentsInChildren<Renderer>(false);
+            if (rends == null || rends.Length == 0) return false;
+            bounds = CalculateCombinedBounds(rends);
+            return bounds.size.sqrMagnitude > 0.001f;
+        }
+
+        private static bool IsInsideComponentBounds<T>(Vector3 worldPos, float padding, GameObject ignoreRoot) where T : Component
+        {
+            T[] list = Object.FindObjectsByType<T>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < list.Length; i++)
+            {
+                T item = list[i];
+                if (item == null) continue;
+                GameObject go = item.gameObject;
+                if (go == ignoreRoot) continue;
+                if (string.Equals(go.name, "Pointer", System.StringComparison.OrdinalIgnoreCase)) continue;
+                if (go.name.StartsWith("BuildGhost_")) continue;
+
+                // Ignore tiny fences/paths when checking building interiors
+                if (item is FarmASU.Farming.RemovableStructure rem)
+                {
+                    string id = rem.StructureId;
+                    if (id == "wood_fence" || id == "fence_post_single" || id == "corner_post" ||
+                        id == "fence_gate_wood" || id == "fence_gate" || id == "stone_path_tile" || id == "stone_path")
+                    {
+                        continue;
+                    }
+                }
+
+                if (IsInsideObjectBoundsXZ(go, worldPos, padding))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static bool IsInsideObjectBoundsXZ(GameObject go, Vector3 worldPos, float padding)
+        {
+            if (!TryGetObjectWorldBounds(go, out Bounds b)) return false;
+            return worldPos.x >= (b.min.x - padding) && worldPos.x <= (b.max.x + padding) &&
+                   worldPos.z >= (b.min.z - padding) && worldPos.z <= (b.max.z + padding);
+        }
     }
 }

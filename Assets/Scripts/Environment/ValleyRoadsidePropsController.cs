@@ -67,6 +67,12 @@ namespace FarmASU.Environment
         private void Start()
         {
             if (!Application.isPlaying) return;
+            StartCoroutine(BuildAfterWorldReady());
+        }
+
+        private System.Collections.IEnumerator BuildAfterWorldReady()
+        {
+            yield return new WaitForSeconds(0.22f);
             BuildAllRoadsideProps();
         }
 
@@ -205,6 +211,11 @@ namespace FarmASU.Environment
         private void SpawnHayBaleCluster(Vector2 posXZ, float yaw, int variantIndex)
         {
             Vector3 pos = SampleGround(posXZ.x, posXZ.y);
+            if (VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(pos, padding: 1.85f))
+            {
+                return;
+            }
+
             GameObject root = new GameObject($"HayBaleCluster_{variantIndex}");
             root.transform.SetParent(transform, false);
             root.transform.position = pos;
@@ -220,32 +231,48 @@ namespace FarmASU.Environment
 
                 Vector3 pA = SampleGround(root.transform.TransformPoint(new Vector3(-0.72f, 0f, 0.05f)));
                 Vector3 pB = SampleGround(root.transform.TransformPoint(new Vector3(0.66f, 0f, 0.24f)));
-                VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                    strawA, root.transform, "Straw3D_A", pA, yaw + 14f, targetHeight: 0.92f, addBoxCollider: true, castShadows: true);
-                VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                    strawB, root.transform, "Straw3D_B", pB, yaw - 24f, targetHeight: 0.86f, addBoxCollider: true, castShadows: true);
+
+                if (!VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(pA, padding: 1.1f))
+                {
+                    GameObject hayA = VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                        strawA, root.transform, "Straw3D_A", pA, yaw + 14f, targetHeight: 0.92f, addBoxCollider: true, castShadows: true);
+                    ClearableHayBaleInteractable.AttachTo(hayA);
+                }
+
+                if (!VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(pB, padding: 1.1f))
+                {
+                    GameObject hayB = VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                        strawB, root.transform, "Straw3D_B", pB, yaw - 24f, targetHeight: 0.86f, addBoxCollider: true, castShadows: true);
+                    ClearableHayBaleInteractable.AttachTo(hayB);
+                }
 
                 // Storytelling companion 3D prop (alternating wooden farm cart, wheelbarrow, crates & burlap sacks)
                 Vector3 sidePos = SampleGround(root.transform.TransformPoint(new Vector3(0.15f, 0f, -1.25f)));
-                if (variantIndex % 3 == 0 && _assets.CartPrefab != null)
+                if (!VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(sidePos, padding: 1.1f))
                 {
-                    VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                        _assets.CartPrefab, root.transform, "WoodenCart3D", sidePos, yaw + 32f, targetHeight: 1.28f, addBoxCollider: true, castShadows: true);
-                }
-                else if (variantIndex % 3 == 1 && _assets.WheelbarrowPrefab != null)
-                {
-                    VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                        _assets.WheelbarrowPrefab, root.transform, "Wheelbarrow3D", sidePos, yaw - 35f, targetHeight: 0.86f, addBoxCollider: true, castShadows: false);
-                }
-                else if (_assets.VegetableCratePrefab != null)
-                {
-                    VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                        _assets.VegetableCratePrefab, root.transform, "Crate3D", sidePos, yaw + 18f, targetHeight: 0.62f, addBoxCollider: true, castShadows: false);
-                    if (_assets.SackPrefab != null)
+                    if (variantIndex % 3 == 0 && _assets.CartPrefab != null)
                     {
-                        Vector3 sackPos = SampleGround(root.transform.TransformPoint(new Vector3(0.95f, 0f, -0.95f)));
                         VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
-                            _assets.SackPrefab, root.transform, "Sack3D", sackPos, yaw - 12f, targetHeight: 0.76f, addBoxCollider: false, castShadows: false);
+                            _assets.CartPrefab, root.transform, "WoodenCart3D", sidePos, yaw + 32f, targetHeight: 1.28f, addBoxCollider: true, castShadows: true);
+                    }
+                    else if (variantIndex % 3 == 1 && _assets.WheelbarrowPrefab != null)
+                    {
+                        VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                            _assets.WheelbarrowPrefab, root.transform, "Wheelbarrow3D", sidePos, yaw - 35f, targetHeight: 0.86f, addBoxCollider: true, castShadows: false);
+                    }
+                    else if (_assets.VegetableCratePrefab != null)
+                    {
+                        VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                            _assets.VegetableCratePrefab, root.transform, "Crate3D", sidePos, yaw + 18f, targetHeight: 0.62f, addBoxCollider: true, castShadows: false);
+                        if (_assets.SackPrefab != null)
+                        {
+                            Vector3 sackPos = SampleGround(root.transform.TransformPoint(new Vector3(0.95f, 0f, -0.95f)));
+                            if (!VillageBeautificationAssetConfig.IsPointInsideAnyBuilding(sackPos, padding: 1.0f))
+                            {
+                                VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                                    _assets.SackPrefab, root.transform, "Sack3D", sackPos, yaw - 12f, targetHeight: 0.76f, addBoxCollider: false, castShadows: false);
+                            }
+                        }
                     }
                 }
             }
@@ -263,6 +290,7 @@ namespace FarmASU.Environment
             roll.localRotation = localRot;
             Transform band = MakePartNoCol(roll, PrimitiveType.Cylinder, "HayBand", Vector3.zero, new Vector3(1.03f, 0.14f, 1.03f), _hayBand);
             band.localRotation = Quaternion.identity;
+            ClearableHayBaleInteractable.AttachTo(roll.gameObject);
         }
 
         private void SpawnStoneWallRuin(Vector2 posXZ, float yaw)
@@ -522,6 +550,45 @@ namespace FarmASU.Environment
             energy.RestoreEnergy(25f);
             int gained = Mathf.RoundToInt(energy.CurrentEnergy - before);
             ToastNotificationUI.Show($"{_benchName} üzerinde soluklandın! +{gained} Enerji ({energy.CurrentEnergyInt}/{energy.MaxEnergy})", ToastType.Success);
+        }
+    }
+
+    /// <summary>
+    /// Allows players to clear decorative hay bales anywhere around the valley via [E] or [X] Remove Mode.
+    /// </summary>
+    public class ClearableHayBaleInteractable : MonoBehaviour, IInteractable
+    {
+        public string InteractionPrompt => "Saman Balyasını Kaldır";
+
+        public bool CanInteract(GameObject interactor) => true;
+
+        public void Interact(GameObject interactor)
+        {
+            ClearHayBale();
+        }
+
+        public void ClearHayBale()
+        {
+            FarmAudioAndVfxFeedback.PlayHarvestFeedback(transform.position + Vector3.up * 0.45f);
+            ToastNotificationUI.Show("Saman balyası kaldırıldı.", ToastType.Info);
+            InteractiveGrassSystem.NotifyObstaclesChanged();
+            gameObject.SetActive(false);
+            Destroy(gameObject);
+        }
+
+        public static void AttachTo(GameObject target)
+        {
+            if (target == null) return;
+            if (target.GetComponent<Collider>() == null)
+            {
+                BoxCollider col = target.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, 0.45f, 0f);
+                col.size = new Vector3(1.1f, 0.9f, 1.1f);
+            }
+            if (target.GetComponent<ClearableHayBaleInteractable>() == null)
+            {
+                target.AddComponent<ClearableHayBaleInteractable>();
+            }
         }
     }
 }
