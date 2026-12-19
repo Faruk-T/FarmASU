@@ -32,7 +32,8 @@ namespace FarmASU.UI
         private const float NameplateHintShowDist = 9.5f;
         private const float NameplateHintFadeDist = 13.5f;
         private const float NameplateWorldScale = 0.00255f;
-        private const float ArrowHideDist = 3.4f;
+        private const float ArrowHideDist = 2.4f;
+        private const float ArrowPinToZoneDist = 11.5f;
 
         private static readonly CultureInfo TurkishCulture = new CultureInfo("tr-TR");
 
@@ -293,10 +294,24 @@ namespace FarmASU.UI
             }
 
             SetArrowVisible(true);
-            Vector3 dir = toTarget / Mathf.Sqrt(distSq);
-            float bob = Mathf.Sin(Time.time * 3.8f) * 0.09f;
+            float dist = Mathf.Sqrt(distSq);
+            float bob = Mathf.Sin(Time.time * 3.8f) * 0.14f;
+
+            // Once within ArrowPinToZoneDist of the target/zone, stop following the player
+            // and instead hover calmly above the target area pointing straight down at it.
+            if (dist <= ArrowPinToZoneDist)
+            {
+                SoilPlotPlacer.SampleGroundPointAndNormal(_objectivePos, out Vector3 groundedTarget, out _);
+                float hoverY = (_zoneActive ? 2.85f : 2.35f) + bob;
+                _arrowRoot.transform.position = new Vector3(_objectivePos.x, groundedTarget.y + hoverY, _objectivePos.z);
+                float spinY = (Time.time * 55f) % 360f;
+                _arrowRoot.transform.rotation = Quaternion.Euler(90f, spinY, 0f);
+                return;
+            }
+
+            Vector3 dir = toTarget / dist;
             float forwardDist = 1.85f;
-            Vector3 arrowPos = pPos + dir * forwardDist + Vector3.up * (1.18f + bob);
+            Vector3 arrowPos = pPos + dir * forwardDist + Vector3.up * (1.18f + bob * 0.65f);
 
             _arrowRoot.transform.position = arrowPos;
             _arrowRoot.transform.rotation = Quaternion.LookRotation(dir, Vector3.up);
@@ -480,19 +495,19 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildProductionMachine:
-                    SetupPlannedBuildZone(new Vector3(6.8f, 0f, -3.8f), halfSize: 2.6f, label: "ÖNERİLEN FIRIN ALANI");
+                    SetupPlannedBuildZone(new Vector3(8.2f, 0f, -5.2f), halfSize: 3.0f, label: "ÖNERİLEN FIRIN ALANI", preferExpansionParcel: false);
                     break;
 
                 case StarterQuestStep.BuildFeedMill:
-                    SetupPlannedBuildZone(new Vector3(0.2f, 0f, -4.2f), halfSize: 2.6f, label: "ÖNERİLEN YEM DEĞİRMENİ ALANI");
+                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, -5.6f), halfSize: 3.0f, label: "ÖNERİLEN YEM DEĞİRMENİ ALANI", preferExpansionParcel: false);
                     break;
 
                 case StarterQuestStep.BuildDairy:
-                    SetupPlannedBuildZone(new Vector3(-6.4f, 0f, -4.2f), halfSize: 2.6f, label: "ÖNERİLEN MANDIRA ALANI");
+                    SetupPlannedBuildZone(new Vector3(-14.2f, 0f, -5.4f), halfSize: 3.0f, label: "ÖNERİLEN MANDIRA ALANI", preferExpansionParcel: true);
                     break;
 
                 case StarterQuestStep.BuildSugarMill:
-                    SetupPlannedBuildZone(new Vector3(8.0f, 0f, 11.2f), halfSize: 2.6f, label: "ÖNERİLEN ŞEKER DEĞİRMENİ ALANI");
+                    SetupPlannedBuildZone(new Vector3(8.4f, 0f, 15.8f), halfSize: 3.0f, label: "ÖNERİLEN ŞEKER DEĞİRMENİ ALANI", preferExpansionParcel: true);
                     break;
 
                 case StarterQuestStep.BakeFirstBread:
@@ -500,7 +515,7 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildChickenCoop:
-                    SetupPlannedBuildZone(new Vector3(-13.2f, 0f, 15.2f), halfSize: 3.0f, label: "ÖNERİLEN KÜMES ALANI");
+                    SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
                     break;
 
                 case StarterQuestStep.PlaceFirstChicken:
@@ -516,7 +531,7 @@ namespace FarmASU.UI
                     }
                     else
                     {
-                        SetupPlannedBuildZone(new Vector3(-13.2f, 0f, 15.2f), halfSize: 3.0f, label: "ÖNERİLEN KÜMES ALANI");
+                        SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
                     }
                     break;
 
@@ -526,7 +541,7 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.BuildAnimalBarn:
-                    SetupPlannedBuildZone(new Vector3(-5.2f, 0f, 15.6f), halfSize: 3.6f, label: "ÖNERİLEN AHIR ALANI");
+                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, 17.0f), halfSize: 4.0f, label: "ÖNERİLEN AHIR ALANI", preferExpansionParcel: true);
                     break;
 
                 case StarterQuestStep.PlaceFirstCow:
@@ -552,9 +567,9 @@ namespace FarmASU.UI
             }
         }
 
-        private void SetupPlannedBuildZone(Vector3 preferredWorldPos, float halfSize, string label)
+        private void SetupPlannedBuildZone(Vector3 preferredWorldPos, float halfSize, string label, bool preferExpansionParcel = false)
         {
-            Vector3 resolved = ResolveClearPlacementCenter(preferredWorldPos, halfSize);
+            Vector3 resolved = ResolveClearPlacementCenter(preferredWorldPos, halfSize, preferExpansionParcel);
             _zoneCenter = new Vector3(resolved.x, 0f, resolved.z);
             _zoneHalfSize = new Vector2(halfSize, halfSize);
             _zoneActive = true;
@@ -564,11 +579,11 @@ namespace FarmASU.UI
         }
 
         /// <summary>
-        /// Verifies that a planned build zone does not overlap any existing building, station,
-        /// production machine, soil plot, or locked land parcel. If occupied, searches outward in
-        /// clean steps to find the nearest completely unobstructed unlocked spot.
+        /// Verifies that a planned build zone has generous breathing room around every existing
+        /// building, station, production machine, soil plot, and locked land border.
+        /// For larger/later buildings, prefers open unlocked expansion parcels first so the farm stays spacious.
         /// </summary>
-        private static Vector3 ResolveClearPlacementCenter(Vector3 preferred, float halfSize)
+        private static Vector3 ResolveClearPlacementCenter(Vector3 preferred, float halfSize, bool preferExpansionParcel)
         {
             List<Vector3> obstacles = new List<Vector3>(32);
             List<float> radii = new List<float>(32);
@@ -578,7 +593,7 @@ namespace FarmASU.UI
             if (cottage != null)
             {
                 obstacles.Add(cottage.transform.position);
-                radii.Add(4.4f);
+                radii.Add(5.0f);
             }
 
             // 2. World stations (Merchant Shop, Order Board, Silo, Barn, Water Well)
@@ -588,14 +603,14 @@ namespace FarmASU.UI
                 WorldStationInteractable st = stations[i];
                 if (st == null || !st.enabled) continue;
                 if (string.Equals(st.gameObject.name, "Pointer", System.StringComparison.OrdinalIgnoreCase)) continue;
-                float r = st.StationKind == WorldStationKind.FarmBarn ? 4.2f
-                    : (st.StationKind == WorldStationKind.MerchantShop ? 3.4f
-                    : (st.StationKind == WorldStationKind.FarmSilo ? 2.8f : 2.2f));
+                float r = st.StationKind == WorldStationKind.FarmBarn ? 4.8f
+                    : (st.StationKind == WorldStationKind.MerchantShop ? 4.2f
+                    : (st.StationKind == WorldStationKind.FarmSilo ? 3.5f : 2.8f));
                 obstacles.Add(st.transform.position);
                 radii.Add(r);
             }
 
-            // 3. Player-placed structures (Fences excluded via small check; buildings/machines/coops/barns included)
+            // 3. Player-placed structures (Fences/paths/lanterns excluded; buildings/machines/coops/barns included)
             RemovableStructure[] placed = FindObjectsByType<RemovableStructure>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             for (int i = 0; i < placed.Length; i++)
             {
@@ -604,7 +619,7 @@ namespace FarmASU.UI
                 string sid = rs.StructureId ?? string.Empty;
                 if (sid.Contains("fence") || sid.Contains("path") || sid.Contains("lantern") || sid.Contains("sprinkler")) continue;
                 obstacles.Add(rs.transform.position);
-                radii.Add(3.2f);
+                radii.Add(4.0f);
             }
 
             // 4. Production machines
@@ -613,7 +628,7 @@ namespace FarmASU.UI
             {
                 if (machines[i] == null) continue;
                 obstacles.Add(machines[i].transform.position);
-                radii.Add(3.0f);
+                radii.Add(3.8f);
             }
 
             // 5. Active farm soil plots
@@ -621,17 +636,36 @@ namespace FarmASU.UI
             {
                 if (plot == null) continue;
                 obstacles.Add(plot.transform.position);
-                radii.Add(1.6f);
+                radii.Add(2.2f);
             }
 
-            if (IsCandidateZoneClear(preferred, halfSize, obstacles, radii))
+            // If this building prefers spacious unlocked expansion land, try unlocked expansion parcel centers first!
+            if (preferExpansionParcel && LandExpansionManager.Instance != null)
+            {
+                LandExpansionZoneDef[] defs = LandExpansionManager.GetAllDefinitions();
+                if (defs != null)
+                {
+                    for (int i = 0; i < defs.Length; i++)
+                    {
+                        LandExpansionZoneDef z = defs[i];
+                        if (string.IsNullOrEmpty(z.ZoneId) || !LandExpansionManager.Instance.IsZoneUnlocked(z.ZoneId)) continue;
+                        Vector3 parcelCenter = new Vector3(z.Center.x, 0f, z.Center.z);
+                        if (IsCandidateZoneClear(parcelCenter, halfSize, obstacles, radii, extraBuffer: 2.5f))
+                        {
+                            return parcelCenter;
+                        }
+                    }
+                }
+            }
+
+            if (IsCandidateZoneClear(preferred, halfSize, obstacles, radii, extraBuffer: 2.2f))
             {
                 return preferred;
             }
 
-            // Spiral outward in 2.2m steps to find the closest unobstructed unlocked spot
-            const float step = 2.2f;
-            for (int ring = 1; ring <= 8; ring++)
+            // Spiral outward in 2.6m steps with generous spacing first
+            const float step = 2.6f;
+            for (int ring = 1; ring <= 10; ring++)
             {
                 int samples = ring * 8;
                 for (int s = 0; s < samples; s++)
@@ -642,7 +676,26 @@ namespace FarmASU.UI
                         0f,
                         preferred.z + Mathf.Sin(angle) * (ring * step));
 
-                    if (IsCandidateZoneClear(candidate, halfSize, obstacles, radii))
+                    if (IsCandidateZoneClear(candidate, halfSize, obstacles, radii, extraBuffer: 2.0f))
+                    {
+                        return candidate;
+                    }
+                }
+            }
+
+            // Relaxed fallback if the entire unlocked yard is heavily built up
+            for (int ring = 1; ring <= 8; ring++)
+            {
+                int samples = ring * 8;
+                for (int s = 0; s < samples; s++)
+                {
+                    float angle = (s / (float)samples) * Mathf.PI * 2f;
+                    Vector3 candidate = new Vector3(
+                        preferred.x + Mathf.Cos(angle) * (ring * 2.2f),
+                        0f,
+                        preferred.z + Mathf.Sin(angle) * (ring * 2.2f));
+
+                    if (IsCandidateZoneClear(candidate, halfSize, obstacles, radii, extraBuffer: 0.6f))
                     {
                         return candidate;
                     }
@@ -652,13 +705,13 @@ namespace FarmASU.UI
             return preferred;
         }
 
-        private static bool IsCandidateZoneClear(Vector3 candidate, float halfSize, List<Vector3> obstacles, List<float> radii)
+        private static bool IsCandidateZoneClear(Vector3 candidate, float halfSize, List<Vector3> obstacles, List<float> radii, float extraBuffer)
         {
             LandExpansionManager land = LandExpansionManager.Instance;
             if (land != null)
             {
                 // Ensure center and all 4 zone corners sit inside unlocked land
-                float margin = Mathf.Max(1.0f, halfSize - 0.5f);
+                float margin = Mathf.Max(1.2f, halfSize - 0.4f);
                 if (land.IsPositionInLockedZone(candidate, out _) ||
                     land.IsPositionInLockedZone(candidate + new Vector3(margin, 0f, margin), out _) ||
                     land.IsPositionInLockedZone(candidate + new Vector3(-margin, 0f, margin), out _) ||
@@ -671,7 +724,7 @@ namespace FarmASU.UI
 
             for (int i = 0; i < obstacles.Count; i++)
             {
-                float minDist = halfSize + radii[i] + 0.5f;
+                float minDist = halfSize + radii[i] + extraBuffer;
                 float dx = candidate.x - obstacles[i].x;
                 float dz = candidate.z - obstacles[i].z;
                 if (dx * dx + dz * dz < minDist * minDist)
