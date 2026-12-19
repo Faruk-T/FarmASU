@@ -121,6 +121,7 @@ namespace FarmASU.Environment
             BuildVillageSquareAndPaths();
             BuildBackgroundVillageAndWindmill();
             BuildVillagePondAndBridge();
+            BuildMerchantAndPlazaMicroDetails();
 
             InteractiveGrassSystem.NotifyObstaclesChanged();
             UpdateEveningLighting(force: true);
@@ -879,6 +880,121 @@ namespace FarmASU.Environment
                         new Vector3(0f, 0.78f, 0f), new Vector3(1.9f, 0.22f, 1.9f), _woodDark);
                 }
             }
+        }
+
+        // =========================================================================
+        // PACKAGE 5: MERCHANT SHOP, WELL, ORDER BOARD & BARN/SILO 3D MICRO-DETAILS
+        // =========================================================================
+
+        private void BuildMerchantAndPlazaMicroDetails()
+        {
+            if (_assets == null) return;
+
+            GameObject microRoot = new GameObject("Village_3D_MicroDetails");
+            microRoot.transform.SetParent(transform, false);
+
+            // 1. Merchant Shop Side-Wall Produce, Crates, Sacks, Milk Pails & Wheelbarrow
+            Transform merchantTf = ResolveStationTransform(WorldStationKind.MerchantShop);
+            if (merchantTf != null)
+            {
+                float shopYaw = merchantTf.eulerAngles.y;
+
+                // Left flank of Merchant Shop: produce crates, burlap sacks & brass milk pails
+                TrySpawnMicroProp(microRoot.transform, _assets.VegetableCratePrefab, "MerchantCrateA",
+                    merchantTf.TransformPoint(new Vector3(-2.75f, 0f, 0.85f)), shopYaw + 14f, 0.62f, addCol: true);
+                TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "MerchantSackA",
+                    merchantTf.TransformPoint(new Vector3(-2.85f, 0f, 0.05f)), shopYaw - 18f, 0.78f, addCol: false);
+                TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "MerchantSackB",
+                    merchantTf.TransformPoint(new Vector3(-2.55f, 0f, -0.58f)), shopYaw + 26f, 0.72f, addCol: false);
+                TrySpawnMicroProp(microRoot.transform, _assets.MilkPailPrefab, "MerchantMilkPail",
+                    merchantTf.TransformPoint(new Vector3(-2.52f, 0f, 1.48f)), shopYaw + 35f, 0.44f, addCol: false);
+
+                // Right flank of Merchant Shop: wooden wheelbarrow, flower bed & firewood
+                TrySpawnMicroProp(microRoot.transform, _assets.WheelbarrowPrefab, "MerchantWheelbarrow",
+                    merchantTf.TransformPoint(new Vector3(2.85f, 0f, 0.65f)), shopYaw - 42f, 0.86f, addCol: true);
+                TrySpawnMicroProp(microRoot.transform, _assets.RaisedGardenBedPrefab, "MerchantFlowerBed",
+                    merchantTf.TransformPoint(new Vector3(2.75f, 0f, -0.85f)), shopYaw + 8f, 0.65f, addCol: true);
+                TrySpawnMicroProp(microRoot.transform, _assets.FirewoodPrefab, "MerchantFirewood",
+                    merchantTf.TransformPoint(new Vector3(-1.35f, 0f, -2.25f)), shopYaw + 10f, 0.68f, addCol: false);
+            }
+
+            // 2. Village Well Surroundings (milk pail, rustic garden ornament & flower planter)
+            Vector3 wellPos = ResolveWellPosition();
+            TrySpawnMicroProp(microRoot.transform, _assets.MilkPailPrefab, "WellWaterPail",
+                wellPos + new Vector3(1.18f, 0f, -0.78f), 28f, 0.44f, addCol: false);
+            TrySpawnMicroProp(microRoot.transform, _assets.GardenOrnamentPrefab, "WellGardenOrnament",
+                wellPos + new Vector3(-1.45f, 0f, 0.85f), -35f, 0.78f, addCol: false);
+            TrySpawnMicroProp(microRoot.transform, _assets.RaisedGardenBedPrefab, "WellFlowerBed",
+                wellPos + new Vector3(-1.65f, 0f, -1.35f), 22f, 0.64f, addCol: true);
+
+            // 3. Order Board Side Props (sack & produce crate)
+            Transform boardTf = ResolveStationTransform(WorldStationKind.OrderBoard);
+            if (boardTf != null)
+            {
+                float bYaw = boardTf.eulerAngles.y;
+                TrySpawnMicroProp(microRoot.transform, _assets.VegetableCratePrefab, "OrderBoardCrate",
+                    boardTf.TransformPoint(new Vector3(1.32f, 0f, -0.10f)), bYaw + 18f, 0.58f, addCol: false);
+                TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "OrderBoardSack",
+                    boardTf.TransformPoint(new Vector3(-1.28f, 0f, -0.15f)), bYaw - 22f, 0.74f, addCol: false);
+            }
+
+            // 4. Silo & Barn Cozy Farmyard Edges (hay bales, parked wooden cart, firewood & friendly scarecrow)
+            Vector3 siloPos = ResolveStationPosition(WorldStationKind.FarmSilo, new Vector3(-8.25f, 0f, 8.25f));
+            TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackA",
+                siloPos + new Vector3(-2.35f, 0f, -1.15f), 32f, 0.80f, addCol: false);
+            TrySpawnMicroProp(microRoot.transform, _assets.SackPrefab, "SiloGrainSackB",
+                siloPos + new Vector3(-2.65f, 0f, -0.45f), -18f, 0.72f, addCol: false);
+            TrySpawnMicroProp(microRoot.transform, _assets.CartPrefab, "SiloHarvestCart",
+                siloPos + new Vector3(-3.35f, 0f, 1.35f), 68f, 1.25f, addCol: true);
+
+            Vector3 barnPos = ResolveStationPosition(WorldStationKind.FarmBarn, new Vector3(-13.5f, 0f, 1.5f));
+            TrySpawnMicroProp(microRoot.transform, _assets.Straw01Prefab, "BarnStrawA",
+                barnPos + new Vector3(2.85f, 0f, 3.65f), 22f, 0.92f, addCol: true);
+            TrySpawnMicroProp(microRoot.transform, _assets.Straw02Prefab, "BarnStrawB",
+                barnPos + new Vector3(3.65f, 0f, 2.95f), -30f, 0.84f, addCol: false);
+            TrySpawnMicroProp(microRoot.transform, _assets.FirewoodPrefab, "BarnFirewood",
+                barnPos + new Vector3(-2.55f, 0f, 3.40f), 15f, 0.72f, addCol: false);
+
+            // Friendly rustic Scarecrow watching over the starter farm edge (outside soil plot grid!)
+            TrySpawnMicroProp(microRoot.transform, _assets.ScarecrowPrefab, "StarterFarmScarecrow",
+                new Vector3(-4.85f, 0f, 4.95f), 115f, 1.92f, addCol: true);
+        }
+
+        private void TrySpawnMicroProp(
+            Transform parent,
+            GameObject prefab,
+            string propName,
+            Vector3 worldPos,
+            float yaw,
+            float targetHeight,
+            bool addCol)
+        {
+            if (prefab == null) return;
+            if (IsNearSoilPlot(worldPos, 1.35f)) return;
+
+            Vector3 grounded = SampleGround(worldPos.x, worldPos.z);
+            VillageBeautificationAssetConfig.SpawnNormalizedByHeight(
+                prefab, parent, propName, grounded, yaw,
+                targetHeight: targetHeight,
+                addBoxCollider: addCol,
+                castShadows: false,
+                ySink: 0.02f);
+        }
+
+        private static Transform ResolveStationTransform(WorldStationKind kind)
+        {
+            WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            for (int i = 0; i < stations.Length; i++)
+            {
+                WorldStationInteractable st = stations[i];
+                if (st == null || st.StationKind != kind) continue;
+                if (kind == WorldStationKind.MerchantShop && string.Equals(st.gameObject.name, "Pointer", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                return st.transform;
+            }
+            return null;
         }
 
         // =========================================================================
