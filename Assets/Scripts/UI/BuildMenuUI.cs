@@ -109,6 +109,7 @@ namespace FarmASU.UI
         private RectTransform _catalogGridParent;
         private Button _tabCatalogBadgeButton;
         private GameObject _runtimeTemplatesRoot;
+        private GameObject _merchantShopTemplate;
         private int _cardScrollOffset;
         private Button _scrollLeftButton;
         private Button _scrollRightButton;
@@ -2891,6 +2892,21 @@ namespace FarmASU.UI
                     }
                 }
 
+                if (entry.id == "merchant_shop")
+                {
+                    if (!usedCustomPrefab)
+                    {
+                        float merchantScale = GetEnterableScaleFactor(entry.id);
+                        if (merchantScale > 1.01f)
+                        {
+                            template.transform.localScale = Vector3.one * merchantScale;
+                        }
+                        SetupWalkableCollidersAndDoors(template, entry.id, entry.doors, builtMats);
+                    }
+                    _merchantShopTemplate = template;
+                    continue;
+                }
+
                 if (entry.hiddenFromCatalog || entry.id == "barn_custom_interior") continue;
 
                 Vector3 wSize = (entry.worldSize != null && entry.worldSize.Length >= 3)
@@ -4263,39 +4279,46 @@ namespace FarmASU.UI
             }
         }
 
-        private void EnsureWorldMerchantShopSpawned()
+        public void EnsureWorldMerchantShopSpawned()
         {
             // Only spawn the world shop landmark inside gameplay scenes (where PlayerController exists)
             if (FindAnyObjectByType<PlayerController>() == null) return;
             if (GameObject.Find("Merchant_Shop_3D") != null) return;
 
-            // Respect any manually placed MerchantShop already present in the scene (e.g. merchant_shop prefab)
+            // Respect any real manually placed MerchantShop already present in the scene,
+            // while ignoring & disabling the legacy "Pointer" signpost placeholder so the fixed 3D shop always spawns.
             WorldStationInteractable[] stations = FindObjectsByType<WorldStationInteractable>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
             bool foundExistingMerchantShop = false;
             for (int i = 0; i < stations.Length; i++)
             {
-                if (stations[i] != null && stations[i].StationKind == WorldStationKind.MerchantShop)
+                if (stations[i] == null || stations[i].StationKind != WorldStationKind.MerchantShop) continue;
+
+                if (string.Equals(stations[i].gameObject.name, "Pointer", StringComparison.OrdinalIgnoreCase))
                 {
-                    MerchantShopkeeperAnimator.EnsureAttachedToShop(stations[i].gameObject);
-                    foundExistingMerchantShop = true;
+                    stations[i].enabled = false;
+                    continue;
                 }
+
+                MerchantShopkeeperAnimator.EnsureAttachedToShop(stations[i].gameObject);
+                foundExistingMerchantShop = true;
             }
             if (foundExistingMerchantShop) return;
 
-            if (_catalog == null) return;
-
-            BuildItemDef shopDef = null;
-            for (int i = 0; i < _catalog.Length; i++)
+            GameObject shopPrefab = _merchantShopTemplate;
+            if (shopPrefab == null && _catalog != null)
             {
-                if (_catalog[i] != null && _catalog[i].Id == "merchant_shop" && _catalog[i].StructurePrefab != null)
+                for (int i = 0; i < _catalog.Length; i++)
                 {
-                    shopDef = _catalog[i];
-                    break;
+                    if (_catalog[i] != null && _catalog[i].Id == "merchant_shop" && _catalog[i].StructurePrefab != null)
+                    {
+                        shopPrefab = _catalog[i].StructurePrefab;
+                        break;
+                    }
                 }
             }
-            if (shopDef == null) return;
+            if (shopPrefab == null) return;
 
-            // Hide legacy small placeholder cart if present so the new 3D Merchant Shop replaces it cleanly
+            // Hide legacy small placeholder cart if present so the fixed starter 3D Merchant Shop replaces it cleanly
             GameObject oldCart = GameObject.Find("Merchant_Cart_Shop");
             if (oldCart != null)
             {
@@ -4306,7 +4329,7 @@ namespace FarmASU.UI
             SoilPlotPlacer.SampleGroundPointAndNormal(shopWorldPos, out Vector3 groundPos, out _);
             Quaternion shopRot = Quaternion.Euler(0f, -120f, 0f); // Front awning (+Z) faces directly toward player spawn (0, 0, 0)
 
-            GameObject shopInstance = Instantiate(shopDef.StructurePrefab, groundPos, shopRot);
+            GameObject shopInstance = Instantiate(shopPrefab, groundPos, shopRot);
             shopInstance.name = "Merchant_Shop_3D";
             shopInstance.SetActive(true);
             GroundStructureBottomAndEnsureCollider(shopInstance, groundPos, isFlatGroundTile: false);
@@ -4417,6 +4440,11 @@ namespace FarmASU.UI
             float sliceLocalMax = 0f)
         {
             InitializeIfNeeded();
+            if (structureId == "merchant_shop")
+            {
+                EnsureWorldMerchantShopSpawned();
+                return GameObject.Find("Merchant_Shop_3D");
+            }
             BuildItemDef def = FindBuildDefById(structureId);
             if (def == null)
             {
