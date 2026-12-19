@@ -1,0 +1,42 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4c8d9e1f2b34567890abcdef1234567, type: 3}
+  m_Name: VillageBeautificationAssetConfig
+  m_EditorClassIdentifier: Assembly-CSharp::FarmASU.Environment.VillageBeautificationAssetConfig
+  House01Prefab: {fileID: 7412152356491488860, guid: d8e2f034cd3329747ab166a9aec56263, type: 3}
+  House02Prefab: {fileID: 3405721933858250819, guid: 1e9e2145e41a7b043b991bdc280bc8eb, type: 3}
+  House03Prefab: {fileID: 8795712449670648045, guid: 5ad2742e2e7920f46a82e379840d163c, type: 3}
+  Barn01Prefab: {fileID: 999493941019708863, guid: b21c5c30ee76d5c40b4542ae2d7a7efb, type: 3}
+  Barn02Prefab: {fileID: 4198279194245537525, guid: e042153dc6c5dd24daed609b69679d1b, type: 3}
+  WindmillTowerPrefab: {fileID: 4928179485184822887, guid: 534a140ccdd0fa54d9df86d73d13df88, type: 3}
+  WindmillPropellerPrefab: {fileID: 2566170400485052841, guid: 8c29fdce58250df4dad5c21b1852f7d3, type: 3}
+  Path01Prefab: {fileID: 6056076436944573850, guid: a90a2b9871d26fa4cac56088d33ecb01, type: 3}
+  Path02Prefab: {fileID: 2640613337240700176, guid: d27f1569386a8d240a6e822364df48c0, type: 3}
+  Path03Prefab: {fileID: 2423483459122276767, guid: 5ceeec2d5a76b014e91022aab8e19cba, type: 3}
+  StonePathTilePrefab: {fileID: 4635503066728680434, guid: 78cd6034f7b215c4d9e6626cda95d7ba, type: 3}
+  Bridge01Prefab: {fileID: 5733634283473357586, guid: c8cd756c92bd9a24a9024b3281fe546d, type: 3}
+  LanternPostIronPrefab: {fileID: 4920804289680849201, guid: 889c841a31d427c428c409beba623b0a, type: 3}
+  Fence01Prefab: {fileID: 4931928089716381425, guid: 656b6163bad746047a1600341273ce43, type: 3}
+  BenchPrefab: {fileID: 3385296856160597436, guid: 911fba9752591434e86b6428739eabfd, type: 3}
+  SwingPrefab: {fileID: 129327846095513856, guid: ec47b503095ef3c4f9ea7d7bb821f55c, type: 3}
+  Straw01Prefab: {fileID: 2178530206049364496, guid: ce79b08d7769c354dacd0fbc68a216bf, type: 3}
+  Straw02Prefab: {fileID: 9158176571291912909, guid: 704fda4df196ef9429a674c5b550c83d, type: 3}
+  CartPrefab: {fileID: 7311290650788857373, guid: 6844cf096cbfeb54b8de8d55c46a5909, type: 3}
+  WheelbarrowPrefab: {fileID: 9186634592090381173, guid: 82519870ba798674fbad9d23385a7e87, type: 3}
+  VegetableCratePrefab: {fileID: 2426009433302002487, guid: 0f6fe7889e908ce40b8eda00d0c3f57d, type: 3}
+  SackPrefab: {fileID: 3320525415507976983, guid: fb60e8491571e744b9ec1c3ff3f8225e, type: 3}
+  MilkPailPrefab: {fileID: 8625609362302110313, guid: f51e900f58357fb4ba7c7c96a5a73c5b, type: 3}
+  GardenOrnamentPrefab: {fileID: 380936898169064651, guid: c535ffe71647f1b48881951cc3be4208, type: 3}
+  RaisedGardenBedPrefab: {fileID: 2527971223940032269, guid: 61c101a554b38d848b75076654c148ca, type: 3}
+  ScarecrowPrefab: {fileID: 327415904297265547, guid: 2876acf1f456c5c44868a80eb832a2b7, type: 3}
+  FirewoodPrefab: {fileID: 1727974797030858, guid: 1fabff429656a5947b5c10c58e5d68f0, type: 3}
+  StonesPrefab: {fileID: 1832611569366758, guid: 8cd95076da3c6fb4e90fb42edf7160dd, type: 3}
