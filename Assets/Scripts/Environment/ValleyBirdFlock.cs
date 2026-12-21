@@ -4,14 +4,14 @@ using UnityEngine;
 namespace FarmASU.Environment
 {
     /// <summary>
-    /// A few small flocks crossing the valley. Wings are primitive meshes so no
-    /// extra art is required. Chirps are short synthesized calls, quiet and rare.
+    /// Small flocks wandering organically to randomized 3D waypoints across the valley sky,
+    /// with smooth banked turns, subtle altitude swoops, and varied individual wing flaps.
     /// </summary>
     public class ValleyBirdFlock : MonoBehaviour
     {
         public static ValleyBirdFlock Instance { get; private set; }
 
-        private const int FlockCount = 3;
+        private const int FlockCount = 4;
         private const int BirdsPerFlock = 6;
 
         private Flock[] _flocks;
@@ -24,11 +24,17 @@ namespace FarmASU.Environment
             public Transform[] Birds;
             public Transform[] LeftWings;
             public Transform[] RightWings;
-            public float Phase;
-            public float Speed;
-            public float Radius;
-            public float Height;
-            public Vector3 PreviousCenter;
+            public Vector3[] BaseOffsets;
+            public float[] BirdPhase;
+            public float[] BirdFlapRate;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public Vector3 TargetWaypoint;
+            public float CruiseSpeed;
+            public float TurnRate;
+            public float WaypointTimer;
+            public float BankAngle;
+            public float NoiseSeed;
         }
 
         public static ValleyBirdFlock EnsureInstance()
@@ -74,68 +80,157 @@ namespace FarmASU.Environment
                 if (player != null) _player = player.transform;
             }
 
-            Vector3 anchor = _player != null ? _player.position : Vector3.zero;
+            Vector3 anchor = _player != null ? _player.position : new Vector3(-3f, 0f, 6f);
             int hour = TimeManager.Instance != null ? TimeManager.Instance.Hour : 10;
             bool day = hour >= 6 && hour < 20;
+            float dt = Mathf.Clamp(Time.deltaTime, 0f, 0.1f);
 
             for (int i = 0; i < _flocks.Length; i++)
             {
-                TickFlock(_flocks[i], anchor, day);
+                TickFlock(_flocks[i], anchor, day, dt);
             }
         }
 
-        private void TickFlock(Flock flock, Vector3 anchor, bool day)
+        private void TickFlock(Flock flock, Vector3 anchor, bool day, float dt)
         {
-            float t = Time.time * flock.Speed + flock.Phase;
-            float height = day ? flock.Height : flock.Height + 18f;
-            Vector3 center = anchor + new Vector3(Mathf.Sin(t) * flock.Radius, height, Mathf.Cos(t * 0.82f) * flock.Radius * 0.72f);
-            center.y = height;
-            Vector3 heading = center - flock.PreviousCenter;
-            if (heading.sqrMagnitude < 0.0001f) heading = Vector3.forward;
-            flock.PreviousCenter = center;
-            flock.Root.position = center;
-            flock.Root.rotation = Quaternion.LookRotation(new Vector3(heading.x, 0f, heading.z).normalized, Vector3.up);
+            flock.WaypointTimer -= dt;
+            Vector3 toTarget = flock.TargetWaypoint - flock.Position;
+            float distToTarget = toTarget.magnitude;
 
-            float flap = Mathf.Sin(Time.time * (day ? 11.5f : 2.2f) + flock.Phase) * (day ? 32f : 8f);
+            if (distToTarget < 7.5f || flock.WaypointTimer <= 0f)
+            {
+                PickNextRandomWaypoint(flock, anchor, day);
+                toTarget = flock.TargetWaypoint - flock.Position;
+            }
+
+            // Smooth steering toward the current random 3D waypoint with subtle Perlin wander
+            float t = Time.time;
+            float wanderYaw = (Mathf.PerlinNoise(flock.NoiseSeed, t * 0.22f) - 0.5f) * 0.55f;
+            float wanderPitch = (Mathf.PerlinNoise(flock.NoiseSeed + 19.3f, t * 0.18f) - 0.5f) * 2.2f;
+
+            Vector3 desiredDir = toTarget.sqrMagnitude > 0.01f ? toTarget.normalized : flock.Velocity.normalized;
+            desiredDir = Quaternion.Euler(0f, wanderYaw * Mathf.Rad2Deg, 0f) * desiredDir;
+            desiredDir.y = Mathf.Clamp(desiredDir.y + wanderPitch * 0.08f, -0.35f, 0.35f);
+            desiredDir.Normalize();
+
+            float targetSpeed = day ? flock.CruiseSpeed : flock.CruiseSpeed * 0.65f;
+            Vector3 curDir = flock.Velocity.sqrMagnitude > 0.001f ? flock.Velocity.normalized : desiredDir;
+            Vector3 newDir = Vector3.Slerp(curDir, desiredDir, Mathf.Clamp01(flock.TurnRate * dt)).normalized;
+
+            // Compute gentle bank roll into turns
+            Vector3 cross = Vector3.Cross(curDir, newDir);
+            float targetBank = Mathf.Clamp(-cross.y * 140f, -26f, 26f);
+            flock.BankAngle = Mathf.Lerp(flock.BankAngle, targetBank, dt * 3.5f);
+
+            flock.Velocity = newDir * targetSpeed;
+            flock.Position += flock.Velocity * dt;
+
+            // Keep flock within comfortable altitude band
+            float minY = day ? 11.5f : 26f;
+            float maxY = day ? 30.0f : 44f;
+            flock.Position.y = Mathf.Clamp(flock.Position.y, minY, maxY);
+
+            flock.Root.position = flock.Position;
+            Quaternion lookRot = Quaternion.LookRotation(newDir, Vector3.up);
+            flock.Root.rotation = lookRot * Quaternion.Euler(0f, 0f, flock.BankAngle);
+
+            // Animate individual birds with organic offset drift and independent wing-flap timing
             for (int b = 0; b < flock.Birds.Length; b++)
             {
-                int side = b == 0 ? 0 : ((b % 2 == 0) ? 1 : -1);
-                int rank = (b + 1) / 2;
-                Vector3 local = new Vector3(side * rank * 0.85f, Mathf.Sin(Time.time * 2.2f + b + flock.Phase) * 0.18f, -rank * 0.95f);
-                flock.Birds[b].localPosition = local;
-                flock.LeftWings[b].localRotation = Quaternion.Euler(0f, 0f, 18f + flap);
-                flock.RightWings[b].localRotation = Quaternion.Euler(0f, 0f, -18f - flap);
+                float bp = flock.BirdPhase[b];
+                float driftX = (Mathf.PerlinNoise(flock.NoiseSeed + b * 3.1f, t * 0.35f) - 0.5f) * 1.15f;
+                float driftY = Mathf.Sin(t * 1.9f + bp) * 0.32f;
+                float driftZ = (Mathf.PerlinNoise(flock.NoiseSeed + b * 7.7f, t * 0.30f) - 0.5f) * 0.95f;
+                flock.Birds[b].localPosition = flock.BaseOffsets[b] + new Vector3(driftX, driftY, driftZ);
+
+                // Alternate brief gliding pauses with active flapping
+                float glideWave = Mathf.Sin(t * 0.55f + bp * 0.7f);
+                float flapAmp = day ? (glideWave > -0.35f ? 34f : 7f) : 9f;
+                float flapFreq = day ? flock.BirdFlapRate[b] : 2.4f;
+                float flap = Mathf.Sin(t * flapFreq + bp) * flapAmp;
+
+                flock.LeftWings[b].localRotation = Quaternion.Euler(0f, 0f, 16f + flap);
+                flock.RightWings[b].localRotation = Quaternion.Euler(0f, 0f, -16f - flap);
             }
 
             flock.Root.gameObject.SetActive(true);
         }
 
+        private void PickNextRandomWaypoint(Flock flock, Vector3 anchor, bool day)
+        {
+            // Pick a fresh random direction and distance across the valley sky (far from current spot)
+            Vector3 bestCandidate = anchor + new Vector3(0f, day ? 18f : 34f, 35f);
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                float angle = Random.Range(0f, Mathf.PI * 2f);
+                float dist = Random.Range(22f, 78f);
+                float height = day ? Random.Range(12.5f, 28.5f) : Random.Range(28f, 42f);
+                Vector3 candidate = new Vector3(
+                    anchor.x + Mathf.Cos(angle) * dist,
+                    height,
+                    anchor.z + Mathf.Sin(angle) * dist);
+
+                bestCandidate = candidate;
+                if ((candidate - flock.Position).sqrMagnitude >= 28f * 28f)
+                {
+                    break;
+                }
+            }
+
+            flock.TargetWaypoint = bestCandidate;
+            flock.CruiseSpeed = Random.Range(6.2f, 10.4f);
+            flock.TurnRate = Random.Range(0.75f, 1.35f);
+            flock.WaypointTimer = Random.Range(9f, 17f);
+        }
+
         private void SpawnFlocks()
         {
             _flocks = new Flock[FlockCount];
+            Vector3 startAnchor = new Vector3(-3f, 0f, 6f);
+
             for (int i = 0; i < FlockCount; i++)
             {
+                float initAngle = Random.Range(0f, Mathf.PI * 2f);
+                float initDist = Random.Range(18f, 56f);
+                Vector3 initPos = new Vector3(
+                    startAnchor.x + Mathf.Cos(initAngle) * initDist,
+                    Random.Range(14f, 26f),
+                    startAnchor.z + Mathf.Sin(initAngle) * initDist);
+
                 Flock flock = new Flock
                 {
-                    Phase = i * 2.1f,
-                    Speed = 0.11f + i * 0.025f,
-                    Radius = 26f + i * 7f,
-                    Height = 14f + i * 3.5f,
+                    Position = initPos,
+                    Velocity = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * Random.Range(6.5f, 9.5f),
+                    CruiseSpeed = Random.Range(6.5f, 10.0f),
+                    TurnRate = Random.Range(0.8f, 1.3f),
+                    NoiseSeed = Random.Range(1f, 500f),
                     Birds = new Transform[BirdsPerFlock],
                     LeftWings = new Transform[BirdsPerFlock],
-                    RightWings = new Transform[BirdsPerFlock]
+                    RightWings = new Transform[BirdsPerFlock],
+                    BaseOffsets = new Vector3[BirdsPerFlock],
+                    BirdPhase = new float[BirdsPerFlock],
+                    BirdFlapRate = new float[BirdsPerFlock]
                 };
 
                 GameObject root = new GameObject("BirdFlock_" + i);
                 root.transform.SetParent(transform, false);
+                root.transform.position = initPos;
                 flock.Root = root.transform;
 
                 for (int b = 0; b < BirdsPerFlock; b++)
                 {
                     BuildBird(flock, b);
+                    int side = b == 0 ? 0 : ((b % 2 == 0) ? 1 : -1);
+                    int rank = (b + 1) / 2;
+                    flock.BaseOffsets[b] = new Vector3(
+                        side * rank * Random.Range(0.75f, 1.15f),
+                        Random.Range(-0.45f, 0.45f),
+                        -rank * Random.Range(0.80f, 1.20f));
+                    flock.BirdPhase[b] = Random.Range(0f, Mathf.PI * 2f);
+                    flock.BirdFlapRate[b] = Random.Range(9.5f, 13.5f);
                 }
 
-                flock.PreviousCenter = root.transform.position;
+                PickNextRandomWaypoint(flock, startAnchor, day: true);
                 _flocks[i] = flock;
             }
         }
