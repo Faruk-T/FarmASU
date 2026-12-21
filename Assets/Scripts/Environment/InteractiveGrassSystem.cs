@@ -54,7 +54,7 @@ namespace FarmASU.Environment
         [SerializeField] private float _obstacleRefreshInterval = 6.0f;
 
         [Header("Cozy Farm Proportions")]
-        [SerializeField] private float _targetGrassHeight = 0.54f;
+        [SerializeField] private float _targetGrassHeight = 0.61f;
         [SerializeField] private float _targetPatchWidth = 1.70f;
         [SerializeField] private float _rootSinkOffset = 0.02f;
         [Range(0.2f, 0.85f)]
