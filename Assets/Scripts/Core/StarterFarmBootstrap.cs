@@ -49,6 +49,7 @@ namespace FarmASU.Core
             VillageVisitorOfferUI.EnsureCreated();
             FruitTreeCatalog.EnsureFruitItemsRegistered();
             LivestockCatalog.EnsureLivestockItemsRegistered();
+            StrawberryCropCatalog.EnsureRegistered(Resources.Load<CropDatabase>("CropDatabase"), null);
             LivestockShelterUI.EnsureCreated();
             LandExpansionManager.EnsureInstance();
             LandExpansionUI.EnsureCreated();

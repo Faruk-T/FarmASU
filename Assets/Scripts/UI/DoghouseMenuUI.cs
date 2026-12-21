@@ -441,7 +441,7 @@ namespace FarmASU.UI
             ApplySubtleHoverTint(_feedButton);
             _feedButton.onClick.AddListener(OnFeedClicked);
 
-            _feedButtonLabel = CreateTMP("FeedLabel", feedGo.transform, $"KÖPEĞİ BESLE ({DoghouseController.FeedGoldCost}g)", 18f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
+            _feedButtonLabel = CreateTMP("FeedLabel", feedGo.transform, $"KÖPEĞİ BESLE ({DoghouseController.FeedGoldCost}$)", 18f, FontStyles.Bold, new Color32(255, 248, 232, 255), TextAlignmentOptions.Center);
             StretchFull(_feedButtonLabel.rectTransform, 14f, 6f, 14f, 6f);
             Outline fLblOut = _feedButtonLabel.gameObject.AddComponent<Outline>();
             fLblOut.effectColor = new Color32(24, 42, 16, 220);

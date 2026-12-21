@@ -152,7 +152,24 @@ namespace FarmASU.Inventory
                 DrawLine(px, S, 32f, 42f, 33f, 51f, 2.2f, outline);
                 DrawEllipse(px, S, 39f, 48f, 6.5f, 3.6f, new Color32(68, 154, 52, 255), new Color32(116, 204, 86, 255), outline);
             }
-            else if (id.Contains("cherry") || id.Contains("strawberry"))
+            else if (id.Contains("strawberry") && id.Contains("seed"))
+            {
+                // Seed pouch with ruby strawberry band
+                DrawSack(px, S, new Color32(196, 158, 104, 255), new Color32(232, 196, 140, 255), new Color32(214, 42, 62, 255), outline);
+            }
+            else if (id.Contains("strawberry"))
+            {
+                // Plump glossy ruby strawberry with golden seeds & green leafy crown
+                DrawEllipse(px, S, 32f, 27f, 16f, 18f, new Color32(198, 26, 46, 255), new Color32(246, 74, 88, 255), outline);
+                DrawEllipse(px, S, 32f, 44f, 13f, 5.5f, new Color32(58, 148, 48, 255), new Color32(106, 196, 82, 255), outline);
+                DrawDot(px, S, 26f, 32f, 1.8f, new Color32(252, 224, 118, 255));
+                DrawDot(px, S, 36f, 33f, 1.8f, new Color32(252, 224, 118, 255));
+                DrawDot(px, S, 31f, 24f, 1.8f, new Color32(252, 224, 118, 255));
+                DrawDot(px, S, 25f, 21f, 1.6f, new Color32(252, 224, 118, 255));
+                DrawDot(px, S, 37f, 22f, 1.6f, new Color32(252, 224, 118, 255));
+                DrawDot(px, S, 32f, 15f, 1.5f, new Color32(252, 224, 118, 255));
+            }
+            else if (id.Contains("cherry"))
             {
                 // Twin glossy crimson cherries + green stems
                 DrawLine(px, S, 24f, 28f, 34f, 49f, 2.0f, new Color32(64, 138, 46, 255));

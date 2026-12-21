@@ -109,7 +109,7 @@ namespace FarmASU.Core
 
             // Chapter 3 (Sv.3 — Kazma Al -> Kaya Kır -> Yem Değirmeni -> Kümes & Yumurta)
             new StarterQuestInfo(StarterQuestStep.BuyFirstPickaxe,        3, "KÜMES & BAHÇE",  2, "Kazma Satın Al",      "Yem Değirmeni için taş/cıvata lazım! Tüccar tezgahından [E] Kazma satın al",        1,  90, 24),
-            new StarterQuestInfo(StarterQuestStep.MineRocksForMill,       3, "KÜMES & BAHÇE",  2, "Kaya Kır & Malzeme",  "Kazma ile arazindeki 1 kayayı [E] basılı tutup kır (+2 Cıvata verir)",              1,  95, 26),
+            new StarterQuestInfo(StarterQuestStep.MineRocksForMill,       3, "KÜMES & BAHÇE",  2, "Kaya Kır & Malzeme",  "Kazma ile arazindeki 1 kayayı [E] basılı tutup kır (+1-3 Cıvata verir)",            1,  95, 26),
             new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni Kur",   "(1 ağaç daha kesip 3 Kalas tamamla) [B] → YAPILAR'dan Yem Değirmeni kur",           1, 140, 30),
             new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi Kur",    "(1 ağaç + 1 kaya ile malzeme topla) [B] → HAYVANLAR'dan Tavuk Kümesi inşa et",      1, 160, 32),
             new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanındaki yeşil alana koy",        1,  95, 28),

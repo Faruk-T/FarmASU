@@ -551,6 +551,7 @@ namespace FarmASU.Core
                 }
                 FruitTreeCatalog.EnsureFruitItemsRegistered(_itemDatabase);
                 LivestockCatalog.EnsureLivestockItemsRegistered(_itemDatabase);
+                StrawberryCropCatalog.EnsureRegistered(Resources.Load<CropDatabase>("CropDatabase"), _itemDatabase);
                 ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.BakeryId, _itemDatabase);
                 ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.DairyId, _itemDatabase);
                 ProductionMachineCatalog.ResolveRecipes(ProductionMachineCatalog.SugarMillId, _itemDatabase);
