@@ -54,6 +54,7 @@ namespace FarmASU.Player
         private float _actionElapsed;
         private float _actionDuration;
         private bool _playingMixamoClip;
+        private int _activeMixamoHash;
         private int _actionLayerIndex = -1;
         private float _currentLayerWeight;
         private CharacterController _charController;
@@ -162,6 +163,7 @@ namespace FarmASU.Player
             _actionElapsed = 0f;
             _actionDuration = GetDurationFor(kind);
             _playingMixamoClip = resumeSeamlessly;
+            _activeMixamoHash = 0;
             _chainGraceUntil = IsChainableAction(kind) ? Time.time + 0.55f : 0f;
             _sustainedMoveTime = 0f;
 
@@ -175,6 +177,7 @@ namespace FarmASU.Player
                     if (_animator.HasState(_actionLayerIndex, hash))
                     {
                         _playingMixamoClip = true;
+                        _activeMixamoHash = hash;
                         _animator.CrossFadeInFixedTime(hash, 0.10f, _actionLayerIndex, 0f);
                     }
                 }
@@ -266,6 +269,13 @@ namespace FarmASU.Player
             return kind == PlayerActionKind.HoeTill;
         }
 
+        private static bool PlaysThroughMovement(PlayerActionKind kind)
+        {
+            return kind == PlayerActionKind.PlantSeeds
+                || kind == PlayerActionKind.PlantTree
+                || kind == PlayerActionKind.WaterPour;
+        }
+
         private static float GetChainExtensionFor(PlayerActionKind kind)
         {
             switch (kind)
@@ -341,8 +351,9 @@ namespace FarmASU.Player
             bool shouldBlendIn = _activeAction != PlayerActionKind.None && _playingMixamoClip && !FarmTruckVehicleController.IsPlayerDrivingAnyTruck;
 
             // Cancel smoothly if player starts walking/running mid-animation so controls always feel responsive!
-            // For chainable actions (HoeTill), tolerate brief side-steps onto the next soil plot before fading out.
-            if (shouldBlendIn && _charController != null)
+            // - PlantSeeds / PlantTree / WaterPour always play through to completion even while moving.
+            // - Chainable actions (HoeTill) tolerate brief side-steps onto the next soil plot before fading out.
+            if (shouldBlendIn && _charController != null && !PlaysThroughMovement(_activeAction))
             {
                 Vector3 horizVel = _charController.velocity;
                 horizVel.y = 0f;
@@ -385,6 +396,7 @@ namespace FarmASU.Player
             }
             _activeAction = PlayerActionKind.None;
             _playingMixamoClip = false;
+            _activeMixamoHash = 0;
             _sustainedMoveTime = 0f;
             StopWaterPourStream();
         }
@@ -400,7 +412,41 @@ namespace FarmASU.Player
             }
 
             _actionElapsed += Time.deltaTime;
-            if (!_isSeatedOnBench && _actionElapsed >= _actionDuration)
+
+            bool waitForFullClip = _playingMixamoClip && PlaysThroughMovement(_activeAction)
+                && _animator != null && _actionLayerIndex >= 0 && _activeMixamoHash != 0;
+
+            if (waitForFullClip)
+            {
+                bool clipFinished = _actionElapsed >= 4.5f; // Hard safety ceiling
+                if (!clipFinished && !_animator.IsInTransition(_actionLayerIndex))
+                {
+                    AnimatorStateInfo cur = _animator.GetCurrentAnimatorStateInfo(_actionLayerIndex);
+                    if (cur.shortNameHash == _activeMixamoHash)
+                    {
+                        if (!cur.loop)
+                        {
+                            clipFinished = cur.normalizedTime >= 0.98f;
+                        }
+                        else
+                        {
+                            float fullCycle = Mathf.Max(_actionDuration, cur.length);
+                            clipFinished = _actionElapsed >= fullCycle;
+                        }
+                    }
+                    else if (_actionElapsed >= _actionDuration)
+                    {
+                        clipFinished = true;
+                    }
+                }
+
+                if (clipFinished)
+                {
+                    EndActiveAction(recordChain: false);
+                    return;
+                }
+            }
+            else if (!_isSeatedOnBench && _actionElapsed >= _actionDuration)
             {
                 EndActiveAction(recordChain: true);
                 return;
