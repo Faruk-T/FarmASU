@@ -677,8 +677,14 @@ namespace FarmASU.Player
             Vector3 targetDirection = (camForward * _moveInput.y + camRight * _moveInput.x);
             bool hasMovementInput = _moveInput.sqrMagnitude > 0.01f;
 
-            // 2. Smoothly accelerate / decelerate speed (supports walking and Left Shift sprint)
-            bool isSprinting = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+            // 2. Smoothly accelerate / decelerate speed (supports walking and Left/Right Shift sprint with energy drain)
+            bool wantsSprint = Keyboard.current != null && (Keyboard.current.leftShiftKey.isPressed || Keyboard.current.rightShiftKey.isPressed);
+            bool isSprinting = false;
+            if (wantsSprint && hasMovementInput)
+            {
+                PlayerEnergyManager energyMgr = PlayerEnergyManager.Instance;
+                isSprinting = energyMgr == null || energyMgr.TryDrainSprintEnergy(Time.deltaTime);
+            }
             float maxMoveSpeed = isSprinting ? _runSpeed : _walkSpeed;
             float targetSpeed = hasMovementInput ? maxMoveSpeed : 0.0f;
             if (_pickUpTimer > 0.0f) targetSpeed *= 0.15f;

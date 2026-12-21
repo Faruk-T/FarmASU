@@ -28,6 +28,7 @@ namespace FarmASU.Player
         public const int CostHarvest = 1;
         public const int CostChopTree = 5;
         public const int CostMineRock = 6;
+        public const float SprintDrainPerSecond = 3.2f;
 
         public static PlayerEnergyManager Instance { get; private set; }
 
@@ -65,6 +66,7 @@ namespace FarmASU.Player
 
         // HUD References (tucked neatly under ClockAndGoldHUD's XP bar)
         private GameObject _hudBarRoot;
+        private RectTransform _fillRect;
         private Image _fillImage;
         private TextMeshProUGUI _labelText;
         private float _nextHudAttachAttempt;
@@ -164,6 +166,55 @@ namespace FarmASU.Player
                 if (UIManager.Instance == null || !UIManager.Instance.IsAnyModalOpen)
                 {
                     TryEatBestAvailableFood();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Continuously drains energy while sprinting (Left/Right Shift + moving).
+        /// Returns false when energy is depleted so PlayerController smoothly drops back to walk speed.
+        /// </summary>
+        public bool TryDrainSprintEnergy(float deltaTime)
+        {
+            if (deltaTime <= 0f) return true;
+            if (GameTestMode.UnlimitedResources) return true;
+            if (_currentEnergy <= 0.05f)
+            {
+                if (!_warnedLowEnergy)
+                {
+                    _warnedLowEnergy = true;
+                    ToastNotificationUI.Show("Enerjin tükendi! Koşmak için [G] ile yemek ye veya bankta dinlen.", ToastType.Warning);
+                }
+                return false;
+            }
+
+            float prev = _currentEnergy;
+            _currentEnergy = Mathf.Max(0f, _currentEnergy - SprintDrainPerSecond * deltaTime);
+
+            if (!_warnedLowEnergy && _currentEnergy <= 15f)
+            {
+                _warnedLowEnergy = true;
+                ToastNotificationUI.Show("Enerjin azaldı! [G] ile yemek yiyebilir veya bankta dinlenebilirsin.", ToastType.Warning);
+            }
+
+            if (Mathf.Abs(_currentEnergy - prev) > 0.0001f)
+            {
+                RefreshHudVisuals();
+                OnEnergyChanged?.Invoke(CurrentEnergy, MaxEnergy);
+            }
+
+            return _currentEnergy > 0.05f;
+        }
+
+        private void LateUpdate()
+        {
+            // Keep energy bar visually synced even if attached late
+            if (_fillRect != null)
+            {
+                float ratio = EnergyNormalized;
+                if (Mathf.Abs(_fillRect.anchorMax.x - ratio) > 0.001f)
+                {
+                    RefreshHudVisuals();
                 }
             }
         }
@@ -410,15 +461,12 @@ namespace FarmASU.Player
 
             GameObject fillObj = new GameObject("EnergyFill", typeof(RectTransform), typeof(Image));
             fillObj.transform.SetParent(trackObj.transform, false);
-            RectTransform fillRect = fillObj.GetComponent<RectTransform>();
-            fillRect.anchorMin = new Vector2(0f, 0f);
-            fillRect.anchorMax = new Vector2(1f, 1f);
-            fillRect.offsetMin = Vector2.zero;
-            fillRect.offsetMax = Vector2.zero;
+            _fillRect = fillObj.GetComponent<RectTransform>();
+            _fillRect.anchorMin = new Vector2(0f, 0f);
+            _fillRect.anchorMax = new Vector2(1f, 1f);
+            _fillRect.offsetMin = Vector2.zero;
+            _fillRect.offsetMax = Vector2.zero;
             _fillImage = fillObj.GetComponent<Image>();
-            _fillImage.type = Image.Type.Filled;
-            _fillImage.fillMethod = Image.FillMethod.Horizontal;
-            _fillImage.fillOrigin = (int)Image.OriginHorizontal.Left;
             _fillImage.raycastTarget = false;
 
             GameObject txtObj = new GameObject("EnergyLabel", typeof(RectTransform), typeof(TextMeshProUGUI));
@@ -443,10 +491,18 @@ namespace FarmASU.Player
 
         private void RefreshHudVisuals()
         {
+            float ratio = EnergyNormalized;
+
+            if (_fillRect != null)
+            {
+                _fillRect.anchorMin = new Vector2(0f, 0f);
+                _fillRect.anchorMax = new Vector2(ratio, 1f);
+                _fillRect.offsetMin = Vector2.zero;
+                _fillRect.offsetMax = Vector2.zero;
+            }
+
             if (_fillImage != null)
             {
-                float ratio = EnergyNormalized;
-                _fillImage.fillAmount = ratio;
                 if (ratio > 0.45f)
                 {
                     _fillImage.color = new Color32(228, 166, 44, 240); // Warm golden-amber energy
