@@ -97,14 +97,14 @@ namespace FarmASU.Core
             new StarterQuestInfo(StarterQuestStep.PlantFirstWheat,        1, "MİRAS ÇİFTLİK",  1, "İlk Ekim",            "Toprağa yaklaşıp [1] Çapa ile [E] basılı tut, sonra [4] Buğday Tohumu ek",          1,  15,  8),
             new StarterQuestInfo(StarterQuestStep.WaterFirstCrop,         1, "MİRAS ÇİFTLİK",  1, "Can Suyu",            "[2] Sulama Matarasını seç, ektiğin toprağa [E] basılı tutup sula",                  1,  15,  8),
             new StarterQuestInfo(StarterQuestStep.HarvestFirstCrop,       1, "MİRAS ÇİFTLİK",  1, "İlk Hasat",           "Buğday olgunlaşınca [3] Orak seç, [E] basılı tutup biç",                            1,  30, 12),
-            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] → ÇİTLER sekmesinden 2 Bahçe Çiti/Kapı seç, yeşil çizgili alana [Sol Tık] koy", 2,  40, 12),
+            new StarterQuestInfo(StarterQuestStep.PlaceFencesOrGate,      1, "MİRAS ÇİFTLİK",  1, "Tarlanı Çevir",       "[B] → ÇİTLER sekmesinden 2 Bahçe Çiti/Kapı seç, istediğin yere [Sol Tık] koy",     2,  40, 12),
             new StarterQuestInfo(StarterQuestStep.VisitMerchant,          1, "MİRAS ÇİFTLİK",  1, "Balta Satın Al",      "Altın oku takip et, Tüccar tezgahında [E] basıp 1 Balta satın al",                  1,  65, 14),
             new StarterQuestInfo(StarterQuestStep.CompleteFirstOrder,     1, "MİRAS ÇİFTLİK",  1, "İlk Sipariş",         "Ok yönündeki Sipariş Panosuna [E] bas ve 1 siparişi teslim et",                     1,  85, 16),
 
             // Chapter 2 (Sv.2 — Arazi Aç -> Ağaç Kes -> Köy Fırını -> Ekmek)
             new StarterQuestInfo(StarterQuestStep.UnlockFirstLand,        2, "KÖY FIRINI",     2, "İlk Arazini Aç",      "Altın oku takip et, kırmızı sınır çizgisine gidip [E] bas ve yeni arazi aç",        1, 100, 24),
             new StarterQuestInfo(StarterQuestStep.ChopTreesForBakery,     2, "KÖY FIRINI",     2, "Ağaç Kes & Kalas Al", "Balta ile yeni açtığın arazideki 1 ağaca yaklaşıp [E] basılı tutarak kes",          1,  80, 26),
-            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] → YAPILAR sekmesinden Fırın seç (3 Kalas), yeşil önerilen alana [Sol Tık] kur", 1, 120, 30),
+            new StarterQuestInfo(StarterQuestStep.BuildProductionMachine, 2, "KÖY FIRINI",     2, "Köy Fırını Kur",      "[B] → YAPILAR sekmesinden Fırın seç (3 Kalas), istediğin boş alana [Sol Tık] kur",  1, 120, 30),
             new StarterQuestInfo(StarterQuestStep.BakeFirstBread,         2, "KÖY FIRINI",     2, "İlk Sıcak Ekmek",     "Fırına yaklaşıp [E] bas, Ekmek pişir (18 sn) ve hazır olunca [E] ile topla",        1,  95, 32),
 
             // Chapter 3 (Sv.3 — Kazma Al -> Kaya Kır -> Yem Değirmeni -> Kümes & Yumurta)
@@ -112,12 +112,12 @@ namespace FarmASU.Core
             new StarterQuestInfo(StarterQuestStep.MineRocksForMill,       3, "KÜMES & BAHÇE",  2, "Kaya Kır & Malzeme",  "Kazma ile arazindeki 1 kayayı [E] basılı tutup kır (+1-3 Cıvata verir)",            1,  95, 26),
             new StarterQuestInfo(StarterQuestStep.BuildFeedMill,          3, "KÜMES & BAHÇE",  3, "Yem Değirmeni Kur",   "(1 ağaç daha kesip 3 Kalas tamamla) [B] → YAPILAR'dan Yem Değirmeni kur",           1, 140, 30),
             new StarterQuestInfo(StarterQuestStep.BuildChickenCoop,       3, "KÜMES & BAHÇE",  3, "Tavuk Kümesi Kur",    "(1 ağaç + 1 kaya ile malzeme topla) [B] → HAYVANLAR'dan Tavuk Kümesi inşa et",      1, 160, 32),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanındaki yeşil alana koy",        1,  95, 28),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstChicken,      3, "KÜMES & BAHÇE",  3, "İlk Tavuğun",         "[B] → HAYVANLAR sekmesinden 1 Tavuk seç, kümesin yanına istediğin yere koy",        1,  95, 28),
             new StarterQuestInfo(StarterQuestStep.CollectFirstEgg,        3, "KÜMES & BAHÇE",  3, "Taze Yumurta",        "Yem Değirmeninde yem üret, kümeste yem/suyu doldur ve Folluktan [E] Yumurta al",    1, 130, 36),
 
             // Chapter 4 (Sv.4 — Büyük Ahır & Süt)
             new StarterQuestInfo(StarterQuestStep.BuildAnimalBarn,        4, "BÜYÜK AHIR",     4, "Hayvan Ahırı Kur",    "(2 ağaç + 2 kaya ile 6 Kalas, 4 Cıvata topla) [B] → HAYVANLAR'dan Hayvan Ahırı kur",1, 240, 48),
-            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] → HAYVANLAR sekmesinden 1 İnek seç, ahırın yanındaki yeşil alana koy",          1, 165, 45),
+            new StarterQuestInfo(StarterQuestStep.PlaceFirstCow,          4, "BÜYÜK AHIR",     4, "Holstein İnek",       "[B] → HAYVANLAR sekmesinden 1 İnek seç, ahırın yanına istediğin yere koy",          1, 165, 45),
             new StarterQuestInfo(StarterQuestStep.SprinklerOrMilk,        4, "BÜYÜK AHIR",     4, "Modern Çiftlik",      "(1 kaya kırıp) [B] → TARLA'dan Fıskiye kur veya ahırdaki İneğe [E] basıp süt sağ",  1, 185, 50),
 
             // Chapter 5 (Sv.5 — Mandıra & Şeker Değirmeni)

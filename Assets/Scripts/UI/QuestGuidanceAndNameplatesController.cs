@@ -457,20 +457,15 @@ namespace FarmASU.UI
                     break;
 
                 case StarterQuestStep.PlaceFencesOrGate:
-                    if (TryGetPlotClusterCenter(out Vector3 plotCenter, out Vector2 plotHalf))
-                    {
-                        _zoneCenter = plotCenter;
-                        _zoneHalfSize = new Vector2(Mathf.Clamp(plotHalf.x + 1.75f, 2.8f, 9f), Mathf.Clamp(plotHalf.y + 1.75f, 2.8f, 9f));
-                    }
-                    else
-                    {
-                        _zoneCenter = new Vector3(0f, 0f, 3f);
-                        _zoneHalfSize = new Vector2(3.8f, 3.8f);
-                    }
-                    _zoneActive = true;
-                    if (_zoneLabel != null) _zoneLabel.text = "ÖNERİLEN ÇİT ALANI\n(Tarlanın çevresine yerleştir)";
-                    _hasObjective = true;
-                    _objectivePos = _zoneCenter;
+                case StarterQuestStep.BuildProductionMachine:
+                case StarterQuestStep.BuildFeedMill:
+                case StarterQuestStep.BuildDairy:
+                case StarterQuestStep.BuildSugarMill:
+                case StarterQuestStep.BuildChickenCoop:
+                case StarterQuestStep.BuildAnimalBarn:
+                    // Free placement: player chooses where to build without a green zone overlay.
+                    _zoneActive = false;
+                    _hasObjective = false;
                     break;
 
                 case StarterQuestStep.VisitMerchant:
@@ -494,44 +489,16 @@ namespace FarmASU.UI
                     _hasObjective = TryFindNearestClearableNature(NatureNodeKind.Boulder, out _objectivePos);
                     break;
 
-                case StarterQuestStep.BuildProductionMachine:
-                    SetupPlannedBuildZone(new Vector3(8.2f, 0f, -5.2f), halfSize: 3.0f, label: "ÖNERİLEN FIRIN ALANI", preferExpansionParcel: false);
-                    break;
-
-                case StarterQuestStep.BuildFeedMill:
-                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, -5.6f), halfSize: 3.0f, label: "ÖNERİLEN YEM DEĞİRMENİ ALANI", preferExpansionParcel: false);
-                    break;
-
-                case StarterQuestStep.BuildDairy:
-                    SetupPlannedBuildZone(new Vector3(-14.2f, 0f, -5.4f), halfSize: 3.0f, label: "ÖNERİLEN MANDIRA ALANI", preferExpansionParcel: true);
-                    break;
-
-                case StarterQuestStep.BuildSugarMill:
-                    SetupPlannedBuildZone(new Vector3(8.4f, 0f, 15.8f), halfSize: 3.0f, label: "ÖNERİLEN ŞEKER DEĞİRMENİ ALANI", preferExpansionParcel: true);
-                    break;
-
                 case StarterQuestStep.BakeFirstBread:
                     _hasObjective = TryFindMachine("bakery", out _objectivePos);
-                    break;
-
-                case StarterQuestStep.BuildChickenCoop:
-                    SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
                     break;
 
                 case StarterQuestStep.PlaceFirstChicken:
                     ChickenCoopController coop = FindAnyObjectByType<ChickenCoopController>();
                     if (coop != null)
                     {
-                        _zoneCenter = coop.transform.position;
-                        _zoneHalfSize = new Vector2(4.2f, 4.2f);
-                        _zoneActive = true;
-                        if (_zoneLabel != null) _zoneLabel.text = "TAVUĞU KÜMES YANINA KOY";
                         _hasObjective = true;
-                        _objectivePos = _zoneCenter;
-                    }
-                    else
-                    {
-                        SetupPlannedBuildZone(new Vector3(-14.0f, 0f, 16.8f), halfSize: 3.4f, label: "ÖNERİLEN KÜMES ALANI", preferExpansionParcel: false);
+                        _objectivePos = coop.transform.position;
                     }
                     break;
 
@@ -540,23 +507,13 @@ namespace FarmASU.UI
                     if (eggCoop != null) { _hasObjective = true; _objectivePos = eggCoop.transform.position; }
                     break;
 
-                case StarterQuestStep.BuildAnimalBarn:
-                    SetupPlannedBuildZone(new Vector3(-4.8f, 0f, 17.0f), halfSize: 4.0f, label: "ÖNERİLEN AHIR ALANI", preferExpansionParcel: true);
-                    break;
-
                 case StarterQuestStep.PlaceFirstCow:
                 case StarterQuestStep.SprinklerOrMilk:
                     AnimalBarnController barn = FindAnyObjectByType<AnimalBarnController>();
                     if (barn != null)
                     {
-                        _zoneCenter = barn.transform.position;
-                        _zoneHalfSize = new Vector2(4.8f, 4.8f);
-                        _zoneActive = true;
-                        if (_zoneLabel != null) _zoneLabel.text = quest.Step == StarterQuestStep.PlaceFirstCow
-                            ? "İNEĞİ AHIR YANINA KOY"
-                            : "AHIR / SÜT SAĞIM ALANI";
                         _hasObjective = true;
-                        _objectivePos = _zoneCenter;
+                        _objectivePos = barn.transform.position;
                     }
                     else if (TryGetPlotClusterCenter(out Vector3 pc, out _))
                     {
