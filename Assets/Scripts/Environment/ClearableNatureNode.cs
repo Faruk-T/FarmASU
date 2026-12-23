@@ -167,8 +167,10 @@ namespace FarmASU.Environment
                 return 0f; // Instant tap shows low-energy warning toast
             }
 
-            // Larger trees/rocks take slightly longer to chop/mine while yielding up to 3x resources
-            return RewardAmount == 3 ? 1.80f : (RewardAmount == 2 ? 1.50f : 1.25f);
+            // Larger trees/rocks take slightly longer to chop/mine while yielding up to 3x resources.
+            // Upgraded Copper/Iron/Gold Axe & Pickaxe speed this up significantly!
+            float baseDur = RewardAmount == 3 ? 1.80f : (RewardAmount == 2 ? 1.50f : 1.25f);
+            return baseDur * ToolUpgradeManager.GetHoldDurationMultiplier(RequiredToolId);
         }
 
         public void OnHoldTick(GameObject interactor, float progress01)
@@ -242,8 +244,9 @@ namespace FarmASU.Environment
                 }
             }
 
-            // 2. Deposit size-scaled reward (1–3 Kalas / Cıvata) into Barn, spilling any remainder into Inventory.
-            int desiredCount = RewardAmount;
+            // 2. Deposit size-scaled reward (1–3 Kalas / Cıvata) + Blacksmith tool upgrade bonus into Barn/Inventory.
+            int bonusDrop = ToolUpgradeManager.RollBonusNatureDrop(RequiredToolId);
+            int desiredCount = RewardAmount + bonusDrop;
             int depositedBarn = 0;
             int addedInventory = 0;
 
