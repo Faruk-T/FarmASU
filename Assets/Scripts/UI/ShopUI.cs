@@ -468,7 +468,9 @@ namespace FarmASU.UI
                 }
 
                 (ItemDefinition item, int owned) = sellables[i];
-                BindRow(row, item, Mathf.Max(1, item.SellPrice), maxQty: Mathf.Max(1, owned), actionLabel: "SAT");
+                int dynSell = MarketEconomyManager.GetDynamicSellPrice(item);
+                string trend = MarketEconomyManager.FormatTrendSuffixRich(item.Id);
+                BindRow(row, item, Mathf.Max(1, dynSell), maxQty: Mathf.Max(1, owned), actionLabel: "SAT", priceSuffixRich: trend);
             }
         }
 
@@ -500,7 +502,7 @@ namespace FarmASU.UI
             return result;
         }
 
-        private static void BindRow(ShopRowRefs row, ItemDefinition item, int unitPrice, int maxQty, string actionLabel, bool isLocked = false, int requiredLevel = 1)
+        private static void BindRow(ShopRowRefs row, ItemDefinition item, int unitPrice, int maxQty, string actionLabel, bool isLocked = false, int requiredLevel = 1, string priceSuffixRich = "")
         {
             row.Root.SetActive(true);
             row.BoundItem = item;
@@ -519,7 +521,7 @@ namespace FarmASU.UI
             {
                 row.ItemNameText.text = isLocked ? $"{item.DisplayName} (Sv.{requiredLevel})" : item.DisplayName;
             }
-            if (row.UnitPriceText != null) row.UnitPriceText.text = $"{unitPrice}$";
+            if (row.UnitPriceText != null) row.UnitPriceText.text = string.IsNullOrEmpty(priceSuffixRich) ? $"{unitPrice}$" : $"{unitPrice}${priceSuffixRich}";
             if (row.MaxQtyText != null) row.MaxQtyText.text = row.MaxQty.ToString();
             if (row.ActionButtonText != null) row.ActionButtonText.text = actionLabel;
 
