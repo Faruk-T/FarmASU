@@ -451,7 +451,19 @@ namespace FarmASU.Core
                 }
                 saveData.World.CompostBarrels = savedBarrels.ToArray();
 
-                // 7f. Player Energy & Animal Shelter Upgrade Tiers (Coop/Barn Tier 1-3)
+                // 7f. Player Energy, Tool Upgrades, Truck Cargo & Animal Shelter Upgrade Tiers
+                ToolUpgradeManager toolUpgrades = ToolUpgradeManager.Instance;
+                if (toolUpgrades != null)
+                {
+                    saveData.World.ToolUpgradeTiers = toolUpgrades.ExportSaveTiers();
+                }
+
+                TruckCargoDeliveryController truckCargo = TruckCargoDeliveryController.Instance;
+                if (truckCargo != null)
+                {
+                    saveData.World.TruckCargoItems = truckCargo.ExportCargoSaveData();
+                }
+
                 PlayerEnergyManager energyMgr = PlayerEnergyManager.Instance;
                 if (energyMgr != null)
                 {
@@ -703,6 +715,18 @@ namespace FarmASU.Core
                     RestoreShelterTiers(saveData.World.ShelterTiers);
                     RestoreWolfInjuries(saveData.World.WolfInjuries);
                     StormFenceDamageController.RestoreBrokenFencesFromSave(saveData.World.BrokenFencePositions);
+
+                    ToolUpgradeManager toolUpgrades = ToolUpgradeManager.EnsureInstance();
+                    if (toolUpgrades != null)
+                    {
+                        toolUpgrades.LoadSaveTiers(saveData.World.ToolUpgradeTiers);
+                    }
+
+                    TruckCargoDeliveryController truckCargo = TruckCargoDeliveryController.EnsureInstance();
+                    if (truckCargo != null)
+                    {
+                        truckCargo.LoadCargoSaveData(saveData.World.TruckCargoItems);
+                    }
 
                     PlayerEnergyManager energyMgr = PlayerEnergyManager.EnsureInstance();
                     if (energyMgr != null)

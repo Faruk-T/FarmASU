@@ -149,6 +149,8 @@ namespace FarmASU.Core
         public ShelterTierSaveData[] ShelterTiers = Array.Empty<ShelterTierSaveData>();
         public WolfInjurySaveData[] WolfInjuries = Array.Empty<WolfInjurySaveData>();
         public Vector3[] BrokenFencePositions = Array.Empty<Vector3>();
+        public int[] ToolUpgradeTiers = Array.Empty<int>();
+        public InventorySlotSaveData[] TruckCargoItems = Array.Empty<InventorySlotSaveData>();
     }
 
     [Serializable]
