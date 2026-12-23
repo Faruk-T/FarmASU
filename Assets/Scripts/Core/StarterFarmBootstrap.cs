@@ -67,6 +67,14 @@ namespace FarmASU.Core
             ValleyWildlifeController.EnsureInstance();
             ValleyRoadsidePropsController.EnsureInstance();
             VillageBeautificationController.EnsureInstance();
+            ToolUpgradeManager.EnsureInstance();
+            BlacksmithAnvilStation.EnsureSpawned();
+            ToolUpgradeUI.EnsureCreated();
+            MarketEconomyManager.EnsureInstance();
+            TruckCargoDeliveryController.EnsureInstance();
+            TruckDeliveryUI.EnsureCreated();
+            GraphicsQualityProfileController.EnsureInstance();
+            ValleyCompassHUD.EnsureCreated();
             AmbientVillagerStrollController.EnsureInstance();
             NightWolfRaidController.EnsureInstance();
             StormFenceDamageController.EnsureInstance();
@@ -126,6 +134,8 @@ namespace FarmASU.Core
             LivingWorldNatureSpawner.EnsureInstance().ResetClearedNodesForNewGame();
             VillageRelationshipManager.EnsureInstance().ResetForNewGame();
             VillageEventManager.EnsureInstance().ResetForNewGame();
+            ToolUpgradeManager.EnsureInstance().ResetForNewGame();
+            TruckCargoDeliveryController.EnsureInstance().ResetForNewGame();
             StoryMilestoneCinematicController.ResetForNewGame();
 
             // 8. Play Hybrid Opening Story Intro (Wax-Sealed Letter -> 3D Valley Flyover -> Gameplay)
