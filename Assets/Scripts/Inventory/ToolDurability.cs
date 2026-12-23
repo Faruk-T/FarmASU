@@ -20,7 +20,7 @@ namespace FarmASU.Inventory
                 case "scythe":
                 case "axe":
                 case "pickaxe":
-                    return DefaultMaxUses;
+                    return ToolUpgradeManager.GetMaxDurabilityFor(itemId);
                 default:
                     return 0;
             }

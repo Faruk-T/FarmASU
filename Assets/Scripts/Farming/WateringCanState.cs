@@ -1,5 +1,6 @@
 using System;
 using FarmASU.Core;
+using FarmASU.Inventory;
 using UnityEngine;
 
 namespace FarmASU.Farming
@@ -7,13 +8,14 @@ namespace FarmASU.Farming
     /// <summary>
     /// Tracks water charges inside the player's Watering Can ("Sulama Matarası").
     /// Consumed when watering dry tilled soil; refilled at the Farmstead Water Well.
+    /// Capacity scales dynamically with Blacksmith Tool Upgrades (10 -> 18 -> 28 -> 45).
     /// </summary>
     public class WateringCanState : MonoBehaviour
     {
         [SerializeField] private int _maxWater = 10;
         [SerializeField] private int _currentWater = 10;
 
-        public int MaxWater => Mathf.Max(1, _maxWater);
+        public int MaxWater => ToolUpgradeManager.GetWateringCanCapacity(_maxWater);
         public int CurrentWater => Mathf.Clamp(_currentWater, 0, MaxWater);
         public bool IsFull => CurrentWater >= MaxWater;
 
