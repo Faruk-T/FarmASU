@@ -277,7 +277,7 @@ namespace FarmASU.Farming
             {
                 if (string.Equals(heldId, HoeItemId, StringComparison.OrdinalIgnoreCase))
                 {
-                    action.HoldSeconds = HoldTillSeconds;
+                    action.HoldSeconds = HoldTillSeconds * ToolUpgradeManager.GetHoldDurationMultiplier(HoeItemId);
                     return true;
                 }
 
@@ -292,7 +292,8 @@ namespace FarmASU.Farming
                     return false;
                 }
 
-                action.HoldSeconds = HoldHarvestSeconds;
+                float mult = _plantedCrop.RequiresSickle ? ToolUpgradeManager.GetHoldDurationMultiplier(SickleItemId) : 1f;
+                action.HoldSeconds = HoldHarvestSeconds * mult;
                 return true;
             }
 
@@ -308,7 +309,7 @@ namespace FarmASU.Farming
                     return false;
                 }
 
-                action.HoldSeconds = HoldWaterSeconds;
+                action.HoldSeconds = HoldWaterSeconds * ToolUpgradeManager.GetHoldDurationMultiplier(WateringCanItemId);
                 return true;
             }
 
@@ -350,7 +351,16 @@ namespace FarmASU.Farming
                     ApplySoilVisualState();
                     PlayerActionAnimationController.Play(PlayerActionKind.HoeTill);
                     WearHeldTool();
-                    ToastNotificationUI.Show("Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.", ToastType.Success);
+
+                    int extraTilled = ApplyAdjacentAoEAction(ToolUpgradeManager.GetMultiPlotCount(HoeItemId) - 1, p => p._state == SoilPlotState.Untilled, p =>
+                    {
+                        p._state = SoilPlotState.TilledDry;
+                        p.ApplySoilVisualState();
+                    });
+                    string tillMsg = extraTilled > 0
+                        ? $"{ToolUpgradeManager.GetTierDisplayName(ToolUpgradeManager.GetTier(HoeItemId))} Çapa ile {1 + extraTilled} tarla birden çapalandı!"
+                        : "Toprak çapalandı! Şimdi tohum ekebilir ve sulayabilirsin.";
+                    ToastNotificationUI.Show(tillMsg, ToastType.Success);
                 }
                 else
                 {
@@ -374,7 +384,13 @@ namespace FarmASU.Farming
                 }
 
                 PlayerActionAnimationController.Play(PlayerActionKind.SickleHarvest);
+                bool usedScythe = string.Equals(heldId, SickleItemId, StringComparison.OrdinalIgnoreCase);
                 HarvestCrop();
+                if (usedScythe)
+                {
+                    int extraSlots = ToolUpgradeManager.GetMultiPlotCount(SickleItemId) - 1;
+                    ApplyAdjacentAoEAction(extraSlots, p => p._plantedCrop != null && p.IsMature, p => p.HarvestCrop(suppressToolWear: true));
+                }
                 return;
             }
 
@@ -407,8 +423,20 @@ namespace FarmASU.Farming
                 FarmAudioAndVfxFeedback.PlayWaterFeedback(transform.position);
                 StarterQuestManager.Instance?.NotifyPlotWatered();
 
+                int extraWatered = ApplyAdjacentAoEAction(ToolUpgradeManager.GetMultiPlotCount(WateringCanItemId) - 1, p => p._state == SoilPlotState.TilledDry, p =>
+                {
+                    p._state = SoilPlotState.TilledWet;
+                    p.ApplySoilVisualState();
+                    FarmAudioAndVfxFeedback.PlayWaterFeedback(p.transform.position);
+                    StarterQuestManager.Instance?.NotifyPlotWatered();
+                });
+
                 string remTxt = _wateringCan != null ? $" (Matara: {_wateringCan.CurrentWater}/{_wateringCan.MaxWater})" : "";
-                if (_plantedCrop != null)
+                if (extraWatered > 0)
+                {
+                    ToastNotificationUI.Show($"{ToolUpgradeManager.GetTierDisplayName(ToolUpgradeManager.GetTier(WateringCanItemId))} Matara ile {1 + extraWatered} tarla birden sulandı!{remTxt}", ToastType.Success);
+                }
+                else if (_plantedCrop != null)
                 {
                     ToastNotificationUI.Show($"{_plantedCrop.DisplayName} sulandı! Büyüme başladı ({FormattedRemainingTime}).{remTxt}", ToastType.Success);
                 }
@@ -570,12 +598,46 @@ namespace FarmASU.Farming
             }
         }
 
-        private void HarvestCrop()
+        private int ApplyAdjacentAoEAction(int maxExtraPlots, System.Func<FarmSoilPlot, bool> predicate, System.Action<FarmSoilPlot> action)
+        {
+            if (maxExtraPlots <= 0 || predicate == null || action == null) return 0;
+            FarmSoilPlot[] all = FindObjectsByType<FarmSoilPlot>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
+            const float maxDistSq = 2.45f * 2.45f;
+
+            var candidates = new System.Collections.Generic.List<(FarmSoilPlot plot, float dSq)>(8);
+            Vector3 origin = transform.position;
+            for (int i = 0; i < all.Length; i++)
+            {
+                FarmSoilPlot p = all[i];
+                if (p == null || p == this || !predicate(p)) continue;
+                Vector3 diff = p.transform.position - origin;
+                diff.y = 0f;
+                float dSq = diff.sqrMagnitude;
+                if (dSq <= maxDistSq) candidates.Add((p, dSq));
+            }
+
+            if (candidates.Count == 0) return 0;
+            candidates.Sort((a, b) => a.dSq.CompareTo(b.dSq));
+
+            int applied = 0;
+            for (int i = 0; i < candidates.Count && applied < maxExtraPlots; i++)
+            {
+                action(candidates[i].plot);
+                applied++;
+            }
+            return applied;
+        }
+
+        private void HarvestCrop(bool suppressToolWear = false)
         {
             if (_plantedCrop == null) return;
 
             CropDefinition harvested = _plantedCrop;
             int cropYield = UnityEngine.Random.Range(harvested.MinYield, harvested.MaxYield + 1);
+            if (harvested.RequiresSickle && UnityEngine.Random.value < ToolUpgradeManager.GetScytheBonusYieldChance())
+            {
+                cropYield += 1;
+            }
             int seedYield = UnityEngine.Random.Range(harvested.MinSeedReturn, harvested.MaxSeedReturn + 1);
 
             int addedCrops = cropYield;
@@ -634,7 +696,7 @@ namespace FarmASU.Farming
                 ToastNotificationUI.Show($"Bonus Yükseltme Malzemesi: +1 {bonusMat.DisplayName}!", ToastType.Info, bonusMat.Icon);
             }
 
-            if (harvested.RequiresSickle)
+            if (harvested.RequiresSickle && !suppressToolWear)
             {
                 WearHeldTool();
             }
