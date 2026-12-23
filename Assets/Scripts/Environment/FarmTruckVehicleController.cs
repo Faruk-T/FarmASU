@@ -722,7 +722,14 @@ namespace FarmASU.Environment
             if (_drivingHudSpeedText == null) return;
             int kmh = Mathf.RoundToInt(Mathf.Abs(_forwardSpeed) * 3.6f);
             string gear = _forwardSpeed > 0.25f ? "İLERİ" : (_forwardSpeed < -0.25f ? "GERİ" : "PARK");
-            _drivingHudSpeedText.text = $"<b>{kmh} km/s</b>  ({gear})   ·   [WASD] Sür   ·   [Space] Fren   ·   [V] Kamera   ·   [E] İn";
+            string cargoPart = string.Empty;
+            TruckCargoDeliveryController cargo = TruckCargoDeliveryController.Instance;
+            if (cargo != null)
+            {
+                int distDepot = Mathf.RoundToInt(Vector3.Distance(transform.position, cargo.DepotPosition));
+                cargoPart = $"   ·   Kasa: <b>{cargo.TotalCargoCount}/{TruckCargoDeliveryController.MaxCargoItems}</b> (İskele {distDepot}m)";
+            }
+            _drivingHudSpeedText.text = $"<b>{kmh} km/s</b> ({gear}){cargoPart}   ·   [K] Kasa   ·   [E] İn";
         }
 
         private static void SetDrivingHudVisible(bool visible)
