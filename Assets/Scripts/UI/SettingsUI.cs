@@ -77,6 +77,7 @@ namespace FarmASU.UI
         public static float SfxVolume { get; private set; } = 0.50f;
         public static float AmbientVolume { get; private set; } = 0.30f;
         public static float MasterVolume { get; private set; } = 0.80f;
+        public static int QualityProfileIndex { get; private set; } = 2;
 
         public static event Action OnSettingsApplied;
 
@@ -479,6 +480,7 @@ namespace FarmASU.UI
             SfxVolume = _draftSfx;
             AmbientVolume = _draftAmbient;
             MasterVolume = _draftMaster;
+            QualityProfileIndex = _draftQuality;
             InteractKey = _draftKeyInteract;
             BagKey = _draftKeyBag;
             BuildKey = _draftKeyBuild;
@@ -491,6 +493,7 @@ namespace FarmASU.UI
             SfxVolume = _draftSfx;
             AmbientVolume = _draftAmbient;
             MasterVolume = _draftMaster;
+            QualityProfileIndex = _draftQuality;
             AudioListener.volume = _draftMaster;
 
             // Quality & VSync

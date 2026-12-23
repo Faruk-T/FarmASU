@@ -203,6 +203,40 @@ namespace FarmASU.Environment
         }
 
         /// <summary>
+        /// Dynamically scales grass streaming distance & density based on SettingsUI's Düşük/Orta/Yüksek quality profile.
+        /// </summary>
+        public void ApplyQualityProfile(int qualityTier)
+        {
+            int tier = Mathf.Clamp(qualityTier, 0, 2);
+            if (tier == 0) // Düşük
+            {
+                _streamingRadius = 24.0f;
+                _fadeStartRadius = 18.0f;
+                _cellStep = 1.48f;
+                _farStreamingRadius = 46.0f;
+                _farFadeStartRadius = 34.0f;
+            }
+            else if (tier == 1) // Orta
+            {
+                _streamingRadius = 32.0f;
+                _fadeStartRadius = 25.0f;
+                _cellStep = 1.24f;
+                _farStreamingRadius = 64.0f;
+                _farFadeStartRadius = 48.0f;
+            }
+            else // Yüksek
+            {
+                _streamingRadius = 38.0f;
+                _fadeStartRadius = 30.0f;
+                _cellStep = 1.12f;
+                _farStreamingRadius = 78.0f;
+                _farFadeStartRadius = 58.0f;
+            }
+
+            _obstaclesDirty = true;
+        }
+
+        /// <summary>
         /// Triggers an immediate grass clearing refresh on the next frame
         /// (called after placing/removing soil plots, buildings, stone paths, or clearing boulders/trees).
         /// </summary>
